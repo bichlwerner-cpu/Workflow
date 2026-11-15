@@ -134,8 +134,9 @@ def from_text(path: Path) -> VideoScript:
     for i, line in enumerate(lines):
         stripped = line.strip()
         if not stripped:
-            body_idx = i + 1
-            break
+            # Leerzeilen zwischen Header-Zeilen (z.B. nach "# Titel") überspringen,
+            # sonst würden description:/tags: als Voiceover-Text vorgelesen.
+            continue
         low = stripped.lower()
         if stripped.startswith("# "):
             title = stripped[2:].strip()

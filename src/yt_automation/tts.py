@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from pathlib import Path
 
 from .config import Config
@@ -26,11 +27,16 @@ def list_voices(cfg: Config, *, language: str | None = None) -> list[tuple[str, 
 # ---------- edge-tts (free, default) ----------
 
 
+def _proxy() -> str | None:
+    # edge-tts (aiohttp) ignoriert HTTPS_PROXY von sich aus – hinter einem Proxy explizit durchreichen.
+    return os.environ.get("HTTPS_PROXY") or os.environ.get("https_proxy") or None
+
+
 def _synthesize_edge(cfg: Config, text: str, out_path: Path) -> Path:
     import edge_tts
 
     async def _run() -> None:
-        comm = edge_tts.Communicate(text=text, voice=cfg.edge_voice)
+        comm = edge_tts.Communicate(text=text, voice=cfg.edge_voice, proxy=_proxy())
         await comm.save(str(out_path))
 
     asyncio.run(_run())
@@ -41,7 +47,7 @@ def _list_voices_edge(*, language: str | None = None) -> list[tuple[str, str]]:
     import edge_tts
 
     async def _run() -> list[dict]:
-        return await edge_tts.list_voices()
+        return await edge_tts.list_voices(proxy=_proxy())
 
     voices = asyncio.run(_run())
     items: list[tuple[str, str]] = []

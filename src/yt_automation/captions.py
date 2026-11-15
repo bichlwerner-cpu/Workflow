@@ -65,7 +65,7 @@ def write_ass(
     if font_size is None:
         font_size = 90 if height > width else 60
 
-    margin_v = int(height * 0.42) if height > width else 80
+    margin_v = int(height * 0.30) if height > width else 80  # unter der Titelkarte, über der Shorts-UI
 
     header = f"""[Script Info]
 ScriptType: v4.00+
