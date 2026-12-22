@@ -1,5 +1,5 @@
 /** Immobilien: Anlage, Bewertung, Mieten, Kosten. Reine Funktionen auf dem Spielstand. */
-import { TYPES, DISTRICTS, DEFECTS, ENERGY, STYLE_NAMES, WORKS } from './constants.js';
+import { TYPES, DISTRICTS, DEFECTS, ENERGY, STYLE_NAMES, WORKS, BUILDINGS } from './constants.js';
 import { rand, range, int, pick, chance, weighted, clamp, hash01 } from './rng.js';
 
 const OLD_STYLES = ['baroque', 'gruenderzeit', 'jugendstil'];
@@ -46,7 +46,7 @@ export function createProperty(state, house) {
     atticArea: 0, floor: type === 'condo' ? int(state, 0, Math.max(0, house.floors - 1)) : null,
     defects, owner: 'private', purchase: null, basis: 0,
     rentLevel: 1, upkeep: 'normal', occupied: 0, rent: 0, mood: 65, tenant: null, applicants: [], advertised: false, dontRenew: false,
-    works: null, construction: null, sale: null, inspected: 0, approachedAt: -99, visualFresh: hash01(house.seed, 7) < 0.3 ? 1 : 0,
+    works: null, lastWorks: {}, construction: null, sale: null, inspected: 0, approachedAt: -99, soldAt: -99, depreciated: 0, total: 0, visualFresh: hash01(house.seed, 7) < 0.3 ? 1 : 0,
   };
   if (type !== 'plot') {
     const occ = p.type === 'condo' ? (chance(state, 0.45) ? 1 : 0) : Math.round(units * range(state, 0.74, 1));
@@ -64,7 +64,7 @@ export const totalArea = (p) => p.area + p.atticArea;
 export const vacancy = (p) => (p.type === 'plot' ? 0 : 1 - p.occupied / p.units);
 export const conditionWord = (c) => (c >= 85 ? 'neuwertig' : c >= 70 ? 'gepflegt' : c >= 52 ? 'solide' : c >= 35 ? 'abgewohnt' : 'desolat');
 
-const condPrice = (c) => 0.5 + 0.62 * (c / 100);
+const condPrice = (c) => 0.42 + 0.72 * (c / 100);
 const condRent = (c) => 0.62 + 0.47 * (c / 100);
 
 /** Marktmiete €/m² für dieses Objekt in seinem Zustand, ohne gesetzliche Grenze. */
@@ -111,21 +111,33 @@ export function monthlyCosts(state, p) {
 }
 export const netRent = (state, p) => monthlyRent(state, p) - monthlyCosts(state, p);
 
+/** Ausstattungsstandard: In teuren Lagen wird auch teurer saniert und gebaut (1 = durchschnittliche Lage). */
+export function fitOut(state, district) {
+  const m = state.market.districts, all = Object.entries(m).reduce((a, [k, d]) => a + DISTRICTS[k].price * d.index, 0) / Object.keys(m).length;
+  return 0.45 + 0.55 * (DISTRICTS[district].price * m[district].index / all) * 1.25;
+}
 /** Bebaubare Nutzfläche eines Grundstücks. */
 export const buildableArea = (p, floors) => p.footprint * floors * 0.78;
+/** Geschosse, mit denen ein Gutachter bei Baugrund üblicherweise rechnet. */
+const USUAL_FLOORS = { altstadt: 4, josefigrund: 5, bahnhof: 6, neustift: 2, donaulaende: 7, suedfeld: 9, gewerbepark: 6 };
+/** Residualwert: was vom Verkaufserlös eines Neubaus nach Baukosten übrig bleibt, geteilt zwischen Grundbesitz und Bauträger. */
+function plotValue(state, p) {
+  const price = DISTRICTS[p.district].price * state.market.districts[p.district].index;
+  const surplus = price * 0.95 - BUILDINGS.housing.cost * fitOut(state, p.district) * state.market.buildCost;
+  return buildableArea(p, USUAL_FLOORS[p.district]) * (price * 0.08 + Math.max(0, surplus) * 0.26);
+}
 
 /**
- * Verkehrswert. known=false: unbekannte Mängel bleiben außen vor (das glaubt der Markt),
- * known=true: wahrer Wert mit allen Mängeln.
+ * Verkehrswert. known=false: unbekannte Mängel bleiben außen vor (das glauben Markt, Bank und Spieler),
+ * known=true: wahrer Wert mit allen Mängeln. Anzeigen für den Spieler rechnen immer mit known=false.
  */
 export function valueOf(state, p, { known = true } = {}) {
   const d = DISTRICTS[p.district], m = state.market.districts[p.district];
   if (p.type === 'plot') {
-    const floors = { altstadt: 4, josefigrund: 5, bahnhof: 6, neustift: 2, donaulaende: 7, suedfeld: 9, gewerbepark: 6 }[p.district];
-    const base = buildableArea(p, floors) * d.price * m.index * 0.17;
+    const base = plotValue(state, p);
     if (!p.construction) return base;
     const c = p.construction;
-    return base + c.cost * (c.monthsDone / c.monthsTotal) * 1.02;
+    return base + c.cost * (c.monthsDone / c.monthsTotal);
   }
   const t = TYPES[p.type];
   const lift = p.features.lift || p.floors < 3 || t.single ? 1 : 0.94;
@@ -140,15 +152,15 @@ export function valueOf(state, p, { known = true } = {}) {
     v *= 0.62 + 0.38 * clamp(actual / Math.max(1, potential), 0.35, 1.25);
   }
   if (p.type === 'office' || p.type === 'hotel' || p.type === 'hall') v *= 0.7 + 0.3 * state.market.commercial;
+  if (p.style === 'tower') v *= 1.12; // Aussicht zahlt sich aus
   const defects = p.defects.filter((x) => known || x.known).reduce((a, x) => a + x.cost, 0) * 1.15 * state.market.buildCost;
   return Math.max(v * 0.3, v - defects);
 }
 
-/** Was der Spieler über den Wert weiß: Spanne je nach Besichtigungsstand. */
+/** Was der Spieler über den Wert weiß: Spanne je nach Besichtigungsstand. Unentdeckte Mängel sind nie eingerechnet. */
 export function estimate(state, p) {
-  const own = p.owner === 'player';
-  const known = own || p.inspected === 2;
-  const v = valueOf(state, p, { known });
+  const known = p.owner === 'player' || p.inspected === 2;
+  const v = valueOf(state, p, { known: false });
   const spread = known ? 0.025 : p.inspected === 1 ? 0.07 : 0.13;
   const bias = known ? 0 : (hash01(p.id, state.seed) - 0.5) * spread;
   return { low: v * (1 + bias - spread), mid: v * (1 + bias), high: v * (1 + bias + spread), exact: known };
@@ -158,10 +170,18 @@ export const grossYield = (state, p, price) => (potentialRent(state, p) * 12) / 
 
 /** Monatlicher Verfall und Entdeckung verborgener Mängel. */
 export function ageProperty(state, p) {
-  if (p.type === 'plot' || p.works) return null;
+  if (p.type === 'plot' || p.works || p.construction) return null;
   const rate = { low: 0.3, normal: 0.13, high: 0.03 }[p.upkeep] * (p.condition > 80 ? 1.25 : 1) * (p.tenant?.wear ?? 1);
   p.condition = clamp(p.condition - rate, 8, 100);
-  if (p.owner !== 'player') return null;
+  if (p.owner !== 'player') {
+    // Auch andere sanieren: Je abgewohnter ein Haus, desto eher erbarmt sich jemand
+    if (p.owner === 'private' && chance(state, 0.0004 + Math.max(0, 62 - p.condition) * 0.00016)) {
+      p.condition = clamp(p.condition + range(state, 22, 55), 8, 95); p.energy = clamp(p.energy - int(state, 0, 2), 0, 6); p.visualFresh = 1;
+      p.defects = p.defects.filter(() => chance(state, 0.4)).map((d) => ({ ...d, known: false }));
+      p.inspected = 0;
+    }
+    return null;
+  }
   const hidden = p.defects.filter((d) => !d.known);
   if (hidden.length && chance(state, 0.035 * hidden.length)) {
     const d = pick(state, hidden);

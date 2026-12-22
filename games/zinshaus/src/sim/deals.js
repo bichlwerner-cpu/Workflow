@@ -1,12 +1,17 @@
 /** Verhandlung, Kauf, Verkauf und Zwangsversteigerung. */
 import { ARGUMENTS, MOTIVES, SELL_FEE, RIVALS, TYPES, LOAN_FEE } from './constants.js';
-import { rand, range, int, pick, chance, clamp, lerp, hash01 } from './rng.js';
+import { range, int, pick, chance, clamp, lerp } from './rng.js';
 import { valueOf } from './property.js';
-import { book, buyingCosts, buyingCostRate, loanOffers, createLoan, loanOf, netWorth } from './bank.js';
+import { book, buyingCosts, buyingCostRate, loanOffers, checkLoan, createLoan, loanOf, debtOn, prepayPenalty, netWorth } from './bank.js';
 import { createListing } from './market.js';
+import { sittingTenant } from './tenants.js';
 import { addNews, notify } from './news.js';
+import { eur, dateLabel } from './format.js';
 
 const round = (x, step = 500) => Math.round(x / step) * step;
+const roundUp = (x, step = 500) => Math.ceil(x / step - 1e-9) * step;
+/** Jedes weitere gute Argument zieht weniger als das vorige. */
+const FADING = [1, 0.7, 0.5, 0.35, 0.25, 0.2];
 
 // ── Verhandlung ─────────────────────────────────────────────────────────────
 
@@ -38,6 +43,7 @@ export function openTalk(state, listing) {
 /** Argument ausspielen. Kostet eine halbe Runde Geduld, wirkt je nach Motiv. */
 export function useArgument(state, listing, key) {
   const talk = openTalk(state, listing), arg = ARGUMENTS[key], p = state.properties[listing.propertyId];
+  if (!arg) return { ok: false, error: 'Unbekanntes Argument.' };
   if (talk.over) return { ok: false, error: 'Das Gespräch ist beendet.' };
   if (talk.used.includes(key)) return { ok: false, error: 'Dieses Argument hast du schon gebracht.' };
   const known = p.defects.filter((d) => d.known);
@@ -47,14 +53,15 @@ export function useArgument(state, listing, key) {
   talk.used.push(key);
   let drop = arg.drop[listing.motive] ?? 0;
   if (key === 'defects') drop *= clamp((known.reduce((a, d) => a + d.cost, 0) * 1.1) / listing.ask, 0.01, 0.16);
+  else if (drop > 0) drop *= FADING[talk.used.filter((k) => k !== 'defects').length - 1];
   if (arg.cyclical) drop *= state.market.sentiment < -0.2 ? 1.6 : state.market.sentiment > 0.4 ? -0.3 : 0.7;
-  const good = drop >= 0.015;
+  const good = drop >= 0.01;
   const mood = (arg.mood[listing.motive] ?? arg.mood.default) + (good ? 3 : -5);
-  talk.reserve *= 1 - drop;
+  talk.reserve = Math.min(talk.reserve * (1 - drop), talk.ask);
   talk.mood = clamp(talk.mood + mood, 0, 100);
   if (!good) talk.patience -= 1;
   if (key === 'cash') talk.cashOnly = true;
-  if (good) talk.ask = Math.max(round(talk.ask * (1 - drop * 0.6)), round(talk.reserve));
+  if (good) talk.ask = Math.min(talk.ask, Math.max(round(talk.ask * (1 - drop * 0.6)), roundUp(talk.reserve)));
   const text = pick(state, good ? LINES.argGood : LINES.argBad);
   talk.log.push({ who: 'you', text: arg.text, argument: key }, { who: 'seller', text, good });
   return finishRound(state, listing, talk, { ok: true, status: 'argument', good, text });
@@ -65,12 +72,12 @@ export function makeOffer(state, listing, price, final = false) {
   const talk = openTalk(state, listing);
   if (talk.over) return { ok: false, error: 'Das Gespräch ist beendet.' };
   price = Math.round(price);
-  if (!(price > 0)) return { ok: false, error: 'Bitte einen Preis nennen.' };
+  if (!(price > 0 && price < 1e10)) return { ok: false, error: 'Bitte einen Preis nennen.' };
   if (talk.offers.length && price < talk.offers.at(-1)) return { ok: false, error: 'Unter dein letztes Angebot kannst du nicht gehen.' };
   talk.round++;
   talk.offers.push(price);
   talk.log.push({ who: 'you', price, final });
-  if (final) talk.reserve *= 1 - (ARGUMENTS.ultimatum.drop[listing.motive] ?? 0);
+  if (final) talk.reserve = Math.min(talk.reserve * (1 - (ARGUMENTS.ultimatum.drop[listing.motive] ?? 0)), talk.ask);
   const accept = (p) => {
     talk.over = true;
     const text = pick(state, LINES.accept);
@@ -97,7 +104,7 @@ export function makeOffer(state, listing, price, final = false) {
     talk.mood = clamp(talk.mood + (ratio > 0.97 ? 5 : -4), 0, 100);
     const give = clamp(0.22 + (talk.mood - 50) / 260 + (ratio - 0.9) * 1.6, 0.06, 0.6);
     const goal = Math.max(talk.reserve * 1.005, price);
-    talk.ask = Math.max(round(lerp(talk.ask, goal, give)), round(price + 500));
+    talk.ask = Math.min(talk.ask, Math.max(round(lerp(talk.ask, goal, give)), roundUp(talk.reserve), roundUp(price + 1)));
     text = pick(state, ratio > 0.97 ? LINES.close : LINES.counter);
   }
   talk.log.push({ who: 'seller', text, price: talk.ask, good: ratio > 0.93 });
@@ -120,14 +127,16 @@ export function approachOwner(state, p) {
   if (pl.level < 2) return { ok: false, error: 'Eigentümer direkt anfragen geht ab Stufe 2.' };
   if (p.owner === 'player') return { ok: false, error: 'Gehört dir schon.' };
   if (state.listings.some((l) => l.propertyId === p.id)) return { ok: false, error: 'Dieses Objekt ist bereits inseriert.' };
+  if (state.auctions.some((a) => a.propertyId === p.id && a.status !== 'done')) return { ok: false, error: 'Das Objekt kommt demnächst unter den Hammer. Der Eigentümer darf nicht mehr verkaufen.' };
+  if (p.works || p.construction) return { ok: false, error: 'Hier wird gerade gebaut. Frag nach der Fertigstellung.' };
   if (state.month - p.approachedAt < 12) return { ok: false, error: 'Hier hast du erst kürzlich angefragt. Lass Gras darüber wachsen.' };
   p.approachedAt = state.month;
   book(state, 'fee', -400);
   const rival = state.rivals.find((r) => r.id === p.owner);
-  const yes = chance(state, rival ? (rival.stress > 0.6 ? 0.8 : 0.3) : 0.42 + pl.reputation * 0.003);
+  const yes = chance(state, rival ? (rival.stress > 0.6 ? 0.8 : 0.22 + (rival.regard ?? 0) * 0.003) : 0.42 + pl.reputation * 0.003);
   if (!yes) return { ok: true, status: 'refused', text: rival ? `${rival.name}: „Unverkäuflich. Zumindest für Sie.“` : 'Der Eigentümer hat höflich abgelehnt.' };
   const l = createListing(state, p, rival?.stress > 0.6 ? 'distress' : 'unwilling', 3);
-  if (rival) { l.seller = rival.person; l.private = true; }
+  if (rival) l.seller = rival.person;
   l.private = true;
   state.listings.push(l);
   return { ok: true, status: 'talking', text: `${l.seller} ist gesprächsbereit.`, listing: l };
@@ -153,26 +162,25 @@ export function dealQuote(state, deal, loanAmount = 0) {
 export function closeDeal(state, dealId, financing) {
   const deal = state.deals.find((d) => d.id === dealId);
   if (!deal) return { ok: false, error: 'Dieser Kauf ist nicht mehr offen.' };
-  const amount = financing?.amount ?? 0, q = dealQuote(state, deal, amount), pl = state.player;
-  if (amount && deal.cashOnly) return { ok: false, error: 'Du hast Barzahlung zugesagt.' };
-  const offer = amount ? q.offers.find((o) => o.bankId === financing.bankId) : null;
-  if (amount && (!offer || !offer.approved)) return { ok: false, error: offer?.reasons[0] ?? 'Diese Bank finanziert das nicht.' };
-  if (amount && amount > offer.max) return { ok: false, error: 'So viel gibt dir die Bank nicht.' };
-  if (pl.cash < q.equity) return { ok: false, error: 'Dafür fehlt dir Eigenkapital.' };
   const p = state.properties[deal.propertyId], prev = p.owner;
-  if (amount) createLoan(state, { ...financing, propertyId: p.id }, offer);
+  if (prev === 'player') { state.deals = state.deals.filter((d) => d !== deal); return { ok: false, error: 'Das Objekt gehört dir schon.' }; }
+  const amount = Math.round(financing?.amount || 0), q = dealQuote(state, deal, amount), pl = state.player;
+  if (amount && deal.cashOnly) return { ok: false, error: 'Du hast Barzahlung zugesagt.' };
+  const loan = amount ? checkLoan(q.offers, { ...financing, amount }) : null;
+  if (loan?.error) return { ok: false, error: loan.error };
+  if (pl.cash < q.equity) return { ok: false, error: 'Dafür fehlt dir Eigenkapital.' };
+  if (amount) createLoan(state, { ...financing, amount, propertyId: p.id, purpose: 'purchase' }, loan.offer);
   book(state, 'purchase', -(deal.price - (deal.vadium ?? 0)));
   book(state, 'fee', -q.costSum);
   pl.year.fee += q.costSum + q.loanFee; // Nebenkosten werden aktiviert, nicht sofort abgesetzt
   const rival = state.rivals.find((r) => r.id === prev);
-  if (rival) { const pay = deal.price; rival.cash += pay; const debt = Math.min(rival.debt, pay * 0.6); rival.debt -= debt; rival.cash -= debt; }
-  Object.assign(p, { owner: 'player', purchase: { month: state.month, price: deal.price, costs: q.costSum + q.loanFee }, basis: deal.price + q.costSum + q.loanFee, total: 0, inspected: 2, sale: null, rentLevel: 1, applicants: [], advertised: false });
-  p.defects.forEach((d) => { if (d.known === undefined) d.known = false; });
-  if (TYPES[p.type].single && p.type !== 'plot') p.tenant = p.occupied ? { name: 'Bestandsmieter', trait: 'quiet', job: 'seit Jahren im Haus', reliability: 0.95, mood: 60, since: state.month - 40, until: state.month + int(state, 10, 40), wear: 1, portrait: Math.floor(rand(state) * 1e6) } : null;
+  if (rival) { const debt = Math.min(rival.debt, deal.price * 0.6); rival.debt -= debt; rival.cash += deal.price - debt; }
+  Object.assign(p, { owner: 'player', purchase: { month: state.month, price: deal.price, costs: q.costSum + q.loanFee }, basis: deal.price + q.costSum + q.loanFee, depreciated: 0, total: 0, inspected: Math.max(1, p.inspected), sale: null, dontRenew: false, rentLevel: 1, applicants: [], advertised: false });
+  p.tenant = TYPES[p.type].single && p.occupied ? sittingTenant(state, p) : null;
   state.deals = state.deals.filter((d) => d !== deal);
   state.listings = state.listings.filter((l) => l.propertyId !== p.id);
   pl.stats.bought++;
-  pl.stats.bestDeal = Math.max(pl.stats.bestDeal, valueOf(state, p) - deal.price);
+  pl.stats.bestDeal = Math.max(pl.stats.bestDeal, valueOf(state, p, { known: false }) - deal.price);
   return { ok: true, propertyId: p.id, text: `${p.address} gehört jetzt dir.` };
 }
 
@@ -186,7 +194,7 @@ export function cancelDeal(state, dealId) {
 }
 
 export function stepDeals(state) {
-  for (const d of [...state.deals]) if (state.month > d.until) { cancelDeal(state, d.id); notify(state, 'bad', 'Kauf geplatzt: Du hast nicht rechtzeitig finanziert.', d.propertyId); }
+  for (const d of [...state.deals]) if (state.month > d.until) { const lost = d.vadium; cancelDeal(state, d.id); notify(state, 'bad', `Kauf geplatzt: Du hast nicht rechtzeitig finanziert.${lost ? ` Das Vadium von ${eur(lost)} ist verfallen.` : ''}`, d.propertyId); }
 }
 
 /** Höchster Preis, den der Spieler inkl. Nebenkosten derzeit stemmen kann. */
@@ -199,53 +207,63 @@ export function affordablePrice(state, p, source = 'listing') {
     const byRatio = cash / (1 + c - o.ltv * (1 - LOAN_FEE)), byCap = (cash + cap * (1 - LOAN_FEE)) / (1 + c);
     best = Math.max(best, Math.min(byRatio, byCap));
   }
-  return Math.floor(best / 1000) * 1000;
+  return Math.max(0, Math.floor((best - 1500) / 1000) * 1000); // Rundungen der Bank abfedern
 }
 
 // ── Verkauf ─────────────────────────────────────────────────────────────────
 
 export function offerForSale(state, p, ask) {
   if (p.works || p.construction) return { ok: false, error: 'Während der Bauarbeiten nicht möglich.' };
-  p.sale = { ask: Math.round(ask), since: state.month, offers: p.sale?.offers ?? [] };
+  if (!(ask >= 1000 && ask < 1e10)) return { ok: false, error: 'Bitte einen Preis nennen.' };
+  p.sale = { ask: Math.round(ask), since: p.sale?.since ?? state.month, offers: p.sale?.offers ?? [] };
   return { ok: true, text: `${p.address} ist inseriert.` };
 }
-export const quickSalePrice = (state, p) => round(valueOf(state, p) * (0.86 + state.market.sentiment * 0.035), 1000);
+export const quickSalePrice = (state, p) => round(valueOf(state, p, { known: false }) * (0.85 + state.market.sentiment * 0.035), 1000);
 
 export function saleQuote(state, p, price) {
   const fee = Math.round(price * (state.player.team.broker ? 0.008 : SELL_FEE));
-  const debt = loanOf(state, p.id).reduce((a, l) => a + l.balance, 0);
-  const penalty = loanOf(state, p.id).reduce((a, l) => a + (l.kind === 'fix' && state.month < l.fixUntil ? l.balance * 0.01 : 0), 0);
-  return { price, fee, debt, penalty: Math.round(penalty), gain: price - fee - p.basis, payout: price - fee - debt - penalty };
+  const debt = debtOn(state, p.id), penalty = loanOf(state, p.id).reduce((a, l) => a + prepayPenalty(state, l), 0);
+  const gain = price - fee - p.basis;
+  return { price, fee, debt, penalty, gain, taxGain: gain + p.depreciated, payout: price - fee - debt - penalty };
 }
 
-export function sellProperty(state, p, price, buyer = 'private') {
-  if (p.works || p.construction) return { ok: false, error: 'Während der Bauarbeiten nicht möglich.' };
+/** buyer: 'private' oder Konkurrent. forced: Zwangsverwertung durch die Bank, geht auch mitten im Bau und bei leerem Konto. */
+export function sellProperty(state, p, price, buyer = 'private', { forced = false } = {}) {
+  if (!forced && (p.works || p.construction)) return { ok: false, error: 'Während der Bauarbeiten nicht möglich.' };
   const q = saleQuote(state, p, price);
-  if (state.player.cash + q.payout < 0) return { ok: false, error: 'Der Erlös deckt den Kredit nicht.' };
+  if (!forced && q.payout < 0 && state.player.cash + q.payout < 0) return { ok: false, error: 'Der Erlös deckt den Kredit nicht.' };
   book(state, 'sale', price); book(state, 'fee', -q.fee); state.player.year.fee += q.fee;
-  for (const l of loanOf(state, p.id)) { if (l.kind === 'fix' && state.month < l.fixUntil) book(state, 'fee', -Math.round(l.balance * 0.01)); book(state, 'principal', -l.balance); }
+  if (q.penalty) book(state, 'fee', -q.penalty);
+  if (q.debt) book(state, 'principal', -q.debt);
   state.player.loans = state.player.loans.filter((l) => l.propertyId !== p.id);
-  state.player.yearGain += q.gain;
+  state.player.yearGain += q.taxGain;
   state.player.stats.sold++; state.player.stats.saleGain += q.gain;
   state.player.stats.bestFlip = Math.max(state.player.stats.bestFlip, q.gain);
-  Object.assign(p, { owner: buyer, purchase: null, basis: 0, sale: null, tenant: null, applicants: [], advertised: false, dontRenew: false, upkeep: 'normal', inspected: 1, approachedAt: state.month });
+  Object.assign(p, { owner: buyer, purchase: null, basis: 0, depreciated: 0, sale: null, works: null, tenant: null, applicants: [], advertised: false, dontRenew: false, upkeep: 'normal', inspected: 1, soldAt: state.month });
   const r = state.rivals.find((x) => x.id === buyer);
   if (r) { r.cash -= price * 0.5; r.debt += price * 0.5; }
-  return { ok: true, gain: q.gain, text: `Verkauft um € ${price.toLocaleString('de-AT')}.` };
+  return { ok: true, gain: q.gain, text: `Verkauft um ${eur(price)}.` };
 }
 
-const BUYERS = ['Anlegerpaar Fuchs', 'Pensionsfonds Alpenrente', 'Dr. Iris Kern', 'Familie Yıldız', 'Family Office Brandt', 'Arztpraxis Dr. Lehner', 'Stiftung St. Marien', 'Privatier Götz'];
+const BUYERS = {
+  small: ['Anlegerpaar Fuchs', 'Dr. Iris Kern', 'Familie Yıldız', 'Privatier Götz', 'Ehepaar Novotny', 'Studentin Lena Huber (mit Eltern)', 'Tierärztin Dr. Sandner', 'Familie Okafor'],
+  large: ['Pensionsfonds Alpenrente', 'Family Office Brandt', 'Ärztekonsortium Lehner', 'Stiftung St. Marien', 'Privatier Götz', 'Versicherung Donaukreis', 'Geschwister Hartl GmbH'],
+};
+/** Erstbezug: Für leere, frisch sanierte Wohnungen zahlen Käufer ein Jahr lang mehr. */
+export const isFresh = (state, p) => p.type === 'condo' && !p.occupied && !p.works && p.condition >= 85 && state.month - Math.max(p.lastWorks.full ?? -99, p.lastWorks.bath ?? -99) <= 15;
+/** Was Käufer derzeit im Schnitt bieten. */
+export const saleValue = (state, p) => valueOf(state, p, { known: false }) * (isFresh(state, p) ? 1.07 : 1);
 export function stepSales(state) {
   for (const p of Object.values(state.properties)) {
     if (p.owner !== 'player' || !p.sale) continue;
     p.sale.offers = p.sale.offers.filter((o) => o.until >= state.month);
-    const v = valueOf(state, p, { known: false }), ratio = p.sale.ask / v;
+    const v = saleValue(state, p), ratio = p.sale.ask / v;
     const demand = state.market.districts[p.district].demand * (1 + state.market.sentiment * 0.35);
     const size = v > 3e6 ? 0.7 : v > 1e6 ? 0.85 : 1;
     const prob = clamp(0.62 * demand * size * Math.exp(-Math.max(0, ratio - 0.97) * 9) + (state.player.team.broker ? 0.18 : 0), 0.01, 0.95);
     if (p.sale.offers.length < 3 && chance(state, prob)) {
       const price = round(Math.min(p.sale.ask * (chance(state, 0.12 + state.market.sentiment * 0.1) ? range(state, 1, 1.04) : 1), v * range(state, 0.93, 1.07) * (1 + state.market.sentiment * 0.03)), 1000);
-      p.sale.offers.push({ id: `O${++state.serial}`, buyer: pick(state, BUYERS), price, until: state.month + 2 });
+      p.sale.offers.push({ id: `O${++state.serial}`, buyer: pick(state, v > 1e6 ? BUYERS.large : BUYERS.small), price, until: state.month + 2 });
       notify(state, 'info', `Kaufangebot für ${p.address}`, p.id);
     }
   }
@@ -257,6 +275,8 @@ export function stepAuctions(state) {
   const live = [];
   state.auctions = state.auctions.filter((a) => a.status !== 'done' || state.month - a.month < 6);
   for (const a of state.auctions) {
+    if (a.status === 'live') while (a.status === 'live') auctionTick(state, a); // wer den Saal verlässt, bietet nicht mehr mit
+    if (a.status === 'ready') { a.registered = false; book(state, 'purchase', a.vadium); notify(state, 'info', `Du warst nicht bei der Versteigerung ${state.properties[a.propertyId].address}. Das Vadium ist zurück.`, a.propertyId); resolveWithoutPlayer(state, a); }
     if (a.status !== 'announced' || state.month < a.month) continue;
     if (a.registered) { a.status = 'ready'; live.push(a.id); } else resolveWithoutPlayer(state, a);
   }
@@ -269,13 +289,13 @@ export function stepAuctions(state) {
 export function announceAuction(state, propertyId = null, reason = null) {
   const busy = new Set([...state.listings.map((l) => l.propertyId), ...state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)]);
   const worth = Math.max(150_000, netWorth(state));
-  const pool = Object.values(state.properties).filter((p) => p.owner === 'private' && !busy.has(p.id) && !p.construction && p.type !== 'plot' && valueOf(state, p) < worth * 4 && valueOf(state, p) > worth * 0.15);
+  const pool = Object.values(state.properties).filter((p) => p.owner === 'private' && !busy.has(p.id) && !p.construction && p.type !== 'plot' && state.month - p.soldAt > 12 && valueOf(state, p) < worth * 4 && valueOf(state, p) > worth * 0.15);
   const p = propertyId ? state.properties[propertyId] : pool.length ? pick(state, pool) : null;
   if (!p) return null;
   const appraisal = round(valueOf(state, p, { known: false }) * range(state, 0.95, 1.05), 1000);
   const a = { id: `A${++state.serial}`, propertyId: p.id, appraisal, minBid: round(appraisal / 2, 1000), vadium: round(appraisal * 0.1, 1000), month: state.month + int(state, 1, 3), status: 'announced', registered: false, reason: reason ?? pick(state, ['Exekution nach Privatkonkurs', 'Insolvenz eines Bauträgers', 'Rückständige Kredite', 'Aufgelöste Verlassenschaft']), live: null, result: null };
   state.auctions.push(a);
-  addNews(state, [`Zwangsversteigerung: ${p.address}`, `Schätzwert € ${appraisal.toLocaleString('de-AT')}, geringstes Gebot die Hälfte. Das Bezirksgericht bittet um Anmeldung.`, 'neutral'], p.district);
+  addNews(state, [`Zwangsversteigerung: ${p.address}`, `Schätzwert ${eur(appraisal)}, geringstes Gebot die Hälfte. Termin ist im ${dateLabel(a.month)}, das Bezirksgericht bittet um Anmeldung.`, 'neutral'], p.district);
   return a;
 }
 
@@ -284,7 +304,7 @@ export function registerAuction(state, a) {
   if (a.registered) return { ok: false, error: 'Du bist schon angemeldet.' };
   if (state.player.cash < a.vadium) return { ok: false, error: 'Für das Vadium fehlt dir das Geld.' };
   book(state, 'purchase', -a.vadium); a.registered = true;
-  return { ok: true, text: `Vadium hinterlegt. Termin: in ${Math.max(1, a.month - state.month)} Monat${a.month - state.month > 1 ? 'en' : ''}.` };
+  return { ok: true, text: `Vadium hinterlegt. Termin: ${dateLabel(a.month)}.` };
 }
 
 function bidders(state, a) {
@@ -296,8 +316,8 @@ function bidders(state, a) {
     if (chance(state, def.likes.includes(p.district) ? 0.85 : 0.35)) list.push({ id: r.id, name: r.person, color: def.color, limit: Math.min(truth * range(state, ...def.limit) * mood, r.cash * 2), nerve: def.leverage, active: true });
   }
   const names = ['Bieter mit Hut', 'Dame in Grün', 'Anwalt am Telefon', 'Herr mit Aktentasche', 'Junges Paar', 'Der Schweigsame'];
-  const n = int(state, 1, 3), off = int(state, 0, 5);
-  for (let i = 0; i < n; i++) list.push({ id: `x${i}`, name: names[(off + i) % names.length], color: '#6b6f76', limit: truth * range(state, 0.62, 0.93) * mood, nerve: range(state, 0.2, 0.8), active: true });
+  const n = int(state, 2, 4), off = int(state, 0, 5);
+  for (let i = 0; i < n; i++) list.push({ id: `x${i}`, name: names[(off + i) % names.length], color: '#6b6f76', limit: truth * range(state, 0.72, 1) * mood, nerve: range(state, 0.2, 0.8), active: true });
   return list;
 }
 
@@ -331,7 +351,7 @@ export function playerBid(state, a, amount) {
   if (a.status !== 'live') return { ok: false, error: 'Die Versteigerung läuft nicht.' };
   if (l.leader === 'player') return { ok: false, error: 'Du führst bereits.' };
   const min = l.leader ? l.price + l.step : l.price;
-  if (amount < min) return { ok: false, error: 'Das Gebot ist zu niedrig.' };
+  if (!(amount >= min)) return { ok: false, error: 'Das Gebot ist zu niedrig.' };
   if (amount > auctionMaxBid(state, a)) return { ok: false, error: 'Mehr kannst du nicht finanzieren.' };
   const jump = (amount - min) / Math.max(1, l.price);
   l.price = amount; l.leader = 'player'; l.going = 0; l.step = auctionStepSize(amount);
@@ -348,10 +368,11 @@ export function auctionTick(state, a) {
   const next = l.leader ? l.price + l.step : l.price;
   for (const b of l.bidders) if (b.active && b.limit < next && b.id !== l.leader) b.active = false;
   const willing = l.bidders.filter((b) => b.active && b.id !== l.leader);
-  const heat = willing.length ? Math.max(...willing.map((b) => clamp((b.limit - next) / b.limit * 3 + 0.35, 0.12, 0.9))) : 0;
-  if (willing.length && chance(state, heat * (l.going === 2 ? 0.75 : 0.9))) {
+  // Je weiter weg von der Schmerzgrenze, desto schneller geht die Hand hoch. Beim „zum Zweiten“ zuckt fast jeder noch einmal
+  const heat = willing.length ? Math.max(...willing.map((b) => clamp((b.limit - next) / b.limit * 1.5 + 0.5, 0.5, 0.9))) : 0;
+  if (willing.length && chance(state, l.going === 2 ? 0.93 : heat)) {
     const b = pick(state, willing);
-    const jump = chance(state, b.nerve * 0.25) ? int(state, 2, 4) : 1;
+    const jump = chance(state, b.nerve * 0.25 + (next < b.limit * 0.7 ? 0.35 : 0)) ? int(state, 2, 4) : 1;
     const amount = Math.min(l.leader ? l.price + l.step * jump : l.price + (jump - 1) * l.step, Math.max(next, round(b.limit, 500)));
     l.price = amount; l.leader = b.id; l.going = 0; l.step = auctionStepSize(amount);
     l.log.push({ who: b.id, name: b.name, amount });
@@ -375,4 +396,3 @@ export function auctionTick(state, a) {
   return { type: 'sold', who: b.id, name: b.name, amount: l.price };
 }
 export const motiveInfo = (l) => MOTIVES[l.motive];
-export const portraitSeed = (x) => hash01(x);

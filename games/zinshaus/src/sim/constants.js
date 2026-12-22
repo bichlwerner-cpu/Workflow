@@ -5,14 +5,15 @@ export const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'J
 
 /** price/rent: €/m² Kauf bzw. €/m² Monatsmiete für Wohnen in gutem Zustand. regCap: gesetzliche Altbau-Obergrenze (vereinfachter Richtwert samt Lagezuschlag). */
 export const DISTRICTS = {
-  altstadt:    { name: 'Altstadt', price: 6400, rent: 22, regCap: 14.2, demand: 1.15, drift: 0.0002, color: '#d9a441', text: 'Barocke Gassen rund um den Dom. Teuer, begehrt, streng geschützt.' },
-  josefigrund: { name: 'Josefigrund', price: 4600, rent: 17.5, regCap: 11.4, demand: 1.1, drift: 0.0003, color: '#cf7d4b', text: 'Gründerzeit-Zinshäuser, Cafés, Altbau-Mietrecht. Hier wird man Hausherr.' },
-  bahnhof:     { name: 'Bahnhofsviertel', price: 3100, rent: 14.5, regCap: 9.6, demand: 0.95, drift: 0.0009, color: '#a95563', text: 'Abgewohnt, laut, billig. Wer früh kommt, verdient am Aufschwung.' },
-  neustift:    { name: 'Neustift', price: 5600, rent: 18, regCap: 12.5, demand: 0.9, drift: 0.0002, color: '#6f9e58', text: 'Villen am Weinberg. Wenig Rendite, treue Käufer.' },
-  donaulaende: { name: 'Donaulände', price: 5000, rent: 19.5, regCap: 11.8, demand: 1.05, drift: 0.0005, color: '#4f93b8', text: 'Neubau, Lofts und Büros mit Blick auf den Fluss.' },
-  suedfeld:    { name: 'Südfeld', price: 2300, rent: 12.8, regCap: 8.4, demand: 1.0, drift: 0.0003, color: '#8583b4', text: 'Große Wohnanlagen. Viel Rendite, viel Arbeit.' },
-  gewerbepark: { name: 'Gewerbepark Ost', price: 2300, rent: 12.8, regCap: 8.4, demand: 0.9, drift: 0.0001, color: '#7d8791', text: 'Hallen und Bürotürme. Hängt stark an der Konjunktur.' },
+  altstadt:    { name: 'Altstadt', price: 5600, rent: 23, regCap: 16.4, demand: 1.15, drift: 0.0008, color: '#d9a441', text: 'Barocke Gassen rund um den Dom. Teuer, begehrt, streng geschützt.' },
+  josefigrund: { name: 'Josefigrund', price: 4000, rent: 19, regCap: 13.6, demand: 1.1, drift: 0.0009, color: '#cf7d4b', text: 'Gründerzeit-Zinshäuser, Cafés, Altbau-Mietrecht. Hier wird man Hausherr.' },
+  bahnhof:     { name: 'Bahnhofsviertel', price: 2700, rent: 16, regCap: 11.6, demand: 0.95, drift: 0.0012, color: '#a95563', text: 'Abgewohnt, laut, billig. Wer früh kommt, verdient am Aufschwung.' },
+  neustift:    { name: 'Neustift', price: 4800, rent: 18.8, regCap: 14, demand: 0.9, drift: 0.0008, color: '#6f9e58', text: 'Villen am Weinberg. Wenig Rendite, treue Käufer.' },
+  donaulaende: { name: 'Donaulände', price: 4300, rent: 21.3, regCap: 14.4, demand: 1.05, drift: 0.001, color: '#4f93b8', text: 'Neubau, Lofts und Büros mit Blick auf den Fluss.' },
+  suedfeld:    { name: 'Südfeld', price: 2050, rent: 14.3, regCap: 10.2, demand: 1.0, drift: 0.0009, color: '#8583b4', text: 'Große Wohnanlagen. Viel Rendite, viel Arbeit.' },
+  gewerbepark: { name: 'Gewerbepark Ost', price: 2050, rent: 14.3, regCap: 10.2, demand: 0.9, drift: 0.0007, color: '#7d8791', text: 'Hallen und Bürotürme. Hängt stark an der Konjunktur.' },
 };
+
 
 /** priceMul/rentMul relativ zum Wohnpreis des Bezirks. cost: laufende Eigentümerkosten €/m²/Monat. single: genau ein Mietvertrag. */
 export const TYPES = {
@@ -30,11 +31,11 @@ export const STYLE_NAMES = { baroque: 'Barockhaus', gruenderzeit: 'Gründerzeith
 export const ENERGY = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 
 export const PHASES = {
-  stable:   { name: 'Ruhiger Markt', growth: 0.0030, months: [14, 28], next: 'boom', rate: 0.024, infl: 0.022, demand: 1 },
-  boom:     { name: 'Boom', growth: 0.0078, months: [14, 26], next: 'cooling', rate: 0.041, infl: 0.038, demand: 1.12 },
-  cooling:  { name: 'Abkühlung', growth: -0.0012, months: [6, 12], next: 'crisis', rate: 0.044, infl: 0.033, demand: 0.95 },
-  crisis:   { name: 'Krise', growth: -0.0105, months: [7, 14], next: 'recovery', rate: 0.015, infl: 0.014, demand: 0.78 },
-  recovery: { name: 'Erholung', growth: 0.0042, months: [10, 18], next: 'stable', rate: 0.016, infl: 0.018, demand: 0.95 },
+  stable:   { name: 'Ruhiger Markt', growth: 0.0042, months: [14, 28], next: 'boom', rate: 0.024, infl: 0.022, demand: 1 },
+  boom:     { name: 'Boom', growth: 0.0094, months: [14, 26], next: 'cooling', rate: 0.041, infl: 0.038, demand: 1.12 },
+  cooling:  { name: 'Abkühlung', growth: -0.0006, months: [6, 12], next: 'crisis', rate: 0.044, infl: 0.033, demand: 0.95 },
+  crisis:   { name: 'Krise', growth: -0.0098, months: [7, 14], next: 'recovery', rate: 0.015, infl: 0.014, demand: 0.78 },
+  recovery: { name: 'Erholung', growth: 0.0064, months: [10, 18], next: 'stable', rate: 0.016, infl: 0.018, demand: 0.95 },
 };
 
 /** Kaufnebenkosten (vereinfacht, Österreich). */
@@ -51,11 +52,12 @@ export const AFA_RATE = 0.015;          // Abschreibung Gebäude pro Jahr
 export const OVERDRAFT_RATE = 0.099;
 export const RENT_BRAKE = 0.03;         // Mietpreisbremse: über 3 % Inflation nur die Hälfte
 
+/** ltv: höchster Beleihungsgrad, call: ab diesem Verhältnis Kredit zu Wert verlangt die Bank einen Nachschuss. */
 export const BANKS = {
-  sparverein: { name: 'Marienbrucker Sparverein', short: 'Sparverein', ltv: 0.75, margin: 0.014, fixAdd: 0.006, icr: 1.25, years: [15, 35], minCredit: 25, minLevel: 1, minLoan: 0, kind: 'annuity', person: 'Filialleiterin Greta Aigner', text: 'Vorsichtig und günstig. Will Eigenkapital sehen.' },
-  hypo:       { name: 'Donau-Hypo', short: 'Donau-Hypo', ltv: 0.82, margin: 0.019, fixAdd: 0.006, icr: 1.12, years: [15, 35], minCredit: 45, minLevel: 2, minLoan: 0, kind: 'annuity', person: 'Kundenberater Emir Halilović', text: 'Mehr Hebel für alle, die pünktlich zahlen.' },
-  adler:      { name: 'Privatbank Adler & Söhne', short: 'Adler & Söhne', ltv: 0.65, margin: 0.022, fixAdd: 0.007, icr: 1.1, years: [5, 10], minCredit: 65, minLevel: 4, minLoan: 1_000_000, kind: 'bullet', person: 'Direktor Leopold Adler', text: 'Endfällige Kredite: monatlich nur Zinsen, die ganze Summe am Schluss.' },
-  blitz:      { name: 'Blitzkredit24', short: 'Blitzkredit', ltv: 0.95, margin: 0.062, fixAdd: 0.004, icr: 0.62, years: [5, 15], minCredit: 0, minLevel: 1, minLoan: 0, kind: 'annuity', person: 'Chatbot „Blitzi“', text: 'Fragt nichts, kostet viel. Für Mutige oder Verzweifelte.' },
+  sparverein: { name: 'Marienbrucker Sparverein', short: 'Sparverein', ltv: 0.77, call: 0.95, margin: 0.013, fixAdd: 0.006, icr: 1.2, years: [15, 35], minCredit: 25, minLevel: 1, minLoan: 0, kind: 'annuity', person: 'Filialleiterin Greta Aigner', text: 'Vorsichtig und günstig. Will Eigenkapital sehen.' },
+  hypo:       { name: 'Donau-Hypo', short: 'Donau-Hypo', ltv: 0.84, call: 0.97, margin: 0.018, fixAdd: 0.006, icr: 1.1, years: [15, 35], minCredit: 45, minLevel: 2, minLoan: 0, kind: 'annuity', person: 'Kundenberater Emir Halilović', text: 'Mehr Hebel für alle, die pünktlich zahlen.' },
+  adler:      { name: 'Privatbank Adler & Söhne', short: 'Adler & Söhne', ltv: 0.65, call: 0.85, margin: 0.022, fixAdd: 0.007, icr: 1.1, years: [5, 10], minCredit: 65, minLevel: 4, minLoan: 1_000_000, kind: 'bullet', person: 'Direktor Leopold Adler', text: 'Endfällige Kredite: monatlich nur Zinsen, die ganze Summe am Schluss.' },
+  blitz:      { name: 'Blitzkredit24', short: 'Blitzkredit', ltv: 0.95, call: 0.98, margin: 0.038, fixAdd: 0.004, icr: 0.62, years: [5, 15], minCredit: 0, minLevel: 1, minLoan: 0, kind: 'annuity', person: 'Chatbot „Blitzi“', text: 'Fragt nichts, kostet viel. Für Mutige oder Verzweifelte.' },
 };
 
 /** Mängel: cost in €/m² Nutzfläche (bei Wohnungen anteilig), hint = was man bei der Besichtigung bemerkt. */
@@ -73,18 +75,19 @@ export const DEFECTS = {
 /**
  * Sanierungen. cost €/m² Nutzfläche, dCond Zustand, dEnergy Energieklassen, months Dauer.
  * vacant: Einzelobjekt muss leer sein. whole: nur für ganze Häuser. level: ab Stufe.
+ * again: Monate, bis sich dieselbe Maßnahme wieder auszahlt. rentCut: Mietminderung während der Arbeiten in ganzen Häusern.
  */
 export const WORKS = {
-  paint:      { name: 'Pinselsanierung', icon: 'brush', cost: 85, dCond: 9, maxCond: 62, months: 1, mood: 2, text: 'Ausmalen, Böden schleifen, Armaturen tauschen. Billig, hilft nur bis zu einem gewissen Punkt.' },
-  bath:       { name: 'Bad & Küche erneuern', icon: 'bath', cost: 390, dCond: 24, maxCond: 88, months: 3, vacant: true, mood: -4, text: 'Der sicherste Weg zu höherer Miete.' },
-  full:       { name: 'Kernsanierung', icon: 'hammer', cost: 1080, dCond: 100, maxCond: 97, dEnergy: 2, months: 7, vacant: true, mood: -14, fixesDefects: true, text: 'Alles neu bis auf die Mauern. Behebt jeden Mangel.' },
+  paint:      { name: 'Pinselsanierung', icon: 'brush', again: 60, cost: 85, dCond: 9, maxCond: 62, months: 1, mood: 2, text: 'Ausmalen, Böden schleifen, Armaturen tauschen. Billig, hilft nur bis zu einem gewissen Punkt.' },
+  bath:       { name: 'Bad & Küche erneuern', icon: 'bath', again: 144, rentCut: 0.06, cost: 370, dCond: 24, maxCond: 88, months: 3, vacant: true, mood: -4, text: 'Der sicherste Weg zu höherer Miete.' },
+  full:       { name: 'Kernsanierung', icon: 'hammer', again: 180, rentCut: 0.35, cost: 1000, dCond: 100, maxCond: 97, dEnergy: 2, months: 7, vacant: true, mood: -14, fixesDefects: true, text: 'Alles neu bis auf die Mauern. Behebt jeden Mangel.' },
   defects:    { name: 'Mängel beheben', icon: 'wrench', cost: 0, dCond: 6, maxCond: 90, months: 2, mood: 6, fixesDefects: true, text: 'Behebt alle bekannten Mängel.' },
-  facade:     { name: 'Fassade & Stiegenhaus', icon: 'facade', cost: 105, dCond: 11, maxCond: 92, months: 3, whole: true, mood: 3, text: 'Neuer Putz, neue Farbe. Sieht man bis zum Dom.' },
-  insulation: { name: 'Thermische Sanierung', icon: 'insulation', cost: 185, dCond: 7, maxCond: 94, dEnergy: 2, months: 4, whole: true, mood: 2, noProtected: true, subsidy: 0.2, text: 'Dämmung und neue Fenster. Zwei Energieklassen besser.' },
-  heating:    { name: 'Heizungstausch', icon: 'heat', cost: 98, dCond: 3, maxCond: 96, dEnergy: 1, months: 2, mood: 4, subsidy: 0.35, text: 'Raus aus Gas, rein in Fernwärme oder Wärmepumpe. Wird gefördert.' },
+  facade:     { name: 'Fassade & Stiegenhaus', icon: 'facade', again: 144, cost: 105, dCond: 11, maxCond: 92, months: 3, whole: true, mood: 3, text: 'Neuer Putz, neue Farbe. Sieht man bis zum Dom.' },
+  insulation: { name: 'Thermische Sanierung', icon: 'insulation', again: 240, rentCut: 0.04, cost: 185, dCond: 7, maxCond: 94, dEnergy: 2, months: 4, whole: true, mood: 2, noProtected: true, subsidy: 0.2, text: 'Dämmung und neue Fenster. Zwei Energieklassen besser.' },
+  heating:    { name: 'Heizungstausch', icon: 'heat', again: 180, rentCut: 0.03, cost: 98, dCond: 3, maxCond: 96, dEnergy: 1, months: 2, mood: 4, subsidy: 0.35, text: 'Raus aus Gas, rein in Fernwärme oder Wärmepumpe. Wird gefördert.' },
   solar:      { name: 'Photovoltaik', icon: 'sun', cost: 34, dCond: 0, maxCond: 100, dEnergy: 1, months: 1, whole: true, feature: 'solar', mood: 2, noProtected: true, subsidy: 0.15, text: 'Strom vom Dach senkt die laufenden Kosten.' },
   lift:       { name: 'Lift einbauen', icon: 'lift', cost: 0, fixed: 95_000, perFloor: 17_000, dCond: 4, maxCond: 98, months: 4, whole: true, feature: 'lift', mood: 6, text: 'Ab drei Stockwerken wird jede Wohnung oben mehr wert.' },
-  attic:      { name: 'Dachgeschoßausbau', icon: 'attic', costNew: 3150, dCond: 4, maxCond: 98, months: 9, whole: true, feature: 'attic', level: 3, mood: -8, text: 'Neue Wohnungen unterm Dach. Dort gilt die freie Miete, auch im Altbau.' },
+  attic:      { name: 'Dachgeschoßausbau', icon: 'attic', costNew: 2700, dCond: 4, maxCond: 98, months: 9, whole: true, feature: 'attic', level: 3, mood: -8, text: 'Neue Wohnungen unterm Dach. Dort gilt die freie Miete, auch im Altbau.' },
 };
 export const CONTRACTORS = {
   cheap:   { name: 'Pfusch & Partner', cost: 0.8, delay: 0.32, quality: 0.78, speed: 1, defect: 0.16, text: '20 % billiger. Dafür dauert es gern länger, und manchmal bleibt etwas zurück.' },
@@ -94,11 +97,11 @@ export const CONTRACTORS = {
 
 /** Neubau auf Baugrund. cost €/m² Nutzfläche. */
 export const BUILDINGS = {
-  rowhouses: { name: 'Wohnhaus klein', type: 'apartments', style: 'modern', floors: [2, 3], cost: 2050, months: 11, level: 4, text: 'Überschaubares Risiko, schnell fertig.' },
-  housing:   { name: 'Wohnanlage', type: 'apartments', style: 'modern', floors: [4, 7], cost: 2250, months: 16, level: 4, text: 'Der Klassiker für Bauträger.' },
-  office:    { name: 'Bürohaus', type: 'office', style: 'office', floors: [6, 12], cost: 2450, months: 20, level: 5, text: 'Im Boom Gold wert, in der Krise leer.' },
-  hotel:     { name: 'Hotel', type: 'hotel', style: 'modern', floors: [5, 8], cost: 2900, months: 20, level: 5, text: 'Nur in Altstadt und Donaulände sinnvoll.' },
-  tower:     { name: 'Wohnturm', type: 'apartments', style: 'tower', floors: [16, 24], cost: 2750, months: 28, level: 6, text: 'Ein Wahrzeichen mit deinem Namen. Braucht tiefe Taschen.' },
+  rowhouses: { name: 'Wohnhaus klein', type: 'apartments', style: 'modern', floors: [2, 3], cost: 1800, months: 11, level: 4, text: 'Überschaubares Risiko, schnell fertig.' },
+  housing:   { name: 'Wohnanlage', type: 'apartments', style: 'modern', floors: [4, 7], cost: 1920, months: 16, level: 4, text: 'Der Klassiker für Bauträger.' },
+  office:    { name: 'Bürohaus', type: 'office', style: 'office', floors: [6, 12], cost: 2080, months: 20, level: 5, text: 'Im Boom Gold wert, in der Krise leer.' },
+  hotel:     { name: 'Hotel', type: 'hotel', style: 'modern', floors: [5, 8], cost: 2560, months: 20, level: 5, text: 'Nur in Altstadt und Donaulände sinnvoll.' },
+  tower:     { name: 'Wohnturm', type: 'apartments', style: 'tower', floors: [16, 24], cost: 2240, months: 28, level: 6, text: 'Ein Wahrzeichen mit deinem Namen. Braucht tiefe Taschen.' },
 };
 /** Maximal bebaubare Geschosse je Bezirk (Bauklasse). */
 export const ZONING = { altstadt: 5, josefigrund: 6, bahnhof: 8, neustift: 3, donaulaende: 24, suedfeld: 24, gewerbepark: 24 };
@@ -115,11 +118,11 @@ export const TEAM = {
 export const LEVELS = [
   { n: 1, name: 'Kleinanleger', worth: 0, unlock: 'Wohnungen kaufen, sanieren, vermieten' },
   { n: 2, name: 'Vermieter', worth: 220_000, unlock: 'Donau-Hypo, Team, Auktionen, Eigentümer direkt anfragen' },
-  { n: 3, name: 'Hausherr', worth: 700_000, unlock: 'Dachgeschoßausbau, Hausmakler, Rechtsabteilung' },
-  { n: 4, name: 'Bauträger', worth: 2_500_000, unlock: 'Neubau, Abriss, Privatbank Adler & Söhne' },
-  { n: 5, name: 'Investor', worth: 8_000_000, unlock: 'Bürohäuser, Hotels, Einfluss auf Stadtprojekte' },
-  { n: 6, name: 'Magnat', worth: 25_000_000, unlock: 'Wohntürme, Konkurrenten übernehmen' },
-  { n: 7, name: 'Legende von Marienbruck', worth: 75_000_000, unlock: 'Dein Name steht im Goldenen Buch der Stadt' },
+  { n: 3, name: 'Hausherr', worth: 500_000, unlock: 'Dachgeschoßausbau, Hausmakler, Rechtsabteilung' },
+  { n: 4, name: 'Bauträger', worth: 1_500_000, unlock: 'Neubau, Abriss, Privatbank Adler & Söhne' },
+  { n: 5, name: 'Investor', worth: 3_000_000, unlock: 'Bürohäuser, Hotels, Einfluss auf Stadtprojekte' },
+  { n: 6, name: 'Magnat', worth: 9_000_000, unlock: 'Wohntürme, Konkurrenten übernehmen' },
+  { n: 7, name: 'Legende von Marienbruck', worth: 30_000_000, unlock: 'Dein Name steht im Goldenen Buch der Stadt' },
 ];
 
 export const MOTIVES = {

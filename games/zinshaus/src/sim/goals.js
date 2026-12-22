@@ -23,7 +23,7 @@ export const GOALS = [
   { id: 'districts', kind: 'milestone', title: 'In jedem Bezirk zu Hause', text: 'Besitze in allen sieben Bezirken ein Objekt.', reward: 100_000, progress: (s) => [new Set(own(s).map((p) => p.district)).size, 7] },
   { id: 'cash-cow', kind: 'milestone', title: '€ 50.000 im Monat', text: 'Monatlicher Überschuss nach Kosten und Raten.', reward: 100_000, progress: (s) => [Math.max(0, Math.round(portfolioNetRent(s) - monthlyDebtService(s))), 50_000] },
   { id: 'number-one', kind: 'milestone', title: 'Nummer eins', text: 'Überhole alle Konkurrenten beim Eigenkapital.', reward: 250_000, progress: (s) => { const w = netWorth(s); return [s.rivals.filter((r) => w > (r.history.at(-1) ?? 0)).length, s.rivals.length]; } },
-  { id: 'legend', kind: 'milestone', title: 'Legende von Marienbruck', text: 'Erreiche € 75 Mio. Eigenkapital.', reward: 0, progress: (s) => [Math.max(0, Math.round(netWorth(s))), 75_000_000] },
+  { id: 'legend', kind: 'milestone', title: 'Legende von Marienbruck', text: 'Erreiche € 30 Mio. Eigenkapital.', reward: 0, progress: (s) => [Math.max(0, Math.round(netWorth(s))), 30_000_000] },
 ];
 
 export function checkGoals(state) {
@@ -41,6 +41,8 @@ export function checkGoals(state) {
   return done;
 }
 export const currentGoals = (state) => {
-  const open = GOALS.filter((g) => state.goals.done[g.id] === undefined).map((g) => ({ ...g, value: g.progress(state) }));
+  // Ohne eigenes Objekt geht es zuerst ums Kaufen, nicht ums Sanieren und Vermieten
+  const bare = !own(state).length, later = (g) => bare && ['fix-first', 'first-tenant', 'positive'].includes(g.id);
+  const open = GOALS.filter((g) => state.goals.done[g.id] === undefined && !later(g)).map((g) => ({ ...g, value: g.progress(state) }));
   return [...open.filter((g) => g.kind === 'guide').slice(0, 1), ...open.filter((g) => g.kind === 'milestone').sort((a, b) => b.value[0] / b.value[1] - a.value[0] / a.value[1])];
 };

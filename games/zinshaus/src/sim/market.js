@@ -32,17 +32,18 @@ export function stepMarket(state) {
   m.rate = clamp(m.rate + (ph.rate - m.rate) * 0.085 + gauss(state) * 0.0009, 0.001, 0.075);
   m.inflation = clamp(m.inflation + (ph.infl - m.inflation) * 0.1 + gauss(state) * 0.0012, -0.004, 0.09);
   m.cpi *= 1 + m.inflation / 12;
-  m.buildCost = lerp(m.buildCost * (1 + m.inflation / 12), m.cpi * (m.phase === 'boom' ? 1.14 : m.phase === 'crisis' ? 0.92 : 1), 0.06);
+  // Baukosten hängen je zur Hälfte an der Inflation und an dem, was Häuser gerade bringen (volle Auftragsbücher)
+  m.buildCost = lerp(m.buildCost * (1 + m.inflation / 12), (m.cpi + marketIndex(state)) / 2 * (m.phase === 'boom' ? 1.1 : m.phase === 'crisis' ? 0.94 : 1), 0.06);
   // Gesetzliche Altbaumieten folgen der Inflation nur jährlich und gebremst
   if (state.month % 12 === 3) m.capIndex *= 1 + Math.min(0.03, m.inflation) + Math.max(0, m.inflation - 0.03) / 2;
   m.commercial = clamp(m.commercial + (ph.demand - m.commercial) * 0.12 + gauss(state) * 0.008, 0.6, 1.2);
   m.sentiment = clamp(m.sentiment + ((ph.growth > 0.004 ? 0.8 : ph.growth < -0.005 ? -0.9 : ph.growth < 0 ? -0.35 : 0.2) - m.sentiment) * 0.2, -1, 1);
   for (const [key, d] of Object.entries(m.districts)) {
     const def = DISTRICTS[key];
-    d.base *= 1 + def.drift + m.inflation / 12 * 0.75;
+    d.base *= 1 + def.drift + m.inflation / 12;
     const revert = (d.base / d.index - 1) * 0.013;
-    d.index = clamp(d.index * (1 + ph.growth + def.drift + revert + gauss(state) * 0.0045), 0.45, 9);
-    const fair = Math.pow(d.base, 0.85) * Math.pow(d.index / d.base, 0.25) * (0.97 + 0.03 * ph.demand);
+    d.index = clamp(d.index * (1 + ph.growth + def.drift * 0.6 + revert + gauss(state) * 0.0045), 0.45, 9);
+    const fair = Math.pow(d.base, 0.96) * Math.pow(d.index / d.base, 0.3) * (0.97 + 0.03 * ph.demand);
     d.rent = lerp(d.rent, fair, 0.05);
     d.demand = clamp(d.demand + (def.demand * ph.demand - d.demand) * 0.1 + gauss(state) * 0.012, 0.5, 1.6);
     d.history.push(+d.index.toFixed(4));
@@ -105,9 +106,10 @@ export function createListing(state, p, motive, months) {
   };
 }
 
+/** [bequem finanzierbar, gerade noch in Reichweite] nach Eigenkapital des Spielers. */
 const priceBand = (state) => {
-  const worth = Math.max(60_000, state.player.history.at(-1)?.netWorth ?? state.player.cash);
-  return [40_000, worth * 1.6, worth * 4.5];
+  const worth = Math.max(60_000, state.player.history.at(-1)?.netWorth ?? state.player.cash), cash = Math.max(0, state.player.cash);
+  return [clamp(cash * 2.6, worth * 0.55, worth * 1.6), worth * 4.5];
 };
 
 export function stepListings(state) {
@@ -118,6 +120,7 @@ export function stepListings(state) {
     if (!l.private && state.month > l.since + 1 && chance(state, 0.22 - state.market.sentiment * 0.1)) {
       l.ask = Math.max(Math.round(l.ask * range(state, 0.94, 0.98) / 1000) * 1000, Math.round(l.reserve * 1.02 / 1000) * 1000);
       l.heat = +clamp(l.heat - 0.05, 0.02, 1).toFixed(2);
+      if (l.talk && !l.talk.over) l.talk.ask = Math.max(l.talk.reserve, Math.min(l.talk.ask, l.ask));
     }
     return true;
   });
@@ -129,13 +132,13 @@ export function fillListings(state) {
   const broker = state.player.team.broker ? 3 : 0;
   const target = 11 + broker + (state.market.phase === 'crisis' ? 4 : state.market.phase === 'boom' ? -2 : 0);
   const taken = new Set([...state.listings.map((l) => l.propertyId), ...state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)]);
-  const pool = Object.values(state.properties).filter((p) => p.owner === 'private' && !p.construction && !taken.has(p.id));
-  const [, affordable, reach] = priceBand(state);
+  const pool = Object.values(state.properties).filter((p) => p.owner === 'private' && !p.construction && !p.works && !taken.has(p.id) && state.month - p.soldAt > 24);
+  const [affordable, reach] = priceBand(state);
   let guard = 0;
   while (state.listings.length < target && pool.length && guard++ < 60) {
-    const cheap = state.listings.filter((l) => l.ask < affordable).length;
+    const cheap = state.listings.filter((l) => l.ask < affordable && !l.closed).length;
     const wantCheap = cheap < 5;
-    const candidates = pool.filter((p) => { const v = valueOf(state, p, { known: false }); return wantCheap ? v < affordable : v < reach || rand(state) < 0.12; });
+    const candidates = pool.filter((p) => { const v = valueOf(state, p, { known: false }); return wantCheap ? v < affordable && v > affordable * 0.1 : (v < reach && v > affordable * 0.05) || rand(state) < 0.05; });
     const p = candidates.length ? pick(state, candidates) : pick(state, pool);
     pool.splice(pool.indexOf(p), 1);
     const crisis = state.market.phase === 'crisis' ? 2.4 : 1;

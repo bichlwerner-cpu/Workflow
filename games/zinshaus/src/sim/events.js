@@ -4,32 +4,56 @@
  * Ein Ereignis:
  * {
  *   id, title, category: 'house'|'tenant'|'market'|'city'|'office'|'rival'|'season',
- *   weight,                      // relative Häufigkeit
- *   cooldown,                    // Monate bis zur Wiederholung (Standard 18)
- *   minLevel?, once?,
- *   when(state) → ctx | null,    // ctx muss JSON-fähig sein (IDs statt Objekte)
+ *   weight,                      // relative Häufigkeit; 0 = nur als Folge eines anderen Ereignisses
+ *   cooldown,                    // Monate bis zur Wiederholung (Standard 24)
+ *   minLevel?, maxLevel?, once?,
+ *   when(state, ctx?) → ctx | null,  // ctx muss JSON-fähig sein (IDs statt Objekte). Folgeereignisse bekommen ihren alten ctx und dürfen absagen
  *   text(state, ctx) → string,
  *   choices: [{ label, detail?(state, ctx) → string, need?(state, ctx) → string|null (Hinderungsgrund), run(state, ctx) → Ergebnistext }]
  * }
+ * Mindestens eine Auswahl hat nie einen Hinderungsgrund. Bleibt ein Ereignis drei Monate liegen, gilt die letzte freie Auswahl.
+ * ctx.propertyId: Haus, um das es geht (gehört dem Spieler, außer ctx.foreign ist gesetzt); ctx.rival: Konkurrent im Bild.
+ * Die Kennung (id) bestimmt über Stichwörter das Bild in ui/illustrations.js.
  */
 import { EVENTS } from './events-content.js';
-import { chance, weighted, int } from './rng.js';
+import { chance, weighted } from './rng.js';
 import { DIFFICULTY } from './constants.js';
+import { netWorth } from './bank.js';
+import { notify } from './news.js';
 
 const byId = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+const text = (x, state, ctx) => (typeof x === 'function' ? x(state, ctx) : x);
+/** Gehört das Haus, um das es geht, noch dem Spieler? (ctx.foreign: es ging nie um ein eigenes) */
+const stale = (state, ctx) => ctx.propertyId && !ctx.foreign && state.properties[ctx.propertyId]?.owner !== 'player';
 
 export function stepEvents(state) {
-  const diff = DIFFICULTY[state.difficulty].event;
-  if (state.events.active.length >= 2 || state.month < 2) return;
-  const owned = Object.values(state.properties).filter((p) => p.owner === 'player').length;
-  if (!chance(state, Math.min(0.5, (0.17 + Math.min(owned, 12) * 0.014) * diff) * (state.player.team.manager ? 0.85 : 1))) return;
+  const ev = state.events;
+  for (const x of [...ev.active]) {
+    if (!byId[x.id] || stale(state, x.ctx)) ev.active = ev.active.filter((y) => y !== x);
+    else if (state.month - x.month >= 3) {
+      const c = [...describeEvent(state, x).choices].reverse().find((y) => !y.blocked);
+      const r = resolveEvent(state, x.uid, c.index);
+      notify(state, 'info', `Du hast nicht geantwortet, also galt „${c.label}“. ${r.text}`, x.ctx.propertyId ?? null);
+    }
+  }
+  // Folgen früherer Entscheidungen
+  for (const q of [...ev.queue]) {
+    if (state.month < q.month || ev.active.length >= 3) continue;
+    ev.queue = ev.queue.filter((x) => x !== q);
+    const e = byId[q.id], ctx = !e || stale(state, q.ctx) ? null : e.when ? e.when(state, q.ctx) : q.ctx;
+    if (ctx) triggerEvent(state, q.id, ctx);
+  }
+  if (ev.active.length >= 2 || state.month < 2) return;
+  const owned = Object.values(state.properties).filter((p) => p.owner === 'player').length, diff = DIFFICULTY[state.difficulty].event;
+  if (!chance(state, Math.min(0.5, (0.2 + Math.min(owned, 12) * 0.014) * (0.6 + 0.4 * diff)))) return;
   const list = [];
   for (const e of EVENTS) {
-    if (e.minLevel && state.player.level < e.minLevel) continue;
-    const last = state.events.last[e.id];
-    if (last !== undefined && (e.once || state.month - last < (e.cooldown ?? 18))) continue;
+    if (!e.weight || (e.minLevel && state.player.level < e.minLevel) || (e.maxLevel && state.player.level > e.maxLevel)) continue;
+    const last = ev.last[e.id];
+    if (last !== undefined && (e.once || state.month - last < (e.cooldown ?? 24))) continue;
     const ctx = e.when ? e.when(state) : {};
-    if (ctx) list.push([{ e, ctx }, e.weight ?? 1]);
+    // Was man noch nie erlebt hat, kommt eher dran
+    if (ctx) list.push([{ e, ctx }, e.weight * (last === undefined ? 1.6 : 1)]);
   }
   if (!list.length) return;
   const { e, ctx } = weighted(state, list);
@@ -47,24 +71,28 @@ export function triggerEvent(state, id, ctx = {}) {
 export function describeEvent(state, ev) {
   const e = byId[ev.id];
   if (!e) return null;
+  if (stale(state, ev.ctx)) return { uid: ev.uid, id: ev.id, title: text(e.title, state, ev.ctx), category: e.category, propertyId: null, text: 'Das betrifft ein Haus, das dir nicht mehr gehört. Soll sich jemand anderer darum kümmern.', choices: [{ index: 0, label: 'Weiterleiten', detail: '', blocked: null }] };
   return {
-    uid: ev.uid, id: ev.id, title: typeof e.title === 'function' ? e.title(state, ev.ctx) : e.title, category: e.category, propertyId: ev.ctx.propertyId ?? null, text: e.text(state, ev.ctx),
-    choices: e.choices.map((c, index) => ({ index, label: typeof c.label === 'function' ? c.label(state, ev.ctx) : c.label, detail: c.detail ? c.detail(state, ev.ctx) : '', blocked: c.need ? c.need(state, ev.ctx) : null })),
+    uid: ev.uid, id: ev.id, title: text(e.title, state, ev.ctx), category: e.category, propertyId: ev.ctx.propertyId ?? null, text: e.text(state, ev.ctx),
+    choices: e.choices.map((c, index) => ({ index, label: text(c.label, state, ev.ctx), detail: c.detail ? c.detail(state, ev.ctx) : '', blocked: c.need?.(state, ev.ctx) || null })),
   };
 }
 
+/** Führt eine Auswahl aus. effect fasst zusammen, was sich dadurch sofort geändert hat. */
 export function resolveEvent(state, uid, index) {
   const ev = state.events.active.find((x) => x.uid === uid);
   if (!ev) return { ok: false, error: 'Dieses Ereignis ist schon erledigt.' };
+  const done = () => { state.events.active = state.events.active.filter((x) => x !== ev); };
+  if (stale(state, ev.ctx)) { done(); return { ok: true, text: 'Weitergeleitet.', effect: { cash: 0, reputation: 0, credit: 0, worth: 0 } }; }
   const c = byId[ev.id]?.choices[index];
   if (!c) return { ok: false, error: 'Unbekannte Auswahl.' };
   const blocked = c.need?.(state, ev.ctx);
   if (blocked) return { ok: false, error: blocked };
-  const text = c.run(state, ev.ctx) ?? '';
-  state.events.active = state.events.active.filter((x) => x !== ev);
-  state.events.log.unshift({ month: state.month, id: ev.id, title: typeof byId[ev.id].title === 'function' ? byId[ev.id].title(state, ev.ctx) : byId[ev.id].title, choice: index, text });
+  const pl = state.player, before = { cash: pl.cash, reputation: pl.reputation, credit: pl.credit, worth: netWorth(state) }, title = text(byId[ev.id].title, state, ev.ctx);
+  const result = c.run(state, ev.ctx) ?? '';
+  done();
+  state.events.log.unshift({ month: state.month, id: ev.id, title, choice: index, text: result });
   if (state.events.log.length > 40) state.events.log.length = 40;
-  return { ok: true, text };
+  return { ok: true, text: result, effect: { cash: Math.round(pl.cash - before.cash), reputation: Math.round(pl.reputation - before.reputation), credit: Math.round(pl.credit - before.credit), worth: Math.round(netWorth(state) - before.worth) } };
 }
 export const eventCount = EVENTS.length;
-export const rollMonths = (state, a, b) => int(state, a, b);

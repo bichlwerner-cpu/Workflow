@@ -1,24 +1,27 @@
 /** Bauen: Sanierung, Mängelbehebung, Dachausbau, Neubau, Abriss. */
-import { WORKS, CONTRACTORS, BUILDINGS, ZONING, DEFECTS, TYPES } from './constants.js';
-import { chance, range, clamp, pick, int } from './rng.js';
-import { totalArea, valueOf, potentialRent, buildableArea, monthlyCosts } from './property.js';
-import { book } from './bank.js';
+import { WORKS, CONTRACTORS, BUILDINGS, ZONING, DEFECTS, TYPES, START_YEAR } from './constants.js';
+import { chance, range, clamp, pick } from './rng.js';
+import { totalArea, valueOf, potentialRent, rentCeiling, buildableArea, fitOut, monthlyCosts } from './property.js';
+import { book, debtOn } from './bank.js';
 import { notify, addNews } from './news.js';
+import { eur, monthsLabel } from './format.js';
 
 /** Kosten, Dauer, Wirkung und mögliche Hinderungsgründe einer Sanierung. */
 export function worksQuote(state, p, kind, contractor = 'solid') {
   const w = WORKS[kind], c = CONTRACTORS[contractor], t = TYPES[p.type];
   const m = state.market.buildCost * c.cost * (state.player.team.builder ? 0.9 : 1);
-  const area = totalArea(p), known = p.defects.filter((d) => d.known);
+  const area = totalArea(p), known = p.defects.filter((d) => d.known), fit = fitOut(state, p.district);
   let cost, atticArea = 0;
   if (kind === 'defects') cost = known.reduce((a, d) => a + d.cost, 0) * m;
   else if (kind === 'lift') cost = (w.fixed + w.perFloor * p.floors) * m;
-  else if (kind === 'attic') { atticArea = Math.round(p.footprint * 0.58); cost = atticArea * w.costNew * m; }
-  else cost = area * w.cost * m * (kind === 'facade' && p.protected ? 1.5 : 1) * (kind === 'full' && p.protected ? 1.12 : 1);
-  if (kind === 'full') cost *= clamp(1.25 - p.condition / 160, 0.65, 1.2);
-  const subsidy = Math.round(cost * (w.subsidy ?? 0) * (state.flags.subsidyBonus ? 1.4 : 1));
+  else if (kind === 'attic') { atticArea = Math.round(p.footprint * 0.58); cost = atticArea * w.costNew * fit * m; }
+  else cost = area * w.cost * fit * m * (kind === 'facade' && p.protected ? 1.5 : 1) * (kind === 'full' && p.protected ? 1.12 : 1);
+  if (kind === 'full') cost *= clamp(1.6 - p.condition / 80, 0.55, 1.5); // je mehr noch brauchbar ist, desto billiger
+  if (w.vacant && !t.single) cost *= 0.76; // Mengenrabatt: ein Gerüst, eine Baustelle, viele Wohnungen
+  if (state.flags.materials?.kind === kind) cost *= 1 - state.flags.materials.off;
+  const subsidy = Math.round(cost * (w.subsidy ?? 0) * (state.flags.subsidyUntil > state.month ? 1.6 : 1));
   const months = Math.max(1, Math.round(w.months * c.speed * (p.units > 25 ? 1.35 : 1)));
-  const blocked = [];
+  const blocked = [], since = state.month - (p.lastWorks[kind] ?? -999);
   if (p.type === 'plot') blocked.push('Hier steht kein Haus');
   if (p.works) blocked.push('Es wird schon gebaut');
   if (p.sale) blocked.push('Objekt steht zum Verkauf');
@@ -30,13 +33,14 @@ export function worksQuote(state, p, kind, contractor = 'solid') {
   if (kind === 'lift' && p.floors < 3) blocked.push('Zu wenige Stockwerke');
   if (kind === 'attic' && (!['tenement', 'apartments'].includes(p.type) || p.style === 'slab')) blocked.push('Dach nicht geeignet');
   if (kind === 'defects' && !known.length) blocked.push('Keine bekannten Mängel');
+  if (since < (w.again ?? 0)) blocked.push(`Wurde erst gemacht, lohnt sich wieder in ${monthsLabel(w.again - since)}`);
   if (w.dCond && kind !== 'defects' && kind !== 'attic' && kind !== 'lift' && !w.dEnergy && p.condition >= w.maxCond - 1) blocked.push('Bringt in diesem Zustand nichts mehr');
   if (w.dEnergy && p.energy <= 0) blocked.push('Energieklasse A ist schon erreicht');
   // Vorschau: Wert und Miete nach Abschluss
   const after = applyEffect({ ...p, features: { ...p.features }, defects: p.defects.map((d) => ({ ...d })) }, kind, c.quality, atticArea, true);
   return {
     kind, contractor, name: w.name, cost: Math.round(cost), subsidy, net: Math.round(cost) - subsidy, months, blocked, atticArea,
-    valueNow: valueOf(state, p, { known: true }), valueAfter: valueOf(state, after, { known: true }),
+    valueNow: valueOf(state, p, { known: false }), valueAfter: valueOf(state, after, { known: false }),
     rentNow: potentialRent(state, p), rentAfter: potentialRent(state, after), costsNow: monthlyCosts(state, p), costsAfter: monthlyCosts(state, after),
     conditionAfter: after.condition, energyAfter: after.energy,
   };
@@ -58,11 +62,12 @@ export function startWorks(state, p, kind, contractor = 'solid') {
   if (p.owner !== 'player') return { ok: false, error: 'Das Objekt gehört dir nicht.' };
   if (q.blocked.length) return { ok: false, error: q.blocked[0] };
   const deposit = Math.round(q.net * 0.3);
-  if (state.player.cash < deposit) return { ok: false, error: `Für die Anzahlung fehlen dir ${(deposit - Math.round(state.player.cash)).toLocaleString('de-AT')} Euro.` };
+  if (state.player.cash < deposit) return { ok: false, error: `Für die Anzahlung fehlen dir ${eur(deposit - state.player.cash)}.` };
   book(state, 'works', -deposit, p.id);
   p.basis += deposit; state.player.stats.invested += deposit;
   p.works = { kind, contractor, name: q.name, monthsTotal: q.months, monthsDone: 0, cost: q.net, paid: deposit, atticArea: q.atticArea, delayed: 0 };
-  p.advertised = false; p.applicants = [];
+  p.advertised = false; p.applicants = []; p.lastWorks[kind] = state.month;
+  if (state.flags.materials?.kind === kind && --state.flags.materials.uses <= 0) delete state.flags.materials;
   p.mood = clamp(p.mood + (WORKS[kind].mood < 0 ? WORKS[kind].mood : 0), 0, 100);
   return { ok: true, text: `${q.name} gestartet, ${q.months} Monat${q.months > 1 ? 'e' : ''} Bauzeit.` };
 }
@@ -82,14 +87,14 @@ export function stepWorks(state) {
       w.monthsTotal++; w.delayed++;
       const extra = Math.round(w.cost * range(state, 0.02, 0.06));
       w.cost += extra;
-      if (player) notify(state, 'bad', `Baustelle ${p.address}: ein Monat Verzug, € ${extra.toLocaleString('de-AT')} Mehrkosten.`, p.id);
+      if (player) notify(state, 'bad', `Baustelle ${p.address}: ein Monat Verzug, ${eur(extra)} Mehrkosten.`, p.id);
     }
     if (++w.monthsDone >= w.monthsTotal) {
       applyEffect(p, w.kind, c.quality, w.atticArea);
       p.mood = clamp(p.mood + Math.max(0, WORKS[w.kind].mood) * 2 + 4, 0, 100);
       if (chance(state, c.defect)) { const id = pick(state, ['mold', 'electric', 'roof']); if (!p.defects.some((d) => d.id === id)) p.defects.push({ id, cost: Math.round(DEFECTS[id].cost * p.area * 0.6 / 100) * 100, known: false }); }
       p.works = null;
-      if (player) { state.player.stats.works++; done.push({ propertyId: p.id, kind: w.kind }); notify(state, 'good', `${w.name} fertig: ${p.address}`, p.id); }
+      if (player) { state.player.stats.works++; done.push({ propertyId: p.id, kind: w.kind }); notify(state, 'good', `${w.name} fertig: ${p.address}${p.type === 'condo' && !p.occupied && ['bath', 'full'].includes(w.kind) ? '. Als Erstbezug zahlen Käufer ein Jahr lang rund 7 % mehr' : ''}`, p.id); }
     }
   }
   return done;
@@ -101,7 +106,7 @@ export function buildQuote(state, p, key, floors) {
   const b = BUILDINGS[key], maxFloors = Math.min(b.floors[1], ZONING[p.district]);
   floors = clamp(Math.round(floors ?? maxFloors), Math.min(b.floors[0], maxFloors), Math.max(b.floors[0], maxFloors));
   const area = Math.round(buildableArea(p, floors) * (key === 'tower' ? 0.86 : 1));
-  const cost = Math.round(area * b.cost * state.market.buildCost * (state.player.team.builder ? 0.9 : 1) * (1 + Math.max(0, floors - 8) * 0.012));
+  const cost = Math.round(area * b.cost * fitOut(state, p.district) * state.market.buildCost * (state.player.team.builder ? 0.9 : 1) * (1 + Math.max(0, floors - 8) * 0.012));
   const blocked = [];
   if (p.type !== 'plot') blocked.push('Hier steht schon ein Haus');
   if (p.construction) blocked.push('Hier wird schon gebaut');
@@ -110,13 +115,13 @@ export function buildQuote(state, p, key, floors) {
   if (ZONING[p.district] < b.floors[0]) blocked.push(`Bauklasse erlaubt hier nur ${ZONING[p.district]} Stockwerke`);
   if (key === 'hotel' && !['altstadt', 'donaulaende'].includes(p.district)) blocked.push('Hier übernachtet niemand freiwillig');
   const after = finished(p, key, floors, area, state);
-  return { key, name: b.name, floors, minFloors: b.floors[0], maxFloors, area, cost, months: b.months + Math.max(0, floors - 6), blocked, valueNow: valueOf(state, p), valueAfter: valueOf(state, after), rentAfter: potentialRent(state, after), costsAfter: monthlyCosts(state, { ...after, occupied: after.units }) };
+  return { key, name: b.name, floors, minFloors: b.floors[0], maxFloors, area, cost, months: b.months + Math.max(0, floors - 6), blocked, valueNow: valueOf(state, p, { known: false }), valueAfter: valueOf(state, after), rentAfter: potentialRent(state, after), costsAfter: monthlyCosts(state, { ...after, occupied: after.units }) };
 }
 
 function finished(p, key, floors, area, state) {
   const b = BUILDINGS[key];
   const unit = { apartments: 62, office: 220, hotel: area }[b.type];
-  return { ...p, type: b.type, style: b.style, floors, area, atticArea: 0, units: Math.max(1, Math.round(area / unit)), occupied: 0, condition: 99, energy: 0, protected: false, regulated: false, features: { lift: true, attic: false, solar: true }, defects: [], construction: null, works: null, rent: 0, mood: 75, year: 2027 + Math.floor(state.month / 12), visualFresh: 1 };
+  return { ...p, type: b.type, style: b.style, floors, area, atticArea: 0, units: Math.max(1, Math.round(area / unit)), occupied: 0, condition: 99, energy: 0, protected: false, regulated: false, features: { lift: true, attic: false, solar: true }, defects: [], construction: null, works: null, rent: 0, mood: 75, lastWorks: {}, dontRenew: false, year: START_YEAR + Math.floor(state.month / 12), visualFresh: 1 };
 }
 
 export function startConstruction(state, p, key, floors) {
@@ -124,7 +129,7 @@ export function startConstruction(state, p, key, floors) {
   const q = buildQuote(state, p, key, floors);
   if (q.blocked.length) return { ok: false, error: q.blocked[0] };
   const deposit = Math.round(q.cost * 0.12);
-  if (state.player.cash < deposit) return { ok: false, error: `Für den Baubeginn brauchst du ${deposit.toLocaleString('de-AT')} Euro.` };
+  if (state.player.cash < deposit) return { ok: false, error: `Für den Baubeginn brauchst du ${eur(deposit)}.` };
   book(state, 'works', -deposit, p.id);
   p.basis += deposit; state.player.stats.invested += deposit;
   p.construction = { key, name: q.name, floors: q.floors, area: q.area, cost: q.cost, paid: deposit, monthsTotal: q.months, monthsDone: 0, delayed: 0 };
@@ -140,7 +145,7 @@ function stepConstruction(state, p, done) {
     if (chance(state, state.player.team.builder ? 0.03 : 0.06) && c.delayed < 5) {
       const extra = Math.round(c.cost * range(state, 0.01, 0.035));
       c.cost += extra; c.monthsTotal++; c.delayed++;
-      notify(state, 'bad', `Baustelle ${p.address}: ${pick(state, ['Fliegerbombe im Aushub', 'Lieferverzug beim Stahl', 'Nachbar beeinsprucht den Kran', 'Grundwasser in der Baugrube'])}. Ein Monat Verzug, € ${extra.toLocaleString('de-AT')} mehr.`, p.id);
+      notify(state, 'bad', `Baustelle ${p.address}: ${pick(state, ['Fliegerbombe im Aushub', 'Lieferverzug beim Stahl', 'Nachbar beeinsprucht den Kran', 'Grundwasser in der Baugrube'])}. Ein Monat Verzug, ${eur(extra)} mehr.`, p.id);
     }
   }
   if (++c.monthsDone >= c.monthsTotal) {
@@ -151,7 +156,7 @@ function stepConstruction(state, p, done) {
       notify(state, 'good', `Neubau fertig: ${p.address}`, p.id);
       addNews(state, [`${state.player.companyName} eröffnet ${c.name}`, `${c.floors} Stockwerke, ${p.units > 1 ? `${p.units} Einheiten` : 'eröffnet nächste Woche'}. Der Bezirk schaut hinauf.`, 'up'], p.district);
       state.player.reputation = clamp(state.player.reputation + 4, 0, 100);
-    } else p.occupied = Math.round(p.units * 0.6);
+    } else Object.assign(p, { occupied: Math.round(p.units * 0.6), rent: +(rentCeiling(state, p) * 0.95).toFixed(2) });
   }
 }
 
@@ -163,7 +168,10 @@ export function demolishQuote(state, p) {
   if (p.protected) blocked.push('Denkmalschutz');
   if (p.occupied > 0) blocked.push('Es wohnen noch Mieter im Haus');
   if (p.works || p.construction) blocked.push('Es wird gebaut');
-  return { cost: Math.round(p.area * 78 * state.market.buildCost), blocked, plotValue: valueOf(state, { ...p, type: 'plot', construction: null }) };
+  if (p.sale) blocked.push('Objekt steht zum Verkauf');
+  const plotValue = valueOf(state, { ...p, type: 'plot', construction: null });
+  if (debtOn(state, p.id) > plotValue * 0.85) blocked.push('Die Bank gibt ihre Sicherheit nicht frei: zu viel Kredit auf dem Haus');
+  return { cost: Math.round(p.area * 78 * state.market.buildCost), blocked, plotValue };
 }
 export function demolish(state, p) {
   const q = demolishQuote(state, p);
@@ -171,8 +179,7 @@ export function demolish(state, p) {
   if (q.blocked.length) return { ok: false, error: q.blocked[0] };
   if (state.player.cash < q.cost) return { ok: false, error: 'Für den Abriss fehlt dir das Geld.' };
   book(state, 'works', -q.cost, p.id); p.basis += q.cost;
-  Object.assign(p, { type: 'plot', style: 'plot', floors: 0, area: p.footprint, units: 1, occupied: 0, rent: 0, tenant: null, condition: 0, defects: [], atticArea: 0, regulated: false, protected: false, features: { lift: false, attic: false, solar: false }, works: null });
+  Object.assign(p, { type: 'plot', style: 'plot', floors: 0, area: p.footprint, units: 1, occupied: 0, rent: 0, tenant: null, applicants: [], advertised: false, dontRenew: false, lastWorks: {}, condition: 0, energy: 3, defects: [], atticArea: 0, regulated: false, protected: false, features: { lift: false, attic: false, solar: false }, works: null });
   state.player.reputation = clamp(state.player.reputation - 6, 0, 100);
   return { ok: true, text: 'Der Bagger war da. Übrig ist Baugrund.' };
 }
-export const rollDelay = (state) => int(state, 1, 2);
