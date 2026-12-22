@@ -1,0 +1,1 @@
+/** Platzhalter */ export function registerMenus() {}

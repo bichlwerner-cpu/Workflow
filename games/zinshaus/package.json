@@ -1,0 +1,18 @@
+{
+  "name": "zinshaus",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zinshaus – Immobilien-Tycoon in einer 3D-Stadt (Browsergame, eine HTML-Datei)",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "dev": "node tools/serve.mjs",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "@fontsource-variable/sofia-sans": "5.3.1",
+    "@fontsource-variable/sofia-sans-condensed": "5.3.1",
+    "esbuild": "0.28.0",
+    "three": "0.184.0"
+  }
+}

@@ -1,0 +1,178 @@
+/** Bauen: Sanierung, Mängelbehebung, Dachausbau, Neubau, Abriss. */
+import { WORKS, CONTRACTORS, BUILDINGS, ZONING, DEFECTS, TYPES } from './constants.js';
+import { chance, range, clamp, pick, int } from './rng.js';
+import { totalArea, valueOf, potentialRent, buildableArea, monthlyCosts } from './property.js';
+import { book } from './bank.js';
+import { notify, addNews } from './news.js';
+
+/** Kosten, Dauer, Wirkung und mögliche Hinderungsgründe einer Sanierung. */
+export function worksQuote(state, p, kind, contractor = 'solid') {
+  const w = WORKS[kind], c = CONTRACTORS[contractor], t = TYPES[p.type];
+  const m = state.market.buildCost * c.cost * (state.player.team.builder ? 0.9 : 1);
+  const area = totalArea(p), known = p.defects.filter((d) => d.known);
+  let cost, atticArea = 0;
+  if (kind === 'defects') cost = known.reduce((a, d) => a + d.cost, 0) * m;
+  else if (kind === 'lift') cost = (w.fixed + w.perFloor * p.floors) * m;
+  else if (kind === 'attic') { atticArea = Math.round(p.footprint * 0.58); cost = atticArea * w.costNew * m; }
+  else cost = area * w.cost * m * (kind === 'facade' && p.protected ? 1.5 : 1) * (kind === 'full' && p.protected ? 1.12 : 1);
+  if (kind === 'full') cost *= clamp(1.25 - p.condition / 160, 0.65, 1.2);
+  const subsidy = Math.round(cost * (w.subsidy ?? 0) * (state.flags.subsidyBonus ? 1.4 : 1));
+  const months = Math.max(1, Math.round(w.months * c.speed * (p.units > 25 ? 1.35 : 1)));
+  const blocked = [];
+  if (p.type === 'plot') blocked.push('Hier steht kein Haus');
+  if (p.works) blocked.push('Es wird schon gebaut');
+  if (p.sale) blocked.push('Objekt steht zum Verkauf');
+  if (w.level && state.player.level < w.level) blocked.push(`Ab Stufe ${w.level}`);
+  if (w.whole && (p.type === 'condo' || p.type === 'shop')) blocked.push('Nur für ganze Häuser');
+  if (w.vacant && t.single && p.occupied) blocked.push('Objekt ist vermietet');
+  if (w.noProtected && p.protected) blocked.push('Denkmalschutz');
+  if (w.feature && p.features[w.feature]) blocked.push('Schon vorhanden');
+  if (kind === 'lift' && p.floors < 3) blocked.push('Zu wenige Stockwerke');
+  if (kind === 'attic' && (!['tenement', 'apartments'].includes(p.type) || p.style === 'slab')) blocked.push('Dach nicht geeignet');
+  if (kind === 'defects' && !known.length) blocked.push('Keine bekannten Mängel');
+  if (w.dCond && kind !== 'defects' && kind !== 'attic' && kind !== 'lift' && !w.dEnergy && p.condition >= w.maxCond - 1) blocked.push('Bringt in diesem Zustand nichts mehr');
+  if (w.dEnergy && p.energy <= 0) blocked.push('Energieklasse A ist schon erreicht');
+  // Vorschau: Wert und Miete nach Abschluss
+  const after = applyEffect({ ...p, features: { ...p.features }, defects: p.defects.map((d) => ({ ...d })) }, kind, c.quality, atticArea, true);
+  return {
+    kind, contractor, name: w.name, cost: Math.round(cost), subsidy, net: Math.round(cost) - subsidy, months, blocked, atticArea,
+    valueNow: valueOf(state, p, { known: true }), valueAfter: valueOf(state, after, { known: true }),
+    rentNow: potentialRent(state, p), rentAfter: potentialRent(state, after), costsNow: monthlyCosts(state, p), costsAfter: monthlyCosts(state, after),
+    conditionAfter: after.condition, energyAfter: after.energy,
+  };
+}
+
+function applyEffect(p, kind, quality, atticArea = 0, preview = false) {
+  const w = WORKS[kind];
+  if (w.dCond) p.condition = Math.max(p.condition, Math.min(w.maxCond * Math.min(1.03, 0.55 + 0.45 * quality), p.condition + w.dCond * quality));
+  if (w.dEnergy) p.energy = clamp(p.energy - w.dEnergy, 0, 6);
+  if (w.feature) p.features[w.feature] = true;
+  if (kind === 'attic') p.atticArea = atticArea;
+  if (w.fixesDefects) p.defects = kind === 'full' ? [] : p.defects.filter((d) => !d.known);
+  if (!preview && (kind === 'facade' || kind === 'full' || kind === 'insulation')) p.visualFresh = 1;
+  return p;
+}
+
+export function startWorks(state, p, kind, contractor = 'solid') {
+  const q = worksQuote(state, p, kind, contractor);
+  if (p.owner !== 'player') return { ok: false, error: 'Das Objekt gehört dir nicht.' };
+  if (q.blocked.length) return { ok: false, error: q.blocked[0] };
+  const deposit = Math.round(q.net * 0.3);
+  if (state.player.cash < deposit) return { ok: false, error: `Für die Anzahlung fehlen dir ${(deposit - Math.round(state.player.cash)).toLocaleString('de-AT')} Euro.` };
+  book(state, 'works', -deposit, p.id);
+  p.basis += deposit; state.player.stats.invested += deposit;
+  p.works = { kind, contractor, name: q.name, monthsTotal: q.months, monthsDone: 0, cost: q.net, paid: deposit, atticArea: q.atticArea, delayed: 0 };
+  p.advertised = false; p.applicants = [];
+  p.mood = clamp(p.mood + (WORKS[kind].mood < 0 ? WORKS[kind].mood : 0), 0, 100);
+  return { ok: true, text: `${q.name} gestartet, ${q.months} Monat${q.months > 1 ? 'e' : ''} Bauzeit.` };
+}
+
+export function stepWorks(state) {
+  const done = [];
+  for (const p of Object.values(state.properties)) {
+    if (p.construction) { stepConstruction(state, p, done); continue; }
+    const w = p.works;
+    if (!w) continue;
+    const c = CONTRACTORS[w.contractor], player = p.owner === 'player';
+    if (player) {
+      const rate = Math.min(w.cost - w.paid, Math.ceil((w.cost - w.paid) / Math.max(1, w.monthsTotal - w.monthsDone)));
+      if (rate > 0) { book(state, 'works', -rate, p.id); w.paid += rate; p.basis += rate; state.player.stats.invested += rate; }
+    }
+    if (chance(state, (c.delay * (state.player.team.builder ? 0.5 : 1)) / Math.max(2, w.monthsTotal / 2)) && w.delayed < 4) {
+      w.monthsTotal++; w.delayed++;
+      const extra = Math.round(w.cost * range(state, 0.02, 0.06));
+      w.cost += extra;
+      if (player) notify(state, 'bad', `Baustelle ${p.address}: ein Monat Verzug, € ${extra.toLocaleString('de-AT')} Mehrkosten.`, p.id);
+    }
+    if (++w.monthsDone >= w.monthsTotal) {
+      applyEffect(p, w.kind, c.quality, w.atticArea);
+      p.mood = clamp(p.mood + Math.max(0, WORKS[w.kind].mood) * 2 + 4, 0, 100);
+      if (chance(state, c.defect)) { const id = pick(state, ['mold', 'electric', 'roof']); if (!p.defects.some((d) => d.id === id)) p.defects.push({ id, cost: Math.round(DEFECTS[id].cost * p.area * 0.6 / 100) * 100, known: false }); }
+      p.works = null;
+      if (player) { state.player.stats.works++; done.push({ propertyId: p.id, kind: w.kind }); notify(state, 'good', `${w.name} fertig: ${p.address}`, p.id); }
+    }
+  }
+  return done;
+}
+
+// ── Neubau ──────────────────────────────────────────────────────────────────
+
+export function buildQuote(state, p, key, floors) {
+  const b = BUILDINGS[key], maxFloors = Math.min(b.floors[1], ZONING[p.district]);
+  floors = clamp(Math.round(floors ?? maxFloors), Math.min(b.floors[0], maxFloors), Math.max(b.floors[0], maxFloors));
+  const area = Math.round(buildableArea(p, floors) * (key === 'tower' ? 0.86 : 1));
+  const cost = Math.round(area * b.cost * state.market.buildCost * (state.player.team.builder ? 0.9 : 1) * (1 + Math.max(0, floors - 8) * 0.012));
+  const blocked = [];
+  if (p.type !== 'plot') blocked.push('Hier steht schon ein Haus');
+  if (p.construction) blocked.push('Hier wird schon gebaut');
+  if (p.sale) blocked.push('Objekt steht zum Verkauf');
+  if (state.player.level < b.level) blocked.push(`Ab Stufe ${b.level}`);
+  if (ZONING[p.district] < b.floors[0]) blocked.push(`Bauklasse erlaubt hier nur ${ZONING[p.district]} Stockwerke`);
+  if (key === 'hotel' && !['altstadt', 'donaulaende'].includes(p.district)) blocked.push('Hier übernachtet niemand freiwillig');
+  const after = finished(p, key, floors, area, state);
+  return { key, name: b.name, floors, minFloors: b.floors[0], maxFloors, area, cost, months: b.months + Math.max(0, floors - 6), blocked, valueNow: valueOf(state, p), valueAfter: valueOf(state, after), rentAfter: potentialRent(state, after), costsAfter: monthlyCosts(state, { ...after, occupied: after.units }) };
+}
+
+function finished(p, key, floors, area, state) {
+  const b = BUILDINGS[key];
+  const unit = { apartments: 62, office: 220, hotel: area }[b.type];
+  return { ...p, type: b.type, style: b.style, floors, area, atticArea: 0, units: Math.max(1, Math.round(area / unit)), occupied: 0, condition: 99, energy: 0, protected: false, regulated: false, features: { lift: true, attic: false, solar: true }, defects: [], construction: null, works: null, rent: 0, mood: 75, year: 2027 + Math.floor(state.month / 12), visualFresh: 1 };
+}
+
+export function startConstruction(state, p, key, floors) {
+  if (p.owner !== 'player') return { ok: false, error: 'Das Grundstück gehört dir nicht.' };
+  const q = buildQuote(state, p, key, floors);
+  if (q.blocked.length) return { ok: false, error: q.blocked[0] };
+  const deposit = Math.round(q.cost * 0.12);
+  if (state.player.cash < deposit) return { ok: false, error: `Für den Baubeginn brauchst du ${deposit.toLocaleString('de-AT')} Euro.` };
+  book(state, 'works', -deposit, p.id);
+  p.basis += deposit; state.player.stats.invested += deposit;
+  p.construction = { key, name: q.name, floors: q.floors, area: q.area, cost: q.cost, paid: deposit, monthsTotal: q.months, monthsDone: 0, delayed: 0 };
+  p.floors = q.floors; p.style = BUILDINGS[key].style;
+  return { ok: true, text: `Spatenstich! ${q.name}, ${q.floors} Stockwerke, ${q.months} Monate.` };
+}
+
+function stepConstruction(state, p, done) {
+  const c = p.construction, player = p.owner === 'player';
+  if (player) {
+    const rate = Math.ceil((c.cost - c.paid) / Math.max(1, c.monthsTotal - c.monthsDone));
+    if (rate > 0) { book(state, 'works', -rate, p.id); c.paid += rate; p.basis += rate; state.player.stats.invested += rate; }
+    if (chance(state, state.player.team.builder ? 0.03 : 0.06) && c.delayed < 5) {
+      const extra = Math.round(c.cost * range(state, 0.01, 0.035));
+      c.cost += extra; c.monthsTotal++; c.delayed++;
+      notify(state, 'bad', `Baustelle ${p.address}: ${pick(state, ['Fliegerbombe im Aushub', 'Lieferverzug beim Stahl', 'Nachbar beeinsprucht den Kran', 'Grundwasser in der Baugrube'])}. Ein Monat Verzug, € ${extra.toLocaleString('de-AT')} mehr.`, p.id);
+    }
+  }
+  if (++c.monthsDone >= c.monthsTotal) {
+    Object.assign(p, finished(p, c.key, c.floors, c.area, state));
+    if (player) {
+      state.player.stats.built++;
+      done.push({ propertyId: p.id, kind: 'construction' });
+      notify(state, 'good', `Neubau fertig: ${p.address}`, p.id);
+      addNews(state, [`${state.player.companyName} eröffnet ${c.name}`, `${c.floors} Stockwerke, ${p.units > 1 ? `${p.units} Einheiten` : 'eröffnet nächste Woche'}. Der Bezirk schaut hinauf.`, 'up'], p.district);
+      state.player.reputation = clamp(state.player.reputation + 4, 0, 100);
+    } else p.occupied = Math.round(p.units * 0.6);
+  }
+}
+
+export function demolishQuote(state, p) {
+  const blocked = [];
+  if (state.player.level < 4) blocked.push('Ab Stufe 4');
+  if (p.type === 'plot') blocked.push('Hier steht nichts');
+  if (p.type === 'condo' || p.type === 'shop') blocked.push('Dir gehört nur ein Teil des Hauses');
+  if (p.protected) blocked.push('Denkmalschutz');
+  if (p.occupied > 0) blocked.push('Es wohnen noch Mieter im Haus');
+  if (p.works || p.construction) blocked.push('Es wird gebaut');
+  return { cost: Math.round(p.area * 78 * state.market.buildCost), blocked, plotValue: valueOf(state, { ...p, type: 'plot', construction: null }) };
+}
+export function demolish(state, p) {
+  const q = demolishQuote(state, p);
+  if (p.owner !== 'player') return { ok: false, error: 'Gehört dir nicht.' };
+  if (q.blocked.length) return { ok: false, error: q.blocked[0] };
+  if (state.player.cash < q.cost) return { ok: false, error: 'Für den Abriss fehlt dir das Geld.' };
+  book(state, 'works', -q.cost, p.id); p.basis += q.cost;
+  Object.assign(p, { type: 'plot', style: 'plot', floors: 0, area: p.footprint, units: 1, occupied: 0, rent: 0, tenant: null, condition: 0, defects: [], atticArea: 0, regulated: false, protected: false, features: { lift: false, attic: false, solar: false }, works: null });
+  state.player.reputation = clamp(state.player.reputation - 6, 0, 100);
+  return { ok: true, text: 'Der Bagger war da. Übrig ist Baugrund.' };
+}
+export const rollDelay = (state) => int(state, 1, 2);

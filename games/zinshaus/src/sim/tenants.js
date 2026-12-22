@@ -1,0 +1,167 @@
+/** Vermietung: Bewerber, Verträge, Fluktuation, Stimmung. */
+import { TYPES, RENT_BRAKE } from './constants.js';
+import { rand, range, int, pick, chance, weighted, clamp } from './rng.js';
+import { askingRent, marketRent, rentCeiling, monthlyRent, monthlyCosts } from './property.js';
+import { book, playerProperties } from './bank.js';
+import { notify } from './news.js';
+
+/** Eigenschaften mit echter Wirkung. pay: Zahlt monatlich zuverlässig (Wahrscheinlichkeit), wear: Abnutzung, stay: Verweildauer, offer: Mietgebot relativ zur Forderung */
+export const TRAITS = {
+  quiet:   { name: 'Ruhig', pay: 0.99, wear: 0.9, stay: 1.3, offer: [0.95, 1], text: 'Man merkt kaum, dass jemand da wohnt.' },
+  handy:   { name: 'Handwerklich begabt', pay: 0.97, wear: 0.35, stay: 1.2, offer: [0.92, 0.99], text: 'Repariert Kleinigkeiten selbst.' },
+  party:   { name: 'Partyfreudig', pay: 0.94, wear: 2.1, stay: 0.7, offer: [1, 1.07], text: 'Zahlt gut, feiert laut.' },
+  late:    { name: 'Zahlt gern später', pay: 0.8, wear: 1, stay: 1, offer: [1, 1.06], text: 'Die letzte Vermieterin klang am Telefon erleichtert.' },
+  student: { name: 'WG mit drei Studierenden', pay: 0.95, wear: 1.6, stay: 0.8, offer: [0.99, 1.05], text: 'Jung, freundlich, viele Fahrräder.' },
+  family:  { name: 'Familie mit zwei Kindern', pay: 0.985, wear: 1.3, stay: 1.7, offer: [0.94, 1], text: 'Suchen etwas für lange.' },
+  expat:   { name: 'Firmenmieter', pay: 1, wear: 0.9, stay: 0.55, offer: [1.02, 1.09], text: 'Die Firma zahlt. In zwei Jahren geht es weiter.' },
+  senior:  { name: 'Pensionistin', pay: 1, wear: 0.7, stay: 2, offer: [0.88, 0.96], text: 'Zahlt immer am Ersten, ruft aber oft an.' },
+};
+const COMMERCIAL = {
+  bakery:  { name: 'Bäckerei', pay: 0.97, wear: 1.2, stay: 1.5, offer: [0.94, 1], text: 'Lockt Kundschaft in die ganze Gasse.' },
+  startup: { name: 'Start-up', pay: 0.88, wear: 1, stay: 0.7, offer: [1.03, 1.12], text: 'Große Pläne, dünnes Konto.' },
+  chain:   { name: 'Handelskette', pay: 1, wear: 0.9, stay: 1.4, offer: [0.9, 0.98], text: 'Zahlt sicher, verhandelt hart.' },
+  betting: { name: 'Wettlokal', pay: 0.99, wear: 1.5, stay: 1, offer: [1.1, 1.2], text: 'Zahlt am meisten. Dein Ruf leidet.', rep: -6 },
+  doctor:  { name: 'Ordination', pay: 1, wear: 0.8, stay: 1.8, offer: [0.96, 1.02], text: 'Bleibt meist bis zur Pension.' },
+};
+const FIRST = ['Anna', 'Mehmet', 'Sophie', 'Lukas', 'Ivana', 'Franz', 'Leyla', 'Georg', 'Katharina', 'Dragan', 'Emma', 'Tobias', 'Amira', 'Helmut', 'Zeynep', 'David', 'Magdalena', 'Andrei', 'Rosa', 'Felix', 'Nina', 'Marko'];
+const LAST = ['Hofer', 'Yılmaz', 'Bauer', 'Kovač', 'Leitner', 'Schmid', 'Popescu', 'Eder', 'Fuchs', 'Demir', 'Wimmer', 'Nagy', 'Brunner', 'Petrović', 'Auer', 'Reiter', 'Haider', 'Kern', 'Lechner', 'Toth'];
+const JOBS = ['Volksschullehrerin', 'Krankenpfleger', 'Softwareentwicklerin', 'Straßenbahnfahrer', 'Köchin', 'Buchhalter', 'Geigerin', 'Elektriker', 'Apothekerin', 'Tischler', 'Grafiker', 'Zahnärztin', 'Kellner', 'Beamtin'];
+
+const traitDef = (key) => TRAITS[key] ?? COMMERCIAL[key];
+export const traitInfo = (key) => traitDef(key) ?? TRAITS.quiet;
+export const isCommercial = (p) => ['shop', 'hall', 'office', 'hotel'].includes(p.type);
+
+function createApplicant(state, p) {
+  const com = isCommercial(p);
+  const key = com
+    ? weighted(state, p.type === 'shop' ? [['bakery', 3], ['startup', 2], ['chain', 2.5], ['betting', 1.6], ['doctor', 2]] : [['startup', 2], ['chain', 5]])
+    : weighted(state, p.area > 75 ? [['family', 5], ['expat', 2], ['student', 3], ['quiet', 3], ['party', 1.5], ['late', 1.6], ['handy', 1.6]] : [['quiet', 3], ['student', 1.2], ['senior', 2.2], ['party', 2], ['late', 2], ['handy', 1.8], ['expat', 1.6]]);
+  const t = traitDef(key), ask = askingRent(state, p);
+  const rent = Math.min(ask * range(state, ...t.offer), rentCeilingLegal(state, p));
+  const last = pick(state, LAST);
+  return {
+    id: `T${++state.serial}`, trait: key, name: com ? `${{ bakery: 'Bäckerei', startup: 'Start-up', chain: 'Filiale', betting: 'Wettbüro', doctor: 'Ordination Dr.' }[key]} ${last}` : key === 'family' ? `Familie ${last}` : key === 'student' ? `WG ${last}` : `${pick(state, FIRST)} ${last}`,
+    job: com ? 'gewerblich' : key === 'student' ? 'Studium' : key === 'senior' ? 'in Pension' : pick(state, JOBS), rent: +rent.toFixed(2),
+    // Selbstauskunft: nicht immer ehrlich; der Eindruck beim Gespräch ist nur ein Hinweis
+    reliability: t.pay, impression: clamp(Math.round((t.pay * 100 - 78) * 4 + range(state, -14, 14)), 5, 99), years: key === 'expat' ? 2 : pick(state, [3, 5, 5, 5]), portrait: Math.floor(rand(state) * 1e6), until: state.month + 2,
+  };
+}
+const rentCeilingLegal = (state, p) => (p.regulated ? rentCeiling(state, p) : Infinity);
+
+export function advertise(state, p, on = true) {
+  if (p.owner !== 'player') return { ok: false, error: 'Gehört dir nicht.' };
+  if (p.type === 'plot' || p.construction) return { ok: false, error: 'Hier gibt es noch nichts zu vermieten.' };
+  if (p.works && TYPES[p.type].single) return { ok: false, error: 'Zuerst müssen die Handwerker fertig sein.' };
+  if (!TYPES[p.type].single) return { ok: false, error: 'Freie Einheiten werden in diesem Haus laufend vergeben.' };
+  if (p.occupied) return { ok: false, error: 'Ist schon vermietet.' };
+  p.advertised = on;
+  // Die ersten Interessenten melden sich sofort
+  if (on && !p.applicants.length) { const n = applicantCount(state, p); for (let i = 0; i < n; i++) p.applicants.push(createApplicant(state, p)); }
+  return { ok: true, text: on ? (p.applicants.length ? `${p.applicants.length} Bewerbung${p.applicants.length > 1 ? 'en' : ''} für ${p.address}` : 'Inserat ist online. Noch meldet sich niemand.') : 'Inserat entfernt.' };
+}
+
+function applicantCount(state, p) {
+  const t = TYPES[p.type], demand = state.market.districts[p.district].demand * (isCommercial(p) ? state.market.commercial : 1);
+  const mean = t.fill * 4.6 * demand * Math.exp(-(p.rentLevel - 1) * 4.2) * (0.45 + p.condition / 110) * (0.75 + state.player.reputation / 200);
+  return clamp(Math.floor(mean + rand(state)), 0, 4);
+}
+
+export function acceptTenant(state, p, applicantId) {
+  const a = p.applicants.find((x) => x.id === applicantId);
+  if (!a) return { ok: false, error: 'Diese Bewerbung gibt es nicht mehr.' };
+  if (p.occupied) return { ok: false, error: 'Ist schon vermietet.' };
+  const t = traitDef(a.trait);
+  p.tenant = { name: a.name, trait: a.trait, job: a.job, reliability: a.reliability, mood: 72, since: state.month, until: state.month + Math.round(a.years * 12), wear: t.wear, stay: t.stay, portrait: a.portrait };
+  p.occupied = 1; p.rent = a.rent; p.applicants = []; p.advertised = false; p.dontRenew = false;
+  if (t.rep) state.player.reputation = clamp(state.player.reputation + t.rep, 0, 100);
+  state.player.stats.leases++;
+  return { ok: true, text: `${a.name} zieht ein.` };
+}
+
+/** Freiwilliger Auszug gegen Ablöse. Einzelobjekt: sofort leer; Haus: share der Mieter. */
+export function buyoutQuote(state, p, share = 1) {
+  const units = TYPES[p.type].single ? p.occupied : Math.ceil(p.occupied * share);
+  const per = p.rent * (p.area / p.units) * (p.regulated ? 26 : 13) * (1.2 - p.mood / 250);
+  return { units, cost: Math.round((units * per) / 100) * 100 };
+}
+export function buyout(state, p, share = 1) {
+  const q = buyoutQuote(state, p, share);
+  if (p.owner !== 'player' || !q.units) return { ok: false, error: 'Hier wohnt niemand.' };
+  if (state.player.cash < q.cost) return { ok: false, error: 'Für die Ablöse fehlt dir das Geld.' };
+  book(state, 'event', -q.cost, p.id);
+  p.occupied -= q.units; if (!p.occupied) p.tenant = null;
+  state.player.reputation = clamp(state.player.reputation - (p.units > 1 ? 5 * share : 1.5), 0, 100);
+  return { ok: true, text: `${q.units === 1 ? 'Der Mieter zieht' : `${q.units} Parteien ziehen`} mit Ablöse aus.` };
+}
+
+/** Monatliche Vermietung, Mietzahlung und Kosten für alle Spielerobjekte. */
+export function stepTenants(state) {
+  const pl = state.player, brake = state.market.inflation > RENT_BRAKE ? RENT_BRAKE + (state.market.inflation - RENT_BRAKE) / 2 : Math.max(0, state.market.inflation);
+  for (const p of playerProperties(state)) {
+    const t = TYPES[p.type];
+    if (p.type !== 'plot' && !p.construction) {
+      const commercial = isCommercial(p);
+      // Wertsicherung einmal im Jahr
+      if (p.occupied && state.month % 12 === 3) { const old = p.rent; p.rent = +Math.min(p.rent * (1 + brake), p.regulated ? Math.max(old, rentCeiling(state, p)) : Infinity).toFixed(2); }
+      const market = marketRent(state, p), pressure = p.occupied ? p.rent / Math.min(market, rentCeiling(state, p)) - 1 : 0;
+      const target = clamp(34 + p.condition * 0.42 - Math.max(0, pressure) * 120 + { low: -10, normal: 0, high: 8 }[p.upkeep] + (pl.team.manager ? 8 : 0) + (p.works ? -10 : 0) - p.defects.filter((d) => d.known).length * 5, 0, 100);
+      p.mood = clamp(p.mood + (target - p.mood) * 0.12, 0, 100);
+      if (t.single) stepSingle(state, p, commercial); else stepMulti(state, p, commercial);
+    }
+    const rent = p.type === 'plot' || p.construction ? 0 : monthlyRent(state, p);
+    let received = rent;
+    if (p.tenant && !chance(state, p.tenant.reliability)) { received = 0; p.tenant.arrears = (p.tenant.arrears ?? 0) + 1; }
+    else if (p.tenant?.arrears && chance(state, 0.35)) { received += rent; p.tenant.arrears--; }
+    if (!t.single) received *= 1 - (0.012 + (100 - p.mood) * 0.00025);
+    if (received) book(state, 'rent', received, p.id);
+    book(state, 'costs', -monthlyCosts(state, p), p.id);
+  }
+  // Ruf folgt langsam der Zufriedenheit der Mieter
+  const homes = playerProperties(state).filter((p) => p.occupied);
+  if (homes.length) { const units = homes.reduce((a, p) => a + p.occupied, 0), avg = homes.reduce((a, p) => a + p.mood * p.occupied, 0) / units; pl.reputation = clamp(pl.reputation + (avg - pl.reputation) * 0.02, 0, 100); }
+}
+
+function stepSingle(state, p, commercial) {
+  const t = p.tenant;
+  if (p.occupied && t) {
+    t.mood = p.mood;
+    const leave = (p.mood < 25 ? 0.09 : p.mood < 40 ? 0.03 : 0.006) / (t.stay ?? 1) * (commercial ? 2 - state.market.commercial : 1);
+    if (state.month >= t.until) {
+      if (p.dontRenew || chance(state, p.mood < 40 ? 0.7 : 0.22 / (t.stay ?? 1))) moveOut(state, p, p.dontRenew ? 'Der Vertrag läuft aus' : `${t.name} verlängert nicht`);
+      else { t.until = state.month + 36 + int(state, 0, 2) * 12; const now = askingRent(state, p); if (now > p.rent) p.rent = +(p.rent + (now - p.rent) * 0.7).toFixed(2); notify(state, 'info', `${t.name} verlängert, neue Miete € ${p.rent.toFixed(2).replace('.', ',')} pro m².`, p.id); }
+    } else if (chance(state, leave)) moveOut(state, p, `${t.name} zieht aus`);
+  } else if (!p.works && !p.sale) {
+    p.applicants = p.applicants.filter((a) => a.until >= state.month);
+    if (p.advertised) {
+      const n = applicantCount(state, p);
+      for (let i = 0; i < n && p.applicants.length < 5; i++) p.applicants.push(createApplicant(state, p));
+      if (p.applicants.length && state.player.team.manager) {
+        const best = [...p.applicants].sort((a, b) => b.reliability * b.rent - a.reliability * a.rent)[0], r = acceptTenant(state, p, best.id);
+        if (r.ok) notify(state, 'good', `Hausverwaltung: ${best.name} zieht in ${p.address} ein.`, p.id);
+      } else if (n) notify(state, 'info', `Neue Bewerbungen für ${p.address}`, p.id);
+    }
+  }
+}
+export function moveOut(state, p, reason) {
+  p.occupied = 0; p.tenant = null; p.dontRenew = false;
+  if (state.player.team.manager) p.advertised = true;
+  notify(state, 'bad', `${reason}: ${p.address} steht leer.`, p.id);
+}
+
+function stepMulti(state, p, commercial) {
+  const demand = state.market.districts[p.district].demand * (commercial ? state.market.commercial : 1);
+  const churn = (0.011 + Math.max(0, 50 - p.mood) * 0.0011) * (commercial ? 1.6 - 0.6 * state.market.commercial : 1);
+  let out = 0, inn = 0;
+  for (let i = 0; i < p.occupied; i++) if (chance(state, churn)) out++;
+  p.occupied -= out;
+  const works = p.works?.kind === 'full' ? 0 : p.works ? 0.6 : 1;
+  const fill = clamp(TYPES[p.type].fill * demand * Math.exp(-(p.rentLevel - 1) * 4.2) * (0.35 + p.condition / 105) * (0.75 + state.player.reputation / 200) * (state.player.team.manager ? 1.2 : 1) * works, 0, 0.9);
+  const free = p.units - p.occupied;
+  if (!p.dontRenew && !p.sale?.vacate) for (let i = 0; i < free; i++) if (chance(state, fill)) inn++;
+  if (inn) {
+    const fresh = Math.min(askingRent(state, p), market95(state, p)) * range(state, 0.97, 1.01);
+    p.rent = +((p.rent * p.occupied + fresh * inn) / (p.occupied + inn)).toFixed(2);
+    p.occupied += inn; state.player.stats.leases += inn;
+  }
+}
+const market95 = (state, p) => marketRent(state, p) * 1.35;

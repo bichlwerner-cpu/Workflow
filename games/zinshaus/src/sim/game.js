@@ -1,0 +1,329 @@
+/**
+ * Spielkern-Fassade. Die Oberfläche benutzt nur diese Datei:
+ *   newGame(options) → state          (reines JSON)
+ *   advanceMonth(state) → report      (ein Monat Simulation)
+ *   act.<name>(state, params) → { ok, error?, text?, … }
+ *   sel.<name>(state, …) → abgeleitete Daten für die Anzeige
+ *   serialize(state) / deserialize(text)
+ */
+import { createCityPlan } from './cityplan.js';
+import { LEVELS, SCENARIOS, DIFFICULTY, TEAM, TYPES, BANKS, RIVALS, PROJECTS, DISTRICTS, WORKS, BUILDINGS } from './constants.js';
+import { clamp, int, pick, range } from './rng.js';
+import * as prop from './property.js';
+import * as market from './market.js';
+import * as bank from './bank.js';
+import * as deals from './deals.js';
+import * as works from './works.js';
+import * as tenants from './tenants.js';
+import * as rivals from './rivals.js';
+import * as events from './events.js';
+import * as goals from './goals.js';
+import { addNews, notify } from './news.js';
+
+export const plan = createCityPlan();
+export const SAVE_VERSION = 1;
+
+export function newGame({ seed = (Date.now() ^ 0x5f3759df) >>> 0, scenario = 'inheritance', difficulty = 'normal', companyName = 'Neue Hausverwaltung GmbH' } = {}) {
+  const sc = SCENARIOS[scenario], diff = DIFFICULTY[difficulty];
+  const state = {
+    version: SAVE_VERSION, seed, rng: seed >>> 0, serial: 100, scenario, difficulty, month: 0,
+    properties: {}, listings: [], auctions: [], deals: [], rivals: [], news: [], notices: [], watch: [],
+    events: { active: [], last: {}, log: [] }, goals: { done: {} }, flags: {}, over: null,
+    player: {
+      companyName, cash: Math.round(sc.cash * diff.cash), salary: sc.salary, reputation: 50, credit: 55, level: sc.level ?? 1, missed: 0, loans: [], team: {},
+      flow: {}, lastFlow: {}, year: { fee: 0 }, yearGain: 0, lossCarry: 0, history: [], years: [],
+      stats: { bought: 0, sold: 0, works: 0, built: 0, leases: 0, visits: 0, haggled: 0, auctions: 0, invested: 0, saleGain: 0, bestFlip: 0, bestDeal: 0 },
+    },
+  };
+  state.market = market.createMarket(state, sc.phase);
+  for (const h of plan.houses) state.properties[h.id] = prop.createProperty(state, h);
+  // Startwohnungen
+  const starters = Object.values(state.properties).filter((p) => p.type === 'condo' && (scenario === 'ratecrisis' ? p.area < 80 && p.condition > 45 : p.district === 'bahnhof' && p.area < 56));
+  for (let i = 0; i < sc.starter; i++) {
+    const p = starters.splice(int(state, 0, starters.length - 1), 1)[0];
+    Object.assign(p, { owner: 'player', inspected: 2, defects: [], occupied: 0, tenant: null });
+    if (scenario === 'inheritance') Object.assign(p, { condition: 36, area: 44, energy: 5 });
+    const v = Math.round(prop.valueOf(state, p));
+    p.purchase = { month: 0, price: v, costs: 0 }; p.basis = v;
+    if (sc.debt) {
+      const o = bank.loanOffers(state, { propertyId: p.id, price: v }).find((x) => x.bankId === 'sparverein');
+      const amount = Math.round(v * sc.debt);
+      state.player.loans.push({ id: `K${++state.serial}`, bankId: 'sparverein', propertyId: p.id, amount, balance: amount, margin: 0.015, kind: 'variable', rate: o.rateVar, type: 'annuity', months: 360, left: 340, start: 0, fixUntil: 0, payment: bank.annuity(amount, o.rateVar, 340) });
+      if (i < 2) { p.occupied = 1; p.rent = +(prop.rentCeiling(state, p) * 0.94).toFixed(2); p.tenant = { name: pick(state, ['Familie Kern', 'Sandra Eder']), trait: i ? 'late' : 'quiet', job: 'im Haus seit dem Kauf', reliability: i ? 0.86 : 0.99, mood: 62, since: 0, until: 14 + i * 11, wear: 1, stay: 1, portrait: 7717 * (i + 1) }; }
+    }
+  }
+  rivals.createRivals(state);
+  market.fillListings(state);
+  addNews(state, ['Neue Adresse im Firmenbuch', `${companyName} nimmt die Geschäfte auf. Die Konkurrenz hat es noch nicht bemerkt.`, 'neutral']);
+  state.player.history.push(snapshot(state));
+  return attach(state);
+}
+
+function snapshot(state) {
+  const f = state.player.lastFlow;
+  return { m: state.month, cash: Math.round(state.player.cash), netWorth: Math.round(bank.netWorth(state)), debt: Math.round(bank.totalDebt(state)), assets: Math.round(bank.assetValue(state)), rent: Math.round(f.rent ?? 0), surplus: Math.round((f.rent ?? 0) + (f.costs ?? 0) + (f.interest ?? 0) + (f.principal && state.player.loans.length ? -bank.monthlyDebtService(state) - (f.interest ?? 0) : 0)) };
+}
+
+/** Ein Monat. Reihenfolge ist Absicht: Markt → Bau → Mieter → Kredite → Personal → Handel → Ereignisse. */
+export function advanceMonth(state) {
+  if (state.over) return { month: state.month, over: state.over, news: [], notices: [], finished: [], liveAuctions: [], goals: [] };
+  const pl = state.player;
+  state.fresh = { news: [], notices: [] };
+  state.month++;
+  pl.lastFlow = pl.flow; pl.flow = {};
+  market.stepMarket(state);
+  const finished = works.stepWorks(state);
+  for (const p of Object.values(state.properties)) {
+    const d = prop.ageProperty(state, p);
+    if (d) notify(state, 'bad', `Böse Überraschung in ${p.address}: ${prop.defectName(d)}. Kosten rund € ${d.cost.toLocaleString('de-AT')}.`, p.id);
+  }
+  tenants.stepTenants(state);
+  if (pl.salary) bank.book(state, 'salary', pl.salary);
+  bank.stepLoans(state);
+  for (const key of Object.keys(pl.team)) bank.book(state, 'team', -teamCost(state, key));
+  rivals.stepRivals(state);
+  market.stepListings(state);
+  deals.stepSales(state);
+  deals.stepDeals(state);
+  const liveAuctions = deals.stepAuctions(state);
+  events.stepEvents(state);
+  if (state.month % 12 === 0) yearEnd(state);
+  checkSolvency(state);
+  const levelUp = checkLevel(state);
+  const reached = goals.checkGoals(state);
+  const flow = { ...pl.flow };
+  pl.lastFlow = flow;
+  pl.history.push(snapshot(state));
+  if (pl.history.length > 601) pl.history.shift();
+  pl.flow = {};
+  const report = { month: state.month, flow, news: state.fresh.news, notices: state.fresh.notices, finished, liveAuctions, levelUp, goals: reached, yearReport: state.month % 12 === 0 ? pl.years.at(-1) : null, over: state.over };
+  delete state.fresh;
+  return report;
+}
+
+function yearEnd(state) {
+  const pl = state.player, saved = state.month;
+  state.month = saved - 1; // Dezember abrechnen
+  const profit = Math.round(bank.taxableProfit(state)), tax = bank.taxDue(state);
+  state.month = saved;
+  if (profit < 0) pl.lossCarry += -profit; else pl.lossCarry = Math.max(0, pl.lossCarry - profit);
+  if (tax) bank.book(state, 'tax', -tax);
+  const prev = pl.history.at(-12) ?? pl.history[0];
+  pl.years.push({ year: 2027 + state.month / 12 - 1, profit, tax, flows: { ...pl.year }, gain: Math.round(pl.yearGain), netWorth: Math.round(bank.netWorth(state)), growth: Math.round(bank.netWorth(state) - (prev?.netWorth ?? 0)), objects: bank.playerProperties(state).length });
+  pl.year = { fee: 0 }; pl.yearGain = 0;
+  if (tax) notify(state, 'info', `Körperschaftsteuer für das Vorjahr: € ${tax.toLocaleString('de-AT')}`);
+}
+
+function checkSolvency(state) {
+  const pl = state.player, limit = bank.overdraftLimit(state);
+  if (pl.cash >= -limit) { pl.missed = pl.cash < 0 ? pl.missed : 0; return; }
+  pl.missed++;
+  pl.credit = clamp(pl.credit - 12, 0, 100);
+  if (pl.missed < 3) { notify(state, 'bad', `Kontorahmen überschritten. Noch ${3 - pl.missed} Monat${pl.missed === 2 ? '' : 'e'}, dann verwertet die Bank.`); return; }
+  // Notverkauf, bis das Konto wieder im Rahmen ist
+  const list = bank.playerProperties(state).filter((p) => !p.construction).sort((a, b) => equity(state, b) - equity(state, a));
+  for (const p of list) {
+    if (pl.cash >= 0) break;
+    if (equity(state, p) <= 0) continue;
+    p.works = null; p.sale = null;
+    const price = Math.round(prop.valueOf(state, p) * 0.76 / 1000) * 1000, r = deals.sellProperty(state, p, price);
+    if (r.ok) notify(state, 'bad', `Notverkauf durch die Bank: ${p.address} um € ${price.toLocaleString('de-AT')}.`, p.id);
+  }
+  if (pl.cash < -limit) state.over = { type: 'bankrupt', month: state.month, netWorth: Math.round(bank.netWorth(state)) };
+  else pl.missed = 0;
+}
+const equity = (state, p) => prop.valueOf(state, p) * 0.73 - bank.loanOf(state, p.id).reduce((a, l) => a + l.balance, 0);
+
+function checkLevel(state) {
+  const worth = bank.netWorth(state);
+  let up = null;
+  while (state.player.level < 7 && worth >= LEVELS[state.player.level].worth) {
+    state.player.level++;
+    up = LEVELS[state.player.level - 1];
+    notify(state, 'good', `Stufe ${up.n}: ${up.name}. Neu: ${up.unlock}.`);
+  }
+  if (up?.n === 7) state.flags.won = state.month;
+  return up;
+}
+export function teamCost(state, key) {
+  const t = TEAM[key], units = key === 'manager' ? bank.playerProperties(state).reduce((a, p) => a + (p.type === 'plot' ? 0 : p.units), 0) : 0;
+  return Math.round((t.salary + (t.perUnit ?? 0) * units) * state.market.cpi);
+}
+
+// ── Aktionen ────────────────────────────────────────────────────────────────
+
+const P = (state, id) => state.properties[id];
+const mine = (fn) => (state, { propertyId, ...rest }) => { const p = P(state, propertyId); return p?.owner === 'player' ? fn(state, p, rest) : { ok: false, error: 'Das Objekt gehört dir nicht.' }; };
+const byId = (list, id, msg) => list.find((x) => x.id === id) ?? { missing: { ok: false, error: msg } };
+
+export const act = {
+  visit(state, { propertyId }) {
+    const p = P(state, propertyId);
+    if (p.inspected < 1) p.inspected = 1;
+    state.player.stats.visits++;
+    return { ok: true, clues: prop.clues(p), text: 'Besichtigung erledigt.' };
+  },
+  survey(state, { propertyId }) {
+    const p = P(state, propertyId), cost = prop.inspectionCost(state, p);
+    if (p.inspected === 2) return { ok: false, error: 'Das Gutachten liegt schon vor.' };
+    if (state.player.cash < cost) return { ok: false, error: 'Für das Gutachten fehlt dir das Geld.' };
+    bank.book(state, 'fee', -cost); p.inspected = 2; p.defects.forEach((d) => { d.known = true; });
+    state.player.stats.visits++;
+    return { ok: true, defects: p.defects, text: p.defects.length ? `${p.defects.length} Mängel gefunden.` : 'Keine versteckten Mängel.' };
+  },
+  watch(state, { propertyId }) { const on = !state.watch.includes(propertyId); state.watch = on ? [...state.watch, propertyId] : state.watch.filter((x) => x !== propertyId); return { ok: true, on }; },
+  openTalk(state, { listingId }) { const l = byId(state.listings, listingId, 'Das Inserat ist weg.'); return l.missing ?? { ok: true, talk: deals.openTalk(state, l) }; },
+  argue(state, { listingId, argument }) { const l = byId(state.listings, listingId, 'Das Inserat ist weg.'); return l.missing ?? deals.useArgument(state, l, argument); },
+  offer(state, { listingId, price, final }) {
+    const l = byId(state.listings, listingId, 'Das Inserat ist weg.'); if (l.missing) return l.missing;
+    const r = deals.makeOffer(state, l, price, final);
+    if (r.status === 'accepted' && r.price <= l.firstAsk * 0.97) state.player.stats.haggled++;
+    return r;
+  },
+  approach(state, { propertyId }) { return deals.approachOwner(state, P(state, propertyId)); },
+  closeDeal(state, { dealId, financing }) { return deals.closeDeal(state, dealId, financing); },
+  cancelDeal(state, { dealId }) { return deals.cancelDeal(state, dealId); },
+  registerAuction(state, { auctionId }) { const a = byId(state.auctions, auctionId, 'Termin nicht gefunden.'); return a.missing ?? deals.registerAuction(state, a); },
+  openAuction(state, { auctionId }) { const a = byId(state.auctions, auctionId, 'Termin nicht gefunden.'); return a.missing ?? { ok: true, live: deals.openAuction(state, a) }; },
+  bid(state, { auctionId, amount }) { const a = byId(state.auctions, auctionId, 'Termin nicht gefunden.'); return a.missing ?? deals.playerBid(state, a, amount); },
+  auctionTick(state, { auctionId }) { const a = byId(state.auctions, auctionId, 'Termin nicht gefunden.'); return a.missing ?? { ok: true, ...deals.auctionTick(state, a) }; },
+  listForSale: mine((s, p, { ask }) => deals.offerForSale(s, p, ask)),
+  unlist: mine((s, p) => { p.sale = null; return { ok: true, text: 'Nicht mehr inseriert.' }; }),
+  acceptBuyer: mine((s, p, { offerId }) => { const o = p.sale?.offers.find((x) => x.id === offerId); return o ? deals.sellProperty(s, p, o.price) : { ok: false, error: 'Dieses Angebot gilt nicht mehr.' }; }),
+  quickSale: mine((s, p) => deals.sellProperty(s, p, deals.quickSalePrice(s, p))),
+  startWorks: mine((s, p, { kind, contractor }) => works.startWorks(s, p, kind, contractor)),
+  build: mine((s, p, { building, floors }) => works.startConstruction(s, p, building, floors)),
+  demolish: mine((s, p) => works.demolish(s, p)),
+  advertise: mine((s, p, { on = true }) => tenants.advertise(s, p, on)),
+  acceptTenant: mine((s, p, { applicantId }) => tenants.acceptTenant(s, p, applicantId)),
+  buyout: mine((s, p, { share }) => tenants.buyout(s, p, share)),
+  setRentLevel: mine((s, p, { level }) => { p.rentLevel = clamp(level, 0.8, 1.3); return { ok: true }; }),
+  setUpkeep: mine((s, p, { upkeep }) => { if (!['low', 'normal', 'high'].includes(upkeep)) return { ok: false, error: 'Unbekannt.' }; p.upkeep = upkeep; return { ok: true }; }),
+  setDontRenew: mine((s, p, { on }) => { p.dontRenew = !!on; return { ok: true }; }),
+  topUp: mine((s, p, { bankId, amount, rateKind, years }) => {
+    const o = bank.loanOffers(s, { propertyId: p.id, purpose: 'topup' }).find((x) => x.bankId === bankId);
+    if (!o?.approved) return { ok: false, error: o?.reasons[0] ?? 'Diese Bank lehnt ab.' };
+    if (!(amount >= 5000) || amount > o.max) return { ok: false, error: 'So viel gibt dir die Bank nicht.' };
+    bank.createLoan(s, { bankId, amount, propertyId: p.id, rateKind, years }, o);
+    return { ok: true, text: `€ ${amount.toLocaleString('de-AT')} überwiesen.` };
+  }),
+  buildLoan: mine((s, p, { bankId, amount, rateKind, years, cost }) => {
+    const o = bank.loanOffers(s, { propertyId: p.id, purpose: 'build', price: cost }).find((x) => x.bankId === bankId);
+    if (!o?.approved) return { ok: false, error: o?.reasons[0] ?? 'Diese Bank lehnt ab.' };
+    if (!(amount >= 5000) || amount > o.max) return { ok: false, error: 'So viel gibt dir die Bank nicht.' };
+    bank.createLoan(s, { bankId, amount, propertyId: p.id, rateKind, years }, o);
+    return { ok: true, text: `€ ${amount.toLocaleString('de-AT')} überwiesen.` };
+  }),
+  repay(state, { loanId, amount }) {
+    const l = state.player.loans.find((x) => x.id === loanId);
+    if (!l) return { ok: false, error: 'Kredit nicht gefunden.' };
+    if (!(amount > 0) || state.player.cash < Math.min(amount, l.balance)) return { ok: false, error: 'So viel liegt nicht am Konto.' };
+    const penalty = bank.repayLoan(state, l, amount);
+    return { ok: true, text: penalty ? `Getilgt. Vorfälligkeit: € ${penalty.toLocaleString('de-AT')}.` : 'Getilgt.' };
+  },
+  hire(state, { role }) {
+    const t = TEAM[role];
+    if (!t) return { ok: false, error: 'Unbekannt.' };
+    if (state.player.level < t.level) return { ok: false, error: `Ab Stufe ${t.level}.` };
+    if (state.player.team[role]) return { ok: false, error: 'Arbeitet schon für dich.' };
+    state.player.team[role] = { since: state.month };
+    return { ok: true, text: `${t.person} fängt morgen an.` };
+  },
+  fire(state, { role }) {
+    if (!state.player.team[role]) return { ok: false, error: 'Arbeitet nicht für dich.' };
+    bank.book(state, 'team', -teamCost(state, role) * 2); delete state.player.team[role];
+    return { ok: true, text: 'Trennung mit zwei Monatsgehältern Abfertigung.' };
+  },
+  lobby(state, { projectId, against = false }) {
+    const pr = state.market.projects.find((x) => x.id === projectId), cost = Math.round(60_000 * state.market.cpi);
+    if (state.player.level < 5) return { ok: false, error: 'Ab Stufe 5.' };
+    if (pr?.stage !== 'rumor') return { ok: false, error: 'Darüber wird gerade nicht entschieden.' };
+    if (state.player.cash < cost) return { ok: false, error: 'Dafür fehlt dir das Geld.' };
+    if (Math.abs(pr.support) >= 0.3) return { ok: false, error: 'Mehr Einfluss geht nicht.' };
+    bank.book(state, 'event', -cost); pr.support += against ? -0.15 : 0.15;
+    return { ok: true, text: against ? 'Die Bürgerinitiative hat jetzt ein Büro.' : 'Die Studie zu den Vorteilen ist in Druck.' };
+  },
+  resolveEvent(state, { uid, choice }) { return events.resolveEvent(state, uid, choice); },
+  takeover(state, { rivalId }) {
+    const r = state.rivals.find((x) => x.id === rivalId), q = sel.takeoverQuote(state, rivalId);
+    if (state.player.level < 6) return { ok: false, error: 'Ab Stufe 6.' };
+    if (!r || r.bankrupt) return { ok: false, error: 'Diese Firma gibt es nicht mehr.' };
+    if (state.player.cash < q.price) return { ok: false, error: 'Dafür fehlt dir das Geld.' };
+    bank.book(state, 'purchase', -q.price);
+    const list = rivals.rivalProperties(state, r), total = list.reduce((a, p) => a + prop.valueOf(state, p), 0) || 1;
+    for (const p of list) { const v = prop.valueOf(state, p); Object.assign(p, { owner: 'player', inspected: 2, purchase: { month: state.month, price: Math.round(v), costs: 0 }, basis: Math.round((q.price * v) / total), sale: null, applicants: [], tenant: null }); if (TYPES[p.type].single && p.type !== 'plot') p.occupied = 0; }
+    r.bankrupt = true; r.taken = true; r.cash = 0; r.debt = 0;
+    addNews(state, [`${state.player.companyName} schluckt ${r.name}`, `${list.length} Objekte wechseln den Besitzer. ${r.person} geht in Pension.`, 'up']);
+    return { ok: true, text: `${r.name} gehört dir.` };
+  },
+  rename(state, { name }) { const n = String(name ?? '').trim().slice(0, 40); if (!n) return { ok: false, error: 'Bitte einen Namen eingeben.' }; state.player.companyName = n; return { ok: true }; },
+};
+
+// ── Abfragen für die Oberfläche ─────────────────────────────────────────────
+
+export const sel = {
+  ...prop, ...{ marketIndex: market.marketIndex, forecast: market.forecast },
+  loanOffers: bank.loanOffers, loanOf: bank.loanOf, loanRate: bank.loanRate, netWorth: bank.netWorth, assetValue: bank.assetValue, totalDebt: bank.totalDebt, overdraftLimit: bank.overdraftLimit, taxDue: bank.taxDue, taxableProfit: bank.taxableProfit, annuity: bank.annuity, monthlyDebtService: bank.monthlyDebtService, monthlyInterest: bank.monthlyInterest, portfolioNetRent: bank.portfolioNetRent, buyingCosts: bank.buyingCosts, playerProperties: bank.playerProperties,
+  dealQuote: deals.dealQuote, affordablePrice: deals.affordablePrice, saleQuote: deals.saleQuote, quickSalePrice: deals.quickSalePrice, auctionMaxBid: deals.auctionMaxBid, auctionStepSize: deals.auctionStepSize,
+  worksQuote: works.worksQuote, buildQuote: works.buildQuote, demolishQuote: works.demolishQuote,
+  buyoutQuote: tenants.buyoutQuote, traitInfo: tenants.traitInfo, isCommercial: tenants.isCommercial,
+  rivalProperties: rivals.rivalProperties, rivalWorth: rivals.rivalWorth,
+  describeEvent: events.describeEvent, currentGoals: goals.currentGoals, teamCost,
+  listingFor: (state, id) => state.listings.find((l) => l.propertyId === id && !l.closed) ?? null,
+  auctionFor: (state, id) => state.auctions.find((a) => a.propertyId === id && a.status !== 'done') ?? null,
+  dealFor: (state, id) => state.deals.find((d) => d.propertyId === id) ?? null,
+  ownerName(state, p) { return p.owner === 'player' ? state.player.companyName : p.owner === 'private' ? 'Privatbesitz' : RIVALS[p.owner]?.name ?? 'Unbekannt'; },
+  /** Regelmäßiger Überschuss pro Monat: Miete − Kosten − Raten − Team + Gehalt (ohne Bau, Käufe, Ereignisse). */
+  cashflow(state) {
+    const rent = bank.playerProperties(state).reduce((a, p) => a + prop.monthlyRent(state, p), 0), costs = bank.playerProperties(state).reduce((a, p) => a + prop.monthlyCosts(state, p), 0);
+    const service = bank.monthlyDebtService(state), team = Object.keys(state.player.team).reduce((a, k) => a + teamCost(state, k), 0);
+    const site = bank.playerProperties(state).reduce((a, p) => a + (p.works ? (p.works.cost - p.works.paid) / Math.max(1, p.works.monthsTotal - p.works.monthsDone) : 0) + (p.construction ? (p.construction.cost - p.construction.paid) / Math.max(1, p.construction.monthsTotal - p.construction.monthsDone) : 0), 0);
+    return { rent, costs, service, team, salary: state.player.salary, sites: site, total: rent - costs - service - team + state.player.salary, withSites: rent - costs - service - team + state.player.salary - site };
+  },
+  ltv: (state) => { const a = bank.assetValue(state); return a ? bank.totalDebt(state) / a : 0; },
+  nextLevel: (state) => LEVELS[state.player.level] ?? null,
+  ranking(state) {
+    return [{ id: 'player', name: state.player.companyName, person: 'Du', color: '#1f4fa3', worth: bank.netWorth(state), count: bank.playerProperties(state).length, history: state.player.history.map((h) => h.netWorth) }, ...state.rivals.map((r) => ({ id: r.id, name: r.name, person: r.person, color: r.color, bankrupt: r.bankrupt, stress: r.stress, worth: r.bankrupt ? 0 : rivals.rivalWorth(state, r), count: rivals.rivalProperties(state, r).length, history: r.history }))].sort((a, b) => b.worth - a.worth);
+  },
+  takeoverQuote(state, rivalId) { const r = state.rivals.find((x) => x.id === rivalId), w = rivals.rivalWorth(state, r); return { price: Math.max(500_000, Math.round((Math.max(w, 0) * (1.35 - r.stress * 0.4)) / 10_000) * 10_000), worth: w, count: rivals.rivalProperties(state, r).length }; },
+  projects: (state) => state.market.projects.filter((p) => p.stage !== 'idle').map((p) => ({ ...p, ...PROJECTS[p.id] , id: p.id })),
+  /** Zustand je Haus für die 3D-Welt. */
+  worldView(state) {
+    const listed = new Set(state.listings.filter((l) => !l.closed).map((l) => l.propertyId)), auction = new Set(state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId));
+    return Object.values(state.properties).map((p) => ({
+      id: p.id, type: p.type, style: p.style, floors: p.construction ? p.construction.floors : p.floors, owner: p.owner,
+      ownerColor: p.owner === 'player' ? '#1f4fa3' : p.owner === 'private' ? null : RIVALS[p.owner]?.color ?? null,
+      listed: listed.has(p.id), auction: auction.has(p.id), condition: p.condition, fresh: p.visualFresh > 0, energy: p.energy,
+      vacant: prop.vacancy(p), attic: p.atticArea > 0, solar: !!p.features.solar, unitFloor: p.floor,
+      works: p.works ? { kind: p.works.kind, progress: p.works.monthsDone / p.works.monthsTotal } : null,
+      construction: p.construction ? { key: p.construction.key, floors: p.construction.floors, progress: p.construction.monthsDone / p.construction.monthsTotal } : null,
+      sale: !!p.sale, attention: p.owner === 'player' && (p.applicants.length > 0 || (p.sale?.offers.length ?? 0) > 0),
+    }));
+  },
+  /** Karten-Ebenen: Wert 0..1 je Haus samt Legende. key: price | yield | condition | demand */
+  overlay(state, key) {
+    const values = {}, raw = {};
+    for (const p of Object.values(state.properties)) {
+      const m = state.market.districts[p.district];
+      raw[p.id] = key === 'price' ? DISTRICTS[p.district].price * m.index : key === 'demand' ? m.demand : key === 'condition' ? (p.type === 'plot' ? null : p.owner === 'player' || p.inspected ? p.condition : null) : p.type === 'plot' ? null : prop.grossYield(state, p, prop.estimate(state, p).mid);
+    }
+    const list = Object.values(raw).filter((x) => x != null), lo = Math.min(...list), hi = Math.max(...list);
+    for (const [id, v] of Object.entries(raw)) values[id] = v == null ? null : hi > lo ? clamp((v - lo) / (hi - lo), 0, 1) : 0.5;
+    return { key, values, low: lo, high: hi };
+  },
+};
+
+// ── Speichern ───────────────────────────────────────────────────────────────
+
+export const serialize = (state) => JSON.stringify({ ...state, sellHook: undefined, fresh: undefined });
+export function deserialize(text) {
+  const s = JSON.parse(text);
+  if (s.version !== SAVE_VERSION || !s.properties || !s.player) throw new Error('Dieser Spielstand passt nicht zu dieser Version.');
+  return attach(s);
+}
+/** Verknüpft Funktionen, die Ereignisse brauchen, ohne Import-Kreis. */
+export function attach(state) {
+  Object.defineProperty(state, 'sellHook', { value: (s, p, price, buyer) => deals.sellProperty(s, p, price, buyer), enumerable: false, configurable: true });
+  return state;
+}
+export { TYPES, BANKS, WORKS, BUILDINGS, TEAM, LEVELS, DISTRICTS, SCENARIOS, DIFFICULTY, range };

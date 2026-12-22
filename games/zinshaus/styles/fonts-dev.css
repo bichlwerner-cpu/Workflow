@@ -1,0 +1,5 @@
+/* Nur für den Entwicklungsserver. Der Build bettet die Schriften ein. */
+@font-face { font-family: "Sofia Sans Variable"; font-weight: 1 1000; src: url(../node_modules/@fontsource-variable/sofia-sans/files/sofia-sans-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Sofia Sans Variable"; font-weight: 1 1000; src: url(../node_modules/@fontsource-variable/sofia-sans/files/sofia-sans-latin-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F; }
+@font-face { font-family: "Sofia Sans Condensed Variable"; font-weight: 1 1000; src: url(../node_modules/@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-latin-wght-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2212; }
+@font-face { font-family: "Sofia Sans Condensed Variable"; font-weight: 1 1000; src: url(../node_modules/@fontsource-variable/sofia-sans-condensed/files/sofia-sans-condensed-latin-ext-wght-normal.woff2) format("woff2"); unicode-range: U+0100-02BA, U+1E00-1E9F; }

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Zinshaus</title>
+<meta name="claude:search" content="Immobilien-Tycoon als Browsergame in einer 3D-Stadt. Man kauft, verhandelt, saniert, vermietet und baut in der fiktiven österreichischen Stadt Marienbruck, nimmt Kredite auf und tritt gegen drei Konkurrenten an. Wirtschaftssimulation, Aufbauspiel, Monopoly-Alternative, für den PC.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="styles/fonts-dev.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/hud.css">
+<link rel="stylesheet" href="styles/panels.css">
+<link rel="stylesheet" href="styles/scenes.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.min.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="game">
+  <canvas id="city" aria-label="Stadt Marienbruck"></canvas>
+  <div id="ui"></div>
+  <div id="boot"><p class="boot-name">Zinshaus</p><p id="boot-step">Marienbruck wird aufgebaut …</p><div class="boot-bar"><i id="boot-fill"></i></div></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
