@@ -55,8 +55,15 @@ async function boot() {
   };
   requestAnimationFrame(frame);
   app.world.setMode('menu'); app.emit('menu');
+  keepAcrossVersions();
   document.getElementById('boot').classList.add('done');
   setTimeout(() => document.getElementById('boot')?.remove(), 700);
+}
+/** Erscheint eine neue Version, während das Spiel offen ist, geht die laufende Partie danach weiter. */
+function keepAcrossVersions() {
+  const hot = globalThis.claude?.hot; if (!hot) return;
+  const resume = (data) => { if (data?.save) app.importSave(JSON.stringify(data.save)); };
+  try { hot.snapshot?.(() => (app.state && app.mode === 'play' ? { save: JSON.parse(app.exportSave()) } : {})); hot.ready ? hot.ready(resume) : resume(hot.data); } catch (e) { console.warn('Partie wird nicht über Versionen hinweg gemerkt', e); }
 }
 globalThis.zinshaus = app;
 boot().catch((e) => { console.error(e); document.getElementById('boot-step').textContent = `Start fehlgeschlagen: ${e.message}`; });

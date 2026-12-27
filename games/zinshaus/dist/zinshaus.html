@@ -16118,7 +16118,7 @@ float cutout(vec2 uv, vec4 m, float fw){ int k=int(m.x+0.5); float h=m.w/20.0, a
   function tower(H3) {
     const { g: g2 } = H3;
     H3.storeys(4.8, 3.25);
-    const f2 = H3.floors, wood = H3.pick(WOOD2, 30), podium = Math.min(2, f2 - 1), yp = H3.levels[podium].v, r2 = Math.min(H3.edges[0].F.L, H3.edges[1].F.L) * 0.36, stretch = Math.min(1.35, Math.max(1, (H3.edges[0].F.L / H3.edges[1].F.L) ** 0.7)), N3 = 28;
+    const f2 = H3.floors, wood = H3.pick(WOOD2, 30), podium = Math.max(1, Math.min(2, f2 - 1)), yp = podium < f2 ? H3.levels[podium].v : H3.eave, r2 = Math.min(H3.edges[0].F.L, H3.edges[1].F.L) * 0.36, stretch = Math.min(1.35, Math.max(1, (H3.edges[0].F.L / H3.edges[1].F.L) ** 0.7)), N3 = 28;
     modernVolume(H3, H3.q, 0, podium - 1, { wall: "#e4e0d6", wood, kinds: ["front", "side", "front", "side"], balconies: 0 });
     flatRoof(H3, { y: yp, wall: "#e4e0d6", parapet: 0.5, kind: K.GREEN });
     entrance(H3, H3.edges[H3.main].F, H3.edges[H3.main].F.L / 2, { color: DARK, canopy: wood, w: 2.4 });
@@ -34204,8 +34204,22 @@ ${final}`);
     requestAnimationFrame(frame2);
     app.world.setMode("menu");
     app.emit("menu");
+    keepAcrossVersions();
     document.getElementById("boot").classList.add("done");
     setTimeout(() => document.getElementById("boot")?.remove(), 700);
+  }
+  function keepAcrossVersions() {
+    const hot = globalThis.claude?.hot;
+    if (!hot) return;
+    const resume = (data) => {
+      if (data?.save) app.importSave(JSON.stringify(data.save));
+    };
+    try {
+      hot.snapshot?.(() => app.state && app.mode === "play" ? { save: JSON.parse(app.exportSave()) } : {});
+      hot.ready ? hot.ready(resume) : resume(hot.data);
+    } catch (e2) {
+      console.warn("Partie wird nicht über Versionen hinweg gemerkt", e2);
+    }
   }
   globalThis.zinshaus = app;
   boot().catch((e2) => {

@@ -175,7 +175,7 @@ export function hall(H) {
 
 /** Eleganter Wohnturm: Glaskern, umlaufende geschwungene Balkone, begrünter Sockel. */
 export function tower(H) {
-  const { g } = H; H.storeys(4.8, 3.25); const f = H.floors, wood = H.pick(WOOD, 30), podium = Math.min(2, f - 1), yp = H.levels[podium].v, r = Math.min(H.edges[0].F.L, H.edges[1].F.L) * 0.36, stretch = Math.min(1.35, Math.max(1, (H.edges[0].F.L / H.edges[1].F.L) ** 0.7)), N = 28;
+  const { g } = H; H.storeys(4.8, 3.25); const f = H.floors, wood = H.pick(WOOD, 30), podium = Math.max(1, Math.min(2, f - 1)), yp = podium < f ? H.levels[podium].v : H.eave, r = Math.min(H.edges[0].F.L, H.edges[1].F.L) * 0.36, stretch = Math.min(1.35, Math.max(1, (H.edges[0].F.L / H.edges[1].F.L) ** 0.7)), N = 28;
   modernVolume(H, H.q, 0, podium - 1, { wall: '#e4e0d6', wood, kinds: ['front', 'side', 'front', 'side'], balconies: 0 }); flatRoof(H, { y: yp, wall: '#e4e0d6', parapet: 0.5, kind: K.GREEN }); entrance(H, H.edges[H.main].F, H.edges[H.main].F.L / 2, { color: DARK, canopy: wood, w: 2.4 });
   const outline = (rad, k = 0, amp = 0) => Array.from({ length: N }, (_, i) => { const a = (-i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), p = Math.pow(Math.abs(c) ** 3.2 + Math.abs(s) ** 3.2, -1 / 3.2) * (rad + amp * Math.sin(a * 2 + k)); return { x: c * p * stretch, z: s * p }; }).reverse();
   const core = outline(r - 1.6); g.set(K.CURTAIN, '#50585d', { a: 1.75 * 20, b: 3.25 * 20, seed: 9 }); const y1 = H.eave; g.loop(core, yp, y1, yp);
