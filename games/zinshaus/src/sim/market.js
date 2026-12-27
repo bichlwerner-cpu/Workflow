@@ -3,6 +3,7 @@ import { PHASES, DISTRICTS, TYPES, MOTIVES, PROJECTS, DIFFICULTY } from './const
 import { rand, range, int, pick, chance, gauss, weighted, clamp, lerp } from './rng.js';
 import { valueOf } from './property.js';
 import { addNews } from './news.js';
+import { monthsDative } from './format.js';
 
 export function createMarket(state, phase = 'stable') {
   const districts = {};
@@ -72,7 +73,7 @@ function stepProjects(state) {
       const yes = chance(state, clamp(def.chance + p.support, 0.05, 0.97));
       if (yes) {
         p.stage = 'building'; p.progress = 0; applyBoost(state, p, 0.27);
-        addNews(state, [`${def.name}: Gemeinderat sagt Ja`, `Baubeginn ist sofort, Fertigstellung in rund ${Math.round(def.months / 12 * 10) / 10} Jahren.`.replace('.', ','), def.boost > 0 ? 'up' : 'down'], def.district);
+        addNews(state, [`${def.name}: Gemeinderat sagt Ja`, `Baubeginn ist sofort, Fertigstellung in rund ${monthsDative(def.months)}.`, def.boost > 0 ? 'up' : 'down'], def.district);
       } else {
         p.stage = 'rejected'; applyBoost(state, p, -0.1);
         addNews(state, [`${def.name}: abgelehnt`, 'Die Mehrheit im Gemeinderat hält das Projekt für zu teuer.', def.boost > 0 ? 'down' : 'up'], def.district);
@@ -82,7 +83,7 @@ function stepProjects(state) {
       applyBoost(state, p, 0.5 / def.months);
       if (p.progress >= 1) {
         p.stage = 'done'; applyBoost(state, p, 0.15);
-        addNews(state, [`${def.name} fertiggestellt`, `${DISTRICTS[def.district].name} hat ein neues Gesicht. Die Preise ziehen nach.`, def.boost > 0 ? 'up' : 'down'], def.district);
+        addNews(state, [`${def.name} fertiggestellt`, `Wer ${DISTRICTS[def.district].in} wohnt, ${def.boost > 0 ? 'zeigt es jetzt Besuchern. Die Preise ziehen nach.' : 'hält jetzt öfter die Fenster zu. Die Preise geben nach.'}`, def.boost > 0 ? 'up' : 'down'], def.district);
       }
     }
   }

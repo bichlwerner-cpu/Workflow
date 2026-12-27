@@ -4,7 +4,7 @@ import { chance, range, clamp, pick } from './rng.js';
 import { totalArea, valueOf, potentialRent, rentCeiling, buildableArea, fitOut, monthlyCosts, razeCost } from './property.js';
 import { book, debtOn } from './bank.js';
 import { notify, addNews } from './news.js';
-import { eur, monthsLabel } from './format.js';
+import { eur, monthsDative } from './format.js';
 
 /** Kosten, Dauer, Wirkung und mögliche Hinderungsgründe einer Sanierung. */
 export function worksQuote(state, p, kind, contractor = 'solid') {
@@ -33,7 +33,7 @@ export function worksQuote(state, p, kind, contractor = 'solid') {
   if (kind === 'lift' && p.floors < 3) blocked.push('Zu wenige Stockwerke');
   if (kind === 'attic' && (!['tenement', 'apartments'].includes(p.type) || p.style === 'slab')) blocked.push('Dach nicht geeignet');
   if (kind === 'defects' && !known.length) blocked.push('Keine bekannten Mängel');
-  if (since < (w.again ?? 0)) blocked.push(`Wurde erst gemacht, lohnt sich wieder in ${monthsLabel(w.again - since)}`);
+  if (since < (w.again ?? 0)) blocked.push(`Wurde erst gemacht, lohnt sich wieder in ${monthsDative(w.again - since)}`);
   if (w.dCond && kind !== 'defects' && kind !== 'attic' && kind !== 'lift' && !w.dEnergy && p.condition >= w.maxCond - 1) blocked.push('Bringt in diesem Zustand nichts mehr');
   if (w.dEnergy && p.energy <= 0) blocked.push('Energieklasse A ist schon erreicht');
   // Vorschau: Wert und Miete nach Abschluss
@@ -121,7 +121,7 @@ export function buildQuote(state, p, key, floors) {
 function finished(p, key, floors, area, state) {
   const b = BUILDINGS[key];
   const unit = { apartments: 62, office: 220, hotel: area }[b.type];
-  return { ...p, type: b.type, style: b.style, floors, area, atticArea: 0, units: Math.max(1, Math.round(area / unit)), occupied: 0, condition: 99, energy: 0, protected: false, regulated: false, features: { lift: true, attic: false, solar: true }, defects: [], construction: null, works: null, rent: 0, mood: 75, lastWorks: {}, dontRenew: false, year: START_YEAR + Math.floor(state.month / 12), visualFresh: 1 };
+  return { ...p, type: b.type, label: key === 'tower' ? null : b.name, style: b.style, floors, area, atticArea: 0, units: Math.max(1, Math.round(area / unit)), occupied: 0, condition: 99, energy: 0, protected: false, regulated: false, features: { lift: true, attic: false, solar: true }, defects: [], construction: null, works: null, rent: 0, mood: 75, lastWorks: {}, dontRenew: false, year: START_YEAR + Math.floor(state.month / 12), visualFresh: 1 };
 }
 
 export function startConstruction(state, p, key, floors) {
@@ -180,7 +180,7 @@ export function demolish(state, p) {
   if (q.blocked.length) return { ok: false, error: q.blocked[0] };
   if (state.player.cash < q.cost) return { ok: false, error: 'Für den Abriss fehlt dir das Geld.' };
   book(state, 'works', -q.cost, p.id); p.basis += q.cost;
-  Object.assign(p, { type: 'plot', style: 'plot', floors: 0, area: p.footprint, units: 1, occupied: 0, rent: 0, tenant: null, applicants: [], advertised: false, dontRenew: false, lastWorks: {}, condition: 0, energy: 3, defects: [], atticArea: 0, regulated: false, protected: false, features: { lift: false, attic: false, solar: false }, works: null });
+  Object.assign(p, { type: 'plot', label: null, style: 'plot', floors: 0, area: p.footprint, units: 1, occupied: 0, rent: 0, tenant: null, applicants: [], advertised: false, dontRenew: false, lastWorks: {}, condition: 0, energy: 3, defects: [], atticArea: 0, regulated: false, protected: false, features: { lift: false, attic: false, solar: false }, works: null });
   state.player.reputation = clamp(state.player.reputation - 6, 0, 100);
   return { ok: true, text: 'Der Bagger war da. Übrig ist Baugrund.' };
 }

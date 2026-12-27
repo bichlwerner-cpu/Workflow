@@ -4,8 +4,8 @@ import { sign, button, iconButton, rows, meter, tag, note, slider, segmented, si
 import { registerInspector } from './app.js';
 import { sel } from '../sim/game.js';
 import { TYPES, MOTIVES, RIVALS, WORKS, BANKS, ZONING } from '../sim/constants.js';
-import { num, dateLabel, monthsLabel } from '../sim/format.js';
-import { eur, eurShort, pct, eurSigned, rentM2, section, fact, facts, tabs, toggle, fold, avatar, keepFocus, facade, priceScale, askInfo, purchasePlan, potentials, letting, nextStep, stepBanner, rentIn, rentCut, contender, sizeLabel, about, heatWord, moodWord, moodTone, outsideWord, plural, IN_DISTRICT } from './panels-kit.js';
+import { num, dateLabel, monthsDative, monthsLabel } from '../sim/format.js';
+import { eur, eurShort, pct, eurSigned, rentM2, section, fact, facts, tabs, toggle, fold, avatar, keepFocus, facade, priceScale, askInfo, purchasePlan, potentials, letting, nextStep, stepBanner, rentIn, rentCut, contender, sizeLabel, auctionHurdle, about, heatWord, moodWord, moodTone, outsideWord, plural, IN_DISTRICT } from './panels-kit.js';
 
 const { fee: APPROACH_FEE, pause: APPROACH_PAUSE } = sel.approach;
 const TIPS = {
@@ -62,17 +62,23 @@ function profile(st, p, offered) {
 const estimateBlock = (st, p, ask, askLabel) => { const est = sel.estimate(st, p); return h('div.k-est', { tip: TIPS.estimate }, h('p.k-line', 'Deine Schätzung', h('span', `rund ${eurShort(est.mid)}`)), priceScale(est, ask, { askLabel })); };
 
 /** Besichtigen und Gutachten: der Weg zu besserem Wissen. */
-const surveyButton = (app, p, tip) => { const st = app.state, cost = sel.inspectionCost(st, p); return button(`Gutachten um ${eur(cost)}`, () => app.act('survey', { propertyId: p.id }), { small: true, kind: 'quiet', icon: 'doc', reason: st.player.cash < cost ? `Dafür fehlen dir ${eur(cost - st.player.cash)}.` : null, tip }); };
+const surveyButton = (app, p, tip) => { const st = app.state, cost = sel.inspectionCost(st, p); return button(`Gutachten um ${eur(cost)}`, () => { if (app.act('survey', { propertyId: p.id }).ok) showFindings(); }, { small: true, kind: 'quiet', icon: 'doc', reason: st.player.cash < cost ? `Dafür fehlen dir ${eur(cost - st.player.cash)}.` : null, tip }); };
+/** Holt das Ergebnis von Rundgang oder Gutachten ins Bild und hebt es kurz hervor; sonst stünde es unbemerkt weiter unten. */
+function showFindings() {
+  const box = document.querySelector('.panel.right .k-findings'), body = box?.closest('.body'); if (!body) return;
+  body.scrollTop += box.getBoundingClientRect().top - body.getBoundingClientRect().top - 6; box.classList.add('new');
+}
+const findings = (...kids) => { const el = section('Was dahintersteckt', ...kids); el.classList.add('k-findings'); return el; };
 function knowledge(app, p) {
   if (p.type === 'plot') return null;
   const st = app.state, hints = p.inspected === 1 ? sel.clues(p) : [], known = p.defects.filter((d) => d.known), survey = surveyButton(app, p, 'Findet jeden Mangel samt Kosten. Damit lässt sich gut verhandeln.');
-  if (p.inspected === 0) return section('Was dahintersteckt', h('p.muted', 'Du kennst das Haus nur von außen. Eine Besichtigung ist gratis und macht deine Schätzung genauer. Ein Gutachten findet auch versteckte Mängel.'), h('div.row.wrap', survey));
-  return section('Was dahintersteckt',
+  if (p.inspected === 0) return findings(h('p.muted', 'Du kennst das Haus nur von außen. Eine Besichtigung ist gratis und macht deine Schätzung genauer. Ein Gutachten findet auch versteckte Mängel.'), h('div.row.wrap', survey));
+  return findings(
     p.inspected === 1 ? [hints.length ? h('ul.k-quotes', hints.map((t) => h('li', t))) : h('p.muted', 'Beim Rundgang ist nichts aufgefallen. Sicher weißt du es erst mit einem Gutachten.'), known.length ? defectRows(st, known) : null, h('div.row.wrap', survey)]
       : known.length ? [defectRows(st, known), h('p.muted', 'Das Gutachten liegt vor. Die Mängel sind ein gutes Argument in der Verhandlung.')] : note('Das Gutachten liegt vor: keine versteckten Mängel.', 'good'));
 }
 /** Besichtigen steht unten in der Fußleiste, solange man das Haus nur von außen kennt. */
-const visitButton = (app, p) => (p.inspected || p.type === 'plot' ? null : button('Besichtigen', () => app.act('visit', { propertyId: p.id }, { silent: true, sound: 'open' }), { kind: 'quiet', icon: 'eye', tip: 'Gratis. Zeigt Zustand und erste Hinweise auf Mängel.' }));
+const visitButton = (app, p) => (p.inspected || p.type === 'plot' ? null : button('Besichtigen', () => { if (app.act('visit', { propertyId: p.id }, { silent: true, sound: 'open' }).ok) showFindings(); }, { kind: 'quiet', icon: 'eye', tip: 'Gratis. Zeigt Zustand und erste Hinweise auf Mängel.' }));
 const defectRows = (st, list) => rows([...list.map((d) => [sel.defectName(d), eur(d.cost * st.market.buildCost)]), list.length > 1 ? ['Behebung zusammen', eur(list.reduce((a, d) => a + d.cost, 0) * st.market.buildCost), { sum: true, tone: 'bad' }] : null]);
 
 /** Schneller Blick auf lohnende Arbeiten (erst nach einem Rundgang). */
@@ -111,7 +117,7 @@ function listed(body, app, p, l) {
     h('div.k-price', h('div', h('b', eur(ask)), h('span', h(`strong${info.tone ? '.' + info.tone : ''}`, info.text), `${eur(ask / Math.max(1, p.area))} pro m²`))),
     estimateBlock(st, p, ask),
     h('p.k-limit', icon('coin'), h('span', limit >= ask ? ['Leistbar. Samt Nebenkosten kannst du bis ', h('b', eur(limit)), ' gehen.'] : limit > 0 ? ['Derzeit kannst du samt Nebenkosten nur bis ', h('b', eur(limit)), ' gehen.'] : 'Derzeit kannst du hier nicht mithalten.')),
-    h('div.k-person', avatar(l.portrait, 56, { role: 'seller', name: l.seller }), h('div.grow', h('b', l.seller), h('small', `${m.name}. ${m.text}`), h('small', [l.private ? 'Auf deine Anfrage gesprächsbereit' : months ? `Seit ${monthsLabel(months)} am Markt` : 'Neu am Markt', cut > 0 ? `, Preis schon um ${eur(cut)} gesenkt` : '', '. ', l.private ? '' : [h('b', { tip: 'Je mehr Anfragen, desto eher kauft jemand vor dir.' }, heatWord(l.heat).replace(/^./, (c) => c.toUpperCase())), '.']]))),
+    h('div.k-person', avatar(l.portrait, 56, { role: 'seller', name: l.seller }), h('div.grow', h('b', l.seller), h('small', `${m.name}. ${m.text}`), h('small', [l.private ? 'Auf deine Anfrage gesprächsbereit' : months ? `Seit ${monthsDative(months)} am Markt` : 'Neu am Markt', cut > 0 ? `, Preis schon um ${eur(cut)} gesenkt` : '', '. ', l.private ? '' : [h('b', { tip: 'Je mehr Anfragen, desto eher kauft jemand vor dir.' }, heatWord(l.heat).replace(/^./, (c) => c.toUpperCase())), '.']]))),
     ...[foe ? note([h('b', `${foe.name} bietet mit. `), 'Nächsten Monat kann das Objekt weg sein.'], 'sun') : null, knowledge(app, p), purchaseMath(st, p, ask, l.private ? 'direct' : 'listing'), p.inspected ? potentialRows(st, p, 'Was würde daraus?') : null].filter(Boolean),
     h('div.k-foot', visitButton(app, p), button(l.talk?.offers.length ? 'Weiter verhandeln' : 'Verhandeln', () => app.openScene('negotiate', { listingId: l.id }), { wide: true, icon: 'people', tip: 'Du legst dich erst fest, wenn ihr euch einig seid.' })));
 }
@@ -127,15 +133,16 @@ function pending(body, app, p, d) {
 }
 
 function atAuction(body, app, p, a) {
-  const st = app.state, max = sel.auctionMaxBid(st, a), wait = a.month - st.month, live = a.status === 'ready' || a.status === 'live';
+  const st = app.state, max = sel.auctionMaxBid(st, a), wait = a.month - st.month, live = a.status === 'ready' || a.status === 'live', hurdle = auctionHurdle(st, a);
   body.append(
-    h('div.k-price', h('div', h('b', 'Zwangsversteigerung')), h('p', `${a.reason}. ${live ? 'Der Termin ist jetzt.' : `Termin im ${dateLabel(a.month)}, ${wait <= 1 ? 'also nächsten Monat' : `in ${monthsLabel(wait)}`}.`}`)),
+    h('div.k-price', h('div', h('b', 'Zwangsversteigerung')), h('p', `${a.reason}. ${live ? 'Der Termin ist jetzt.' : `Termin im ${dateLabel(a.month)}, ${wait <= 1 ? 'also nächsten Monat' : `in ${monthsDative(wait)}`}.`}`)),
     a.registered && !live ? note(`Du bist angemeldet, ${eur(a.vadium)} Vadium sind hinterlegt. Zum Termin wirst du in den Gerichtssaal gerufen.`, 'good') : '',
+    hurdle && !a.registered && !live ? note(hurdle, 'sun') : '',
     rows([['Schätzwert des Gerichts', eur(a.appraisal)], ['Geringstes Gebot', eur(a.minBid), { tip: 'Hier beginnt die Versteigerung: beim halben Schätzwert.' }], ['Vadium', eur(a.vadium), { tip: TIPS.vadium }], ['Du kannst bieten bis', eur(max), { tone: max < a.minBid ? 'bad' : '', tip: 'Aus Kontostand und möglichem Kredit, Nebenkosten schon abgezogen. Maklerprovision fällt keine an.' }]]),
     estimateBlock(st, p, a.minBid, 'geringstes Gebot'),
     ...[knowledge(app, p), p.inspected ? potentialRows(st, p, 'Was würde daraus?') : null].filter(Boolean),
     a.registered && !live && p.inspected ? '' : h('div.k-foot', visitButton(app, p), live ? button('In den Gerichtssaal', () => app.openScene('auction', { auctionId: a.id }), { wide: true, icon: 'gavel' })
-      : a.registered ? null : button(`Anmelden, ${eur(a.vadium)} Vadium hinterlegen`, () => app.act('registerAuction', { auctionId: a.id }), { wide: true, icon: 'gavel', reason: st.player.cash < a.vadium ? `Für das Vadium fehlen dir ${eur(a.vadium - st.player.cash)}.` : null, tip: TIPS.vadium })));
+      : a.registered ? null : button(`Anmelden, ${eur(a.vadium)} Vadium hinterlegen`, () => app.act('registerAuction', { auctionId: a.id }), { wide: true, icon: 'gavel', reason: hurdle, tip: TIPS.vadium })));
 }
 
 /** Weder deins noch am Markt: Eigentümer und die Möglichkeit, anzufragen. */
@@ -178,8 +185,9 @@ function overview(app, p) {
     ])),
     section('Was drinsteckt', rows([
       ['Wert heute', eur(value)], debt ? ['Kredit offen', `−${eur(debt)}`] : null, debt ? ['Davon gehört dir', eur(value - debt), { sum: true, tone: value < debt ? 'bad' : '' }] : null,
-      ['Dein Einsatz', eur(p.basis), { tip: 'Kaufpreis samt Nebenkosten, dazu alles, was du verbaut hast.' }],
-      plot ? null : ['Rendite auf deinen Einsatz', `${pct(((rent - costs) * 12) / Math.max(1, p.basis))} im Jahr`, { tip: 'Miete minus laufende Kosten im Jahr, geteilt durch alles, was du hineingesteckt hast.' }],
+      ['Gesamtkosten', eur(p.basis), { tip: 'Kaufpreis samt Nebenkosten, dazu alles, was du verbaut hast. Was davon die Bank bezahlt hat, steckt hier mit drin.' }],
+      debt && p.basis > debt ? ['Davon aus eigener Tasche', eur(p.basis - debt), { tip: 'Gesamtkosten minus offener Kredit. Mit jeder Rate wird dein Anteil größer.' }] : null,
+      plot ? null : ['Rendite auf die Gesamtkosten', `${pct(((rent - costs) * 12) / Math.max(1, p.basis))} im Jahr`, { tip: 'Miete minus laufende Kosten im Jahr, geteilt durch die Gesamtkosten. Kreditraten sind nicht abgezogen.' }],
       p.purchase ? ['Gekauft', sel.played(st, p.purchase.month) || p.purchase.costs ? dateLabel(p.purchase.month) : 'von Anfang an deins'] : null,
     ])),
     p.regulated ? note([h('b', 'Altbau-Mietrecht. '), `Mehr als ${rentM2(sel.rentCap(st, p))} pro m² darfst du hier nicht verlangen. `, p.condition < 60 ? `Ab Zustand ${p.condition < 40 ? 40 : 60} steigt die Obergrenze.` : 'Das ist bereits die beste Kategorie.']) : null,
@@ -312,11 +320,11 @@ function money(app, p) {
   return [
     p.sale ? section('Zum Verkauf',
       h('p.k-line', `Inseriert um ${eur(p.sale.ask)}`, h('span', `seit ${dateLabel(p.sale.since)}`)),
-      p.sale.offers.length ? h('div.k-offers', [...p.sale.offers].sort((a, b) => b.price - a.price).map((o) => h('div', avatar(o.buyer, 44), h('div.grow', h('b', o.buyer), h('small', `${eur(o.price)}, ${askInfo(o.price, { mid: value, low: value * 0.98, high: value * 1.02 }).text.replace('deiner Schätzung', 'dem Wert')}`)), button('Annehmen', async () => { const r = sel.saleQuote(st, p, o.price); if (await app.confirm({ title: `Um ${eur(o.price)} verkaufen?`, text: `Nach Gebühr und Kredit bleiben dir ${eur(r.payout)}. ${r.gain >= 0 ? `Das sind ${eur(r.gain)} Gewinn` : `Das sind ${eur(-r.gain)} Verlust`} gegenüber deinem Einsatz.`, ok: 'Verkaufen' })) app.act('acceptBuyer', { propertyId: p.id, offerId: o.id }, { sound: 'cash' }); }, { small: true })))) : h('p.muted', 'Noch kein Angebot. Je näher am Wert, desto schneller meldet sich jemand.'),
+      p.sale.offers.length ? h('div.k-offers', [...p.sale.offers].sort((a, b) => b.price - a.price).map((o) => h('div', avatar(o.buyer, 44), h('div.grow', h('b', o.buyer), h('small', `${eur(o.price)}, ${askInfo(o.price, { mid: value, low: value * 0.98, high: value * 1.02 }).text.replace('deiner Schätzung', 'dem Wert')}`)), button('Annehmen', async () => { const r = sel.saleQuote(st, p, o.price); if (await app.confirm({ title: `Um ${eur(o.price)} verkaufen?`, text: `Nach Gebühr und Kredit bleiben dir ${eur(r.payout)}. ${r.gain >= 0 ? `Das sind ${eur(r.gain)} Gewinn` : `Das sind ${eur(-r.gain)} Verlust`} gegenüber den Gesamtkosten.`, ok: 'Verkaufen' })) app.act('acceptBuyer', { propertyId: p.id, offerId: o.id }, { sound: 'cash' }); }, { small: true })))) : h('p.muted', 'Noch kein Angebot. Je näher am Wert, desto schneller meldet sich jemand.'),
       h('div.row.wrap', button('Preis ändern', sell, { small: true, kind: 'quiet' }), button('Inserat zurücknehmen', () => app.act('unlist', { propertyId: p.id }), { small: true, kind: 'quiet' })))
       : section('Wenn du heute verkaufst', rows([
         ['Verkauf zum Wert', eur(q.price)], ['Verkaufsgebühr', `−${eur(q.fee)}`], q.debt ? ['Kredit zurückzahlen', `−${eur(q.debt)}`] : null, q.penalty ? ['Vorfälligkeit', `−${eur(q.penalty)}`, { tip: 'Wer einen Fixzinskredit früher zurückzahlt, zahlt der Bank 1 %.' }] : null,
-        ['Bleibt am Konto', eur(q.payout), { sum: true, tone: q.payout < 0 ? 'bad' : '' }], ['Gewinn gegenüber Einsatz', signed(q.gain), { tip: q.taxGain > 0 ? `Am Jahresende kommt der Gewinn in die Steuer, samt bisheriger Abschreibung: ${eur(q.taxGain)}.` : 'Ein Verlust mindert am Jahresende die Steuer.' }],
+        ['Bleibt am Konto', eur(q.payout), { sum: true, tone: q.payout < 0 ? 'bad' : '' }], ['Gewinn nach Gesamtkosten', signed(q.gain), { tip: q.taxGain > 0 ? `Am Jahresende kommt der Gewinn in die Steuer, samt bisheriger Abschreibung: ${eur(q.taxGain)}.` : 'Ein Verlust mindert am Jahresende die Steuer.' }],
       ]), h('p.muted', `Wenn es sofort sein muss, bekommst du rund ${eur(quick)}.`), button('Verkauf vorbereiten', sell, { icon: 'coin', reason: noSale })),
     section(loans.length ? 'Kredit auf diesem Objekt' : 'Kein Kredit auf diesem Objekt',
       loans.map((l) => rows([

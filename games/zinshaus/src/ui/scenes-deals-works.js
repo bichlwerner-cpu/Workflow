@@ -4,7 +4,7 @@ import { note, segmented, tag } from './components.js';
 import { portrait } from './portrait.js';
 import { CONTRACTORS, TYPES, WORKS } from '../sim/constants.js';
 import { eur, eurShort, eurSigned, monthsLabel, num, pct } from '../sim/format.js';
-import { TERMS, conditionText, facts, figure, gone, head, keyed, liveButton, redraw } from './scenes-deals-common.js';
+import { TERMS, conditionText, facts, figure, gone, head, keyed, liveButton, redraw, sitesDue } from './scenes-deals-common.js';
 
 let contractor = 'solid', sort = 'gain';
 /** Gründe, die an diesem Haus nie wegfallen: solche Maßnahmen werden gar nicht erst gezeigt. */
@@ -46,17 +46,17 @@ export const works = {
             icon(WORKS[q.kind].icon), h('span.deal-work-name', h('b', q.name), q === best ? tag('größter Wertgewinn je Euro', 'good') : q === quick ? tag('schnellste Mehrmiete', 'good') : null),
             h('span', eur(q.net), q.subsidy ? h('small.good', `Förderung ${eurShort(q.subsidy)}`) : null), h('span', monthsLabel(q.months)),
             h('span', eurSigned(q.value), h(`small.${q.gain >= 0 ? 'good' : 'bad'}`, q.gain >= 0 ? `Gewinn ${eurShort(q.gain)}` : `deckt ${pct(Math.max(0, q.value / q.net), 0)} der Kosten`)),
-            h('span', q.rent > 0.5 ? eurSigned(q.rent) : 'gleich', h('small', q.saved > 1 ? `${eur(q.saved)} weniger Kosten` : q.years < 60 ? `in ${num(Math.max(1, q.years))} Jahren herinnen` : '')),
+            h('span', q.rent > 0.5 ? eurSigned(q.rent) : 'gleich', h('small', q.saved > 1 ? `${eur(q.saved)} weniger Kosten` : q.years < 60 ? `in ${q.years < 1.5 ? 'einem Jahr' : `${num(q.years)} Jahren`} herinnen` : '')),
             h('span', `${Math.round(p.condition)} → ${Math.round(q.conditionAfter)}`), h('span.deal-energy', energy(p.energy), q.energyAfter !== p.energy ? [' → ', energy(q.energyAfter)] : null)), q.kind)));
       drawFoot(open);
     }
     function drawFoot(open) {
       const q = open.find((x) => x.kind === chosen);
       if (!q) { foot.replaceChildren(h('p', 'Derzeit ist hier nichts möglich. Die Gründe stehen oben bei jeder Maßnahme.')); text.textContent = ''; go.set({ label: 'Auftrag erteilen', reason: 'Keine Maßnahme möglich.' }); return; }
-      const deposit = Math.round(q.net * 0.3), rate = Math.ceil((q.net - deposit) / q.months), cash = state.player.cash, flow = sel.cashflow(state).total, end = cash - q.net + flow * q.months;
+      const deposit = Math.round(q.net * 0.3), rate = Math.ceil((q.net - deposit) / q.months), cash = state.player.cash, lost = single ? 0 : sel.monthlyRent(state, p) * (WORKS[q.kind].rentCut ?? 0), end = cash - q.net + (sel.cashflow(state).total - lost) * q.months - sitesDue(sel, state, q.months);
       text.replaceChildren(h('b', `${q.name}: `), WORKS[q.kind].text, ' ', q.rent > 0.5 ? (single ? (p.occupied ? 'Die höhere Miete gilt erst bei der nächsten Vermietung oder Verlängerung.' : 'Die höhere Miete gilt, sobald du neu vermietest.') : 'Die Miete steigt nach und nach mit jedem neuen Vertrag.') : '', single && !p.occupied ? ' Während der Arbeiten steht das Objekt leer.' : WORKS[q.kind].rentCut && p.occupied ? ` Während der Arbeiten zahlen die Mieter ${pct(WORKS[q.kind].rentCut, 0)} weniger.` : '');
       foot.replaceChildren(figure('Anzahlung heute', eur(deposit), `Am Konto sind ${eur(cash)}`, { big: true, tone: cash < deposit ? 'bad' : null }), figure(q.months > 1 ? `Danach ${q.months} Monate lang` : 'Nach einem Monat', eur(rate), 'im Monat an die Baufirma'),
-        figure('Konto am Ende der Baustelle', eurShort(end), 'mit deinem laufenden Überschuss', { tone: end < 0 ? 'bad' : null, tip: 'Heutiger Kontostand, laufende Einnahmen und Ausgaben, minus diese Baustelle. Verzug und Mehrkosten sind nicht eingerechnet.' }));
+        figure('Konto am Ende der Baustelle', eurShort(end), 'mit deinem laufenden Überschuss', { tone: end < 0 ? 'bad' : null, tip: 'Heutiger Kontostand, laufende Einnahmen und Ausgaben, minus diese und alle anderen Baustellen. Verzug und Mehrkosten sind nicht eingerechnet.' }));
       go.set({ label: `${q.name} beauftragen`, reason: cash < deposit ? `Für die Anzahlung fehlen dir ${eur(deposit - cash)}.` : null, tip: end < 0 ? 'Vorsicht: Das Geld reicht nach heutigem Stand nicht bis zum Ende der Baustelle.' : null });
     }
     function start() {

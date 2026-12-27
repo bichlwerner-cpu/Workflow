@@ -75,8 +75,10 @@ export function advertise(state, p, on = true) {
 }
 
 /** Nachfrage nach Preis: Wer über Markt verlangt, wartet. Gedeckelte Altbaumieten sind entsprechend begehrt. */
+const SHY = { single: 18, multi: 8, below: 5 }; // Wer eine einzelne Wohnung sucht, vergleicht genauer als wer in ein großes Haus zieht
 const overMarket = (state, p) => askingRent(state, p) / Math.max(0.1, marketRent(state, p)) - 1;
-const pull = (state, p) => TYPES[p.type].fill * state.market.districts[p.district].demand * (isCommercial(p) ? state.market.commercial : 1) * Math.exp(-overMarket(state, p) * 5) * (0.75 + state.player.reputation / 200);
+const shy = (state, p) => (overMarket(state, p) <= 0 ? SHY.below : TYPES[p.type].single ? SHY.single : SHY.multi);
+const pull = (state, p) => TYPES[p.type].fill * state.market.districts[p.district].demand * (isCommercial(p) ? state.market.commercial : 1) * Math.exp(-overMarket(state, p) * shy(state, p)) * (0.75 + state.player.reputation / 200);
 /** Erwartete Bewerbungen pro Monat (Einzelobjekt). */
 const applicantMean = (state, p) => pull(state, p) * 4.6 * (0.45 + p.condition / 110);
 /** Chance je freier Einheit und Monat, dass jemand einzieht (ganzes Haus). */

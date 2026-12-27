@@ -17,10 +17,10 @@ addIcons({
 });
 
 const COMPANIES = [
-  'Marillenknödel Realitäten', 'Stiegenhaus & Söhne GmbH', 'Dritter Stock ohne Lift KG', 'Zur schiefen Stiege OG', 'Klopfbalkon Beteiligungen', 'Kellerabteil 14 Holding', 'Zimmer Küche Kabinett GmbH', 'Grantler Hausverwaltung',
-  'Oma Hertas Immobilien KG', 'Hofratswitwen Privatstiftung', 'Bröselputz Bau & Boden', 'Gugelhupf & Grundstück GmbH', 'Waschküchentag OG', 'Türschnalle & Co KG', 'Sperrstund Realitäten', 'Erdäpfelkeller Invest',
-  'Jausenbrot Immobilien', 'Taubenschlag Dachausbau KG', 'Fiakerparkplatz Holding', 'Hausmeisterliebling GmbH', 'Schnitzel & Grundbuch OG', 'Bassena Beteiligungen', 'Kaiserschmarrn Kapital', 'Leiwand Wohnen KG',
-  'Fenster zum Hof GmbH', 'Potschen & Partner', 'Ringelspiel Realitäten', 'Vorzimmer & Töchter OG', 'Gasthaus zum Grundbuch KG', 'Eh klar Immobilien',
+  'Marillenknödel Realitäten', 'Stiegenhaus & Söhne GmbH', 'Dritter Stock ohne Lift GmbH', 'Zur schiefen Stiege GmbH', 'Klopfbalkon Beteiligungen', 'Kellerabteil 14 GmbH', 'Zimmer Küche Kabinett GmbH', 'Grantler Hausverwaltung',
+  'Oma Hertas Immobilien GmbH', 'Hofratswitwen Wohnen GmbH', 'Bröselputz Bau & Boden', 'Gugelhupf & Grundstück GmbH', 'Waschküchentag GmbH', 'Türschnalle & Co GmbH', 'Sperrstund Realitäten', 'Erdäpfelkeller Invest',
+  'Jausenbrot Immobilien', 'Taubenschlag Dachausbau GmbH', 'Fiakerparkplatz GmbH', 'Hausmeisterliebling GmbH', 'Schnitzel & Grundbuch GmbH', 'Bassena Beteiligungen', 'Kaiserschmarrn Kapital', 'Leiwand Wohnen GmbH',
+  'Fenster zum Hof GmbH', 'Potschen & Partner', 'Ringelspiel Realitäten', 'Vorzimmer & Töchter GmbH', 'Gasthaus zum Grundbuch GmbH', 'Eh klar Immobilien',
 ];
 const DIFFICULTY_TEXT = { easy: 'Mehr Startkapital, zahme Konkurrenz, billigere Kredite.', normal: 'So ist das Spiel gedacht.', hard: 'Weniger Startkapital, schnelle Konkurrenz, teure Kredite, mehr Ärger.' };
 const SLOT_NAMES = { auto: 'Automatisch', 1: 'Platz 1', 2: 'Platz 2', 3: 'Platz 3' };
@@ -120,7 +120,8 @@ function settingsPage(box, app, refresh) {
     line('Tageszeit', 'Automatisch wechselt mit dem Lauf der Monate.', segmented([['auto', 'Automatisch'], ['day', 'Tag'], ['evening', 'Abend'], ['night', 'Nacht']], S.daytime, set('daytime'), 'Tageszeit')),
     line('Musik', 'Lautstärke der Hintergrundmusik.', volume('music', 'Musik')),
     line('Klang', 'Lautstärke von Knöpfen, Baustellen und Kassa.', volume('sound', 'Klang')),
-    line('Bei Ereignissen anhalten', 'Aus: Ereignisse warten als Hinweis oben, die Zeit läuft weiter.', segmented(onOff, S.pauseOnEvent, set('pauseOnEvent'), 'Bei Ereignissen anhalten')),
+    line('Bei Entscheidungen anhalten', 'Aus: Entscheidungen warten als Hinweis oben, die Zeit läuft weiter.', segmented(onOff, S.pauseOnEvent, set('pauseOnEvent'), 'Bei Entscheidungen anhalten')),
+    line('Bei wichtigen Ereignissen anhalten', 'Die Zeit steht, wenn ein Neubau fertig ist oder nächsten Monat eine Versteigerung ansteht, bei der du angemeldet bist.', segmented(onOff, S.pauseOnNews, set('pauseOnNews'), 'Bei wichtigen Ereignissen anhalten')),
     line('Automatisch speichern', 'Alle drei Monate und beim Verlassen.', segmented(onOff, S.autosave, set('autosave'), 'Automatisch speichern')),
     line('Ziele und Tipps anzeigen', 'Die Karte links unten und die Hinweise für den Einstieg.', segmented(onOff, S.tutorial, set('tutorial'), 'Ziele und Tipps anzeigen'))));
 }
@@ -134,7 +135,7 @@ function helpPage(box, app) {
     ['Die Miete muss die Rate tragen', 'Solange von der Miete nach Kosten und Rate etwas übrig bleibt, zahlen deine Mieter den Kredit ab. Halte die Schuldenquote unter 80 % und sechs Monatsraten am Konto, dann bleibt auch die Bank freundlich.'],
     ['Kauf in der Krise, verkauf im Boom', 'Der Markt läuft in Wellen von etwa vier bis acht Jahren. Fallen die Preise, brauchst du Bargeld, denn dann gibt es Notverkäufe und Versteigerungen.'],
   ];
-  const keys = [['Ziehen', 'Stadt verschieben'], ['Mausrad', 'Näher heran, weiter weg'], ['Mittlere Taste ziehen', 'Ansicht drehen und neigen'], ['Klick auf ein Haus', 'Alle Details'], ['W A S D, Q E', 'Verschieben, drehen'], ['Leertaste', 'Zeit anhalten und fortsetzen'], ['1, 2, 3', 'Geschwindigkeit'], ['H', 'Oberfläche ausblenden'], ['Esc', 'Fenster schließen, dann Menü'],
+  const keys = [['Ziehen', 'Stadt verschieben'], ['Mausrad', 'Näher heran, weiter weg'], ['Mittlere Taste ziehen', 'Ansicht drehen und neigen'], ['Klick auf ein Haus', 'Alle Details'], ['W A S D, Q E', 'Verschieben, drehen'], ['Leertaste', 'Zeit anhalten und fortsetzen'], ['1, 2, 3', 'Geschwindigkeit'], ['I', 'Legende zur Karte'], ['H', 'Oberfläche ausblenden'], ['Esc', 'Fenster schließen, dann Menü'],
     ...Object.values(app.panels).filter((p) => p.key).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)).map((p) => [p.key.toUpperCase(), p.title])];
   put(box, h('h2', 'So verdienst du Geld'), h('p', 'Kaufen, herrichten, vermieten: Die Miete bringt jeden Monat Geld, der steigende Wert macht dich reich. Mit dem Ersparten und einem Kredit kaufst du das nächste Haus.'),
     h('ul.menu-tips', tips.map(([a, b]) => h('li', h('h4', a), h('p', b)))),

@@ -24,3 +24,5 @@ export const yearOf = (m) => START_YEAR + Math.floor(m / 12);
 export const monthName = (m) => MONTHS[((m % 12) + 12) % 12];
 export const dateLabel = (m) => `${monthName(m)} ${yearOf(m)}`;
 export const monthsLabel = (n) => (n === 1 ? '1 Monat' : n < 24 ? `${n} Monate` : `${Math.round(n / 12)} Jahre`);
+/** Im Dativ: „in 3 Monaten“, „seit 2 Jahren“ */
+export const monthsDative = (n) => monthsLabel(n).replace('Monate', 'Monaten').replace('Jahre', 'Jahren');

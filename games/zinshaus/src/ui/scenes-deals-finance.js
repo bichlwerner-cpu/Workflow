@@ -1,10 +1,9 @@
 /** Kauf finanzieren: Banken vergleichen, Folgen pro Monat sehen, abschließen. Danach der Grundbuchsauszug. */
 import { h } from './dom.js';
 import { button, meter, note } from './components.js';
-import { BANKS } from '../sim/constants.js';
 import { hash01 } from '../sim/rng.js';
 import { eur, eurSigned, pct, dateLabel, monthsLabel } from '../sim/format.js';
-import { TERMS, facts, figure, firstChoice, gone, head, keyed, lines, liveButton, loanPicker, redraw, stamp, until } from './scenes-deals-common.js';
+import { TERMS, bankCase, facts, figure, firstChoice, gone, head, keyed, lines, liveButton, loanPicker, redraw, stamp, until } from './scenes-deals-common.js';
 
 const COST_TIP = { grest: TERMS.grest, grundbuch: TERMS.grundbuch, vertrag: TERMS.vertrag, makler: TERMS.makler };
 
@@ -14,7 +13,7 @@ export const finance = {
     const { state, sel } = app, deal = state.deals.find((d) => d.id === dealId);
     if (!deal) return gone(root, close, 'Dieser Kauf ist nicht mehr offen', 'Die Frist ist abgelaufen oder der Kauf wurde schon abgeschlossen.');
     const p = state.properties[deal.propertyId], base = sel.dealQuote(state, deal), offers = base.offers;
-    const choice = firstChoice(offers);
+    const choice = firstChoice(offers, { enough: (o) => sel.dealQuote(state, deal, o.max).equity <= state.player.cash });
     root.classList.add('deal', 'deal-finance');
     const picker = loanPicker({ offers, choice, onchange: draw, cash: { label: 'Bar bezahlen', text: deal.cashOnly ? 'So hast du es im Gespräch zugesagt.' : 'Ohne Bank und ohne Zinsen.' }, columns: ['Bank', 'Leiht höchstens', 'Zinsen', 'Rate dafür'] });
     const month = h('section'), cost = h('section'), sums = h('div.deal-sums'), shock = h('div');
@@ -43,7 +42,7 @@ export const finance = {
       redraw(cost, h('h3', 'Was der Kauf kostet'), lines([
         ['Kaufpreis', eur(deal.price)], ...q.costs.map((c) => [`${c.name} (${pct(c.rate)})`, eur(c.amount), { tip: COST_TIP[c.key] }]),
         n.loan ? ['Kreditgebühren', eur(q.loanFee), { tip: TERMS.loanFee }] : null, ['Zusammen', eur(q.total), { sum: true }],
-        n.loan ? [`Kredit von ${BANKS[o.bankId].short}`, eur(-n.loan)] : null, q.vadium ? ['Vadium, schon hinterlegt', eur(-q.vadium), { tip: TERMS.vadium }] : null,
+        n.loan ? [`Kredit ${bankCase(o.bankId, 'from')}`, eur(-n.loan)] : null, q.vadium ? ['Vadium, schon hinterlegt', eur(-q.vadium), { tip: TERMS.vadium }] : null,
         ['Zahlst du selbst', eur(q.equity), { sum: true }],
       ]));
       const months = Math.floor(n.buffer), thin = n.after >= 0 && n.buffer < 3;
@@ -86,7 +85,7 @@ function deed(root, app, p, deal, loan, close) {
       h('dl.deal-deed-list',
         h('div', h('dt', 'A'), h('dd', h('b', p.address), h('span', facts(p)))),
         h('div', h('dt', 'B'), h('dd', h('span', 'Eigentum'), h('b.deal-deed-name', state.player.companyName), h('span', `Kaufvertrag ${dateLabel(state.month)}, ${eur(deal.price)}`))),
-        h('div', h('dt', 'C'), h('dd', loan ? h('b', `Pfandrecht ${eur(loan.amount)}`) : h('b', 'Lastenfrei'), h('span', loan ? `für ${BANKS[loan.bankId].name}` : 'Keine Bank hat hier etwas mitzureden.')))),
+        h('div', h('dt', 'C'), h('dd', loan ? h('b', `Pfandrecht ${eur(loan.amount)}`) : h('b', 'Lastenfrei'), h('span', loan ? `für ${bankCase(loan.bankId, 'acc', true)}` : 'Keine Bank hat hier etwas mitzureden.')))),
       stamp('Eingetragen', 'good')),
     h('p.deal-deed-next', nextStep(p)),
     h('footer', keyed(button('Objekt ansehen', done, { icon: 'key' }), 'go')));

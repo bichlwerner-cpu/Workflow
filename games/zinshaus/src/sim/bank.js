@@ -1,11 +1,12 @@
 /** Bank: Buchungen, Kreditangebote, Raten, Überziehung, Steuer. */
 import { BANKS, BUILDINGS, LOAN_FEE, DIFFICULTY, OVERDRAFT_RATE, BUY_COSTS, TAX_RATE, AFA_RATE, ZONING } from './constants.js';
 import { clamp } from './rng.js';
-import { valueOf, netRent, potentialRent, monthlyCosts, monthlyRent, buildableArea, fitOut } from './property.js';
+import { valueOf, siteValue, netRent, potentialRent, monthlyCosts, monthlyRent, buildableArea, fitOut } from './property.js';
 import { notify } from './news.js';
 import { eur } from './format.js';
 
-/** Bucht auf das Firmenkonto. Einziger Weg, auf dem sich player.cash ändert. Kategorien: rent, salary, costs, interest, principal, team, works, purchase, sale, loan, tax, event, fee, overdraft */
+/** Bucht auf das Firmenkonto. Einziger Weg, auf dem sich player.cash ändert. Kategorien: rent, salary, costs, interest, principal, team, works, purchase, sale, loan, tax, event, fee, overdraft.
+ *  Im Jahresfeld wandern Nebenkosten von Kauf und Verkauf aus fee nach acquire: Sie gehören zum Objekt, nicht zum laufenden Aufwand. */
 export function book(state, category, amount, propertyId = null) {
   const pl = state.player;
   pl.cash += amount;
@@ -13,6 +14,9 @@ export function book(state, category, amount, propertyId = null) {
   pl.year[category] = (pl.year[category] ?? 0) + amount;
   if (propertyId) { const p = state.properties[propertyId]; if (p && (category === 'rent' || category === 'costs' || category === 'works')) p.total = (p.total ?? 0) + amount; }
 }
+
+/** Nebenkosten eines Kaufs oder Verkaufs (schon über fee gebucht) im Jahr als Anschaffung ausweisen. */
+export function capitalize(state, amount) { const y = state.player.year; y.fee = (y.fee ?? 0) + amount; y.acquire = (y.acquire ?? 0) - amount; }
 
 export const playerProperties = (state) => Object.values(state.properties).filter((p) => p.owner === 'player');
 export const loanOf = (state, propertyId) => state.player.loans.filter((l) => l.propertyId === propertyId);
@@ -60,7 +64,7 @@ function plausibleBuildCost(state, p) {
  */
 export function loanOffers(state, { propertyId, price = 0, purpose = 'purchase' }) {
   const p = state.properties[propertyId], pl = state.player, diff = DIFFICULTY[state.difficulty], build = purpose === 'build';
-  const appraisal = valueOf(state, p, { known: false }) - (build && p.construction ? p.construction.cost * (p.construction.monthsDone / p.construction.monthsTotal) : 0);
+  const appraisal = valueOf(state, p, { known: false }) - (build && p.construction ? siteValue(p.construction) : 0);
   const own = purpose === 'purchase' ? 0 : debtOn(state, propertyId);
   if (build) price = Math.min(price, plausibleBuildCost(state, p));
   const existing = playerProperties(state).filter((q) => q.id !== propertyId).reduce((a, q) => a + Math.max(0, bankableRent(state, q)), 0);

@@ -4,8 +4,9 @@ import { button, segmented } from './components.js';
 import { portrait, portraitFor } from './portrait.js';
 import { sel } from '../sim/game.js';
 import { WORKS, TYPES } from '../sim/constants.js';
+import { GOALS } from '../sim/goals.js';
 import { hash01 } from '../sim/rng.js';
-import { num, dateLabel, monthsLabel, eur, eurShort, pct } from '../sim/format.js';
+import { num, dateLabel, monthsDative, eur, eurShort, eurSigned, pct } from '../sim/format.js';
 
 export { eur, eurShort, eurSigned, rentM2, pct, pctSigned } from '../sim/format.js';
 
@@ -29,6 +30,31 @@ export const about = (x) => { const a = Math.abs(x), step = a < 1000 ? 10 : a < 
 export const sizeLabel = (p) => (p.type === 'plot' ? `${num(p.area)} m² Grund` : `${num(sel.totalArea(p))} m²`);
 /** Ist das Objekt so, wie der Spieler es kennt: unentdeckte Mängel fehlen. Für alle Vorschauen verwenden. */
 export const seen = (p) => ({ ...p, defects: p.defects.filter((d) => d.known) });
+
+/** Eigene Wohnung, eigenes Haus oder Lokal, das leer steht und sofort vermietet werden könnte. idle: Es sucht auch niemand nach Mietern. */
+export const lettable = (p) => p.owner === 'player' && p.type !== 'plot' && TYPES[p.type].single && !p.occupied && !p.works && !p.construction && !p.sale;
+export const idle = (p) => lettable(p) && !p.advertised && !p.applicants.length;
+/** Hat dieser Eigentümer hier schon bauen lassen? Vorarbeiten des Vorbesitzers zählen nicht. */
+export const renovated = (p) => Object.values(p.lastWorks ?? {}).some((m) => m >= (p.purchase?.month ?? 0));
+/** Ziele in der Reihenfolge, in der sie gerade Sinn haben: Steht etwas leer, kommt der Mieter vor der Sanierung. */
+export function goalsNow(state) {
+  const list = sel.currentGoals(state), next = GOALS.find((g) => g.id === 'first-tenant');
+  return list[0]?.id === 'fix-first' && state.goals.done[next.id] === undefined && sel.playerProperties(state).some(lettable) ? [{ ...next, value: next.progress(state) }, ...list.slice(1)] : list;
+}
+
+/** Warum eine Anmeldung zur Versteigerung gerade nicht geht oder nichts bringt (null: geht). */
+export const auctionHurdle = (state, a) => (state.player.cash < a.vadium ? `Für das Vadium fehlen dir ${eur(a.vadium - state.player.cash)}.` : sel.auctionHurdle?.(state, a) ?? null);
+
+// ── Geld: überall dieselben Wörter ──────────────────────────────────────────
+
+/** Buchungsarten des Kontos (state.player.flow und year). */
+export const FLOWS = { rent: 'Mieten', salary: 'Dein Gehalt', costs: 'Laufende Kosten', interest: 'Kreditzinsen', principal: 'Tilgung', team: 'Team', works: 'Baustellen', purchase: 'Käufe', acquire: 'Kaufnebenkosten', sale: 'Verkäufe', loan: 'Neue Kredite', event: 'Ereignisse und Prämien', fee: 'Gebühren', tax: 'Steuer', overdraft: 'Überziehungszinsen' };
+/** Überschuss pro Monat: was regelmäßig bleibt. Baustellen gehen vorbei und stehen daneben. */
+export function surplus(state) {
+  const c = sel.cashflow(state), line = (name, x) => Math.abs(x) >= 0.5 && [name, eurSigned(x)];
+  const lines = [line('Mieten', c.rent), line('Dein Gehalt', c.salary), line('Laufende Kosten', -c.costs), line('Kreditraten', -c.service), line('Team', -c.team), ['Überschuss', eurSigned(c.total), { sum: true, tone: c.total < 0 ? 'bad' : 'good' }]].filter(Boolean);
+  return { total: c.total, sites: c.sites, lines, text: c.sites >= 0.5 ? `Dazu gehen derzeit ${eur(c.sites)} im Monat an deine Baustellen, bis sie fertig sind. Käufe, Steuern und Ereignisse kommen extra.` : 'Käufe, Steuern, Baustellen und Ereignisse kommen extra.' };
+}
 
 // ── Bausteine ───────────────────────────────────────────────────────────────
 
@@ -120,16 +146,16 @@ export function nextStep(app, p) {
   const known = p.defects.filter((d) => d.known), job = p.works ?? p.construction, best = potentials(st, p).filter((q) => q.gain > q.net * 0.08 && !q.blocked.length && st.player.cash > q.net * 1.5)[0];
   if (p.sale?.offers.length) return { urgent: true, icon: 'coin', text: `${plural(p.sale.offers.length, 'Kaufangebot liegt', 'Kaufangebote liegen')} am Tisch, das beste über ${about(Math.max(...p.sale.offers.map((o) => o.price)))}.`, action: 'Angebote ansehen', run: scene('sell') };
   if (p.applicants.length) return { urgent: true, icon: 'people', text: `${plural(p.applicants.length, 'Bewerbung wartet', 'Bewerbungen warten')} auf dich.`, action: 'Bewerbungen ansehen', run: scene('applicants') };
-  if (job) { const left = Math.max(1, job.monthsTotal - job.monthsDone); return { icon: 'crane', text: `${job.name}: fertig in rund ${monthsLabel(left)}. Bis dahin sind noch ${about(job.cost - job.paid)} fällig.` }; }
+  if (job) { const left = Math.max(1, job.monthsTotal - job.monthsDone); return { icon: 'crane', text: `${job.name}: fertig in rund ${monthsDative(left)}. Bis dahin sind noch ${about(job.cost - job.paid)} fällig.` }; }
   if (p.sale) return { icon: 'info', text: `Um ${about(p.sale.ask)} inseriert. Noch hat niemand geboten.`, action: 'Preis anpassen', run: scene('sell') };
   if (p.type === 'plot') return st.player.level < 4 ? { icon: 'info', text: `Bauen darfst du ab Stufe 4. Bis dahin kostet der Grund ${about(sel.monthlyCosts(st, p))} im Monat.` } : { urgent: true, icon: 'crane', text: 'Hier könnte etwas stehen. Leerer Grund bringt keine Miete.', action: 'Neubau planen', run: scene('build') };
   if ((p.tenant?.arrears ?? 0) >= 2) return { urgent: true, icon: 'warn', text: `${p.tenant.name} ist ${p.tenant.arrears} Monatsmieten im Rückstand.`, action: 'Optionen zeigen', tab: 'tenants' };
-  if (known.length) return { urgent: true, icon: 'wrench', text: `${plural(known.length, 'offener Mangel drückt', 'offene Mängel drücken')} Zustand und Stimmung: ${known.map((d) => sel.defectName(d)).join(', ')}.`, action: 'Mängel beheben', run: scene('works', { kind: 'defects' }) };
   if (single && !p.occupied) {
-    if (best && !p.advertised && p.condition < 62) return { urgent: true, icon: WORKS[best.kind].icon, text: `Steht leer, also gut für Handwerker: ${best.name} kostet ${about(best.net)} und hebt den Wert um ${about(best.up)}.`, action: 'Sanierung planen', run: scene('works', { kind: best.kind }) };
-    if (!p.advertised) return { urgent: true, icon: 'key', text: `Steht leer und kostet ${about(sel.monthlyCosts(st, p))} im Monat. Miete wären rund ${about(sel.askingRent(st, p) * p.area)}.`, action: 'Mieter suchen', run: () => app.act('advertise', { propertyId: p.id }) };
+    const fix = best && p.condition < 62 && !renovated(p); // ein Bad reißt niemand heraus, während jemand drin wohnt
+    if (!p.advertised) return { urgent: true, icon: 'key', text: `Steht leer und kostet ${about(sel.monthlyCosts(st, p))} im Monat. Miete wären rund ${about(sel.askingRent(st, p) * p.area)}.${fix ? ` Wer vorher herrichten will, muss es jetzt tun: ${best.name} kostet ${about(best.net)} und hebt den Wert um ${about(best.up)}.` : ''}`, action: 'Mieter suchen', run: () => app.act('advertise', { propertyId: p.id }), other: fix ? 'Vorher sanieren' : null, otherRun: fix ? scene('works', { kind: best.kind }) : null };
     return { icon: 'key', text: letting(st, p).over > 0.02 ? 'Inseriert, aber noch keine Bewerbung. Eine niedrigere Miete bringt mehr Anfragen.' : 'Inseriert. Die nächsten Bewerbungen kommen zum Monatswechsel.', action: 'Miete anpassen', tab: 'tenants' };
   }
+  if (known.length) return { urgent: true, icon: 'wrench', text: `${plural(known.length, 'offener Mangel drückt', 'offene Mängel drücken')} Zustand und Stimmung: ${known.map((d) => sel.defectName(d)).join(', ')}.`, action: 'Mängel beheben', run: scene('works', { kind: 'defects' }) };
   if (!single && p.dontRenew) return { icon: 'info', text: p.occupied ? `Das Haus läuft leer: noch ${p.occupied} von ${p.units} Einheiten bewohnt.` : 'Das Haus ist leer und bleibt es, bis du wieder vermietest.', action: 'Wieder vermieten', run: () => app.act('setDontRenew', { propertyId: p.id, on: false }) };
   const steep = !single && letting(st, p).over > 0.02;
   if (!single && sel.vacancy(p) > 0.2) return { urgent: true, icon: 'pDoor', text: `${p.units - p.occupied} von ${p.units} Einheiten stehen leer. ${steep ? 'Eine niedrigere Miete füllt schneller.' : p.condition < 50 ? 'Der Zustand schreckt ab.' : 'Sie füllen sich nach und nach.'}`, action: p.condition < 50 && !steep ? 'Sanierung planen' : 'Miete anpassen', ...(p.condition < 50 && !steep ? { run: scene('works') } : { tab: 'tenants' }) };
@@ -190,4 +216,4 @@ export function facade(p, { showUse = true, width = 176, height = 118 } = {}) {
   if (p.works) for (let k = 0; k <= floors; k++) path('scaffold', `M${x0 - 5} ${(base - k * fh - 1).toFixed(1)}h${w + 10}`);
   return svg;
 }
-export const stepBanner = (step, onTab) => h(`div.k-step${step.urgent ? '.urgent' : ''}`, icon(step.icon), h('p', h('b', step.action ? 'Nächster Schritt: ' : 'Stand der Dinge: '), step.text), step.action ? button(step.action, step.run ?? (() => onTab(step.tab)), { small: true, kind: step.urgent ? null : 'quiet' }) : null);
+export const stepBanner = (step, onTab) => h(`div.k-step${step.urgent ? '.urgent' : ''}`, icon(step.icon), h('p', h('b', step.action ? 'Nächster Schritt: ' : 'Stand der Dinge: '), step.text), step.action ? h('div.row.wrap', button(step.action, step.run ?? (() => onTab(step.tab)), { small: true, kind: step.urgent ? null : 'quiet' }), step.other ? button(step.other, step.otherRun, { small: true, kind: 'quiet' }) : null) : null);

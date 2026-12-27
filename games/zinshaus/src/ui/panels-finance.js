@@ -4,7 +4,7 @@ import { sign, button, rows, meter, note, lineChart, segmented, signed } from '.
 import { sel } from '../sim/game.js';
 import { BANKS, OVERDRAFT_RATE, TAX_RATE } from '../sim/constants.js';
 import { num, dateLabel, monthsLabel } from '../sim/format.js';
-import { eur, eurShort, pct, eurSigned, fact, facts, tabs, avatar, section, plural, about } from './panels-kit.js';
+import { eur, eurShort, pct, eurSigned, fact, facts, tabs, avatar, section, plural, about, FLOWS, surplus } from './panels-kit.js';
 import { painter, houseRow } from './panels-trade.js';
 
 // ── Bank ────────────────────────────────────────────────────────────────────
@@ -98,7 +98,7 @@ function tax(app) {
   return [
     section('Steuer für heuer', h('div.l-big', h('b', eur(due)), h('span', due ? 'Stand heute. Abgebucht wird im Jänner.' : 'Stand heute fällt nichts an.')),
       rows([line('Mieten', y.rent), line('Laufende Kosten', y.costs), line('Kreditzinsen', y.interest), line('Team', y.team), line('Gewinn aus Verkäufen', st.player.yearGain), line('Abschreibung und Sonstiges', profit - named), ['Gewinn heuer', signed(profit), { sum: true }], loss ? ['Verlust aus Vorjahren', `−${eur(loss)}`, { tip: 'Wird mit künftigen Gewinnen verrechnet, bevor Steuer anfällt.' }] : null])),
-    h('p.muted', { style: { marginTop: '12px' } }, `Körperschaftsteuer: ${pct(TAX_RATE, 0)} vom Gewinn deiner GmbH. Zinsen, laufende Kosten und die Abschreibung der Gebäude mindern ihn, Tilgung und Umbauten nicht.`),
+    h('p.muted', { style: { marginTop: '12px' } }, `Steuer: ${pct(TAX_RATE, 0)} vom Gewinn deiner Firma. Zinsen, laufende Kosten und die Abschreibung der Gebäude mindern ihn, Tilgung und Umbauten nicht.`),
     team ? note('Deine Steuerberatung drückt die Last um ein Fünftel.', 'good') : due > 13_200 * st.market.cpi / 0.2 ? note([`Eine Steuerberatung würde dir heuer rund ${about(due * 0.2)} sparen. `, h('button.link', { type: 'button', onclick: () => app.openPanel('team') }, 'Zum Team')], 'sun') : null,
   ];
 }
@@ -107,20 +107,29 @@ function tax(app) {
 
 const stats = { metric: 'netWorth', span: 60 };
 const METRICS = { netWorth: ['Eigenkapital', '#1f4fa3', 'Konto plus Immobilien minus Schulden.'], cash: ['Konto', '#1f7d66', 'Kontostand am Monatsende.'], debt: ['Schulden', '#b93a2b', 'Alle offenen Kredite zusammen.'], rent: ['Mieten', '#1f4fa3', 'Eingegangene Mieten pro Monat.'] };
-const FLOWS = { rent: 'Mieten', salary: 'Dein Gehalt', sale: 'Verkäufe', loan: 'Neue Kredite', costs: 'Laufende Kosten', interest: 'Zinsen', principal: 'Tilgung', works: 'Bauarbeiten', team: 'Team', purchase: 'Käufe', fee: 'Gebühren', tax: 'Steuer', overdraft: 'Überziehung', event: 'Ereignisse und Prämien' };
+/** Letzter Monat: oben, was jeden Monat kommt (der Überschuss), darunter alles Einmalige samt dem, was der Spieler selbst gebucht hat. */
+function monthFlows(st) {
+  const { lastFlow: f, lastActions: a } = st.player, lump = -(f.principal ?? 0) > 2 * (sel.monthlyDebtService(st) + 500), steady = ['rent', 'salary', 'costs', 'interest', 'team', ...(lump ? [] : ['principal'])], once = new Map(); // lump: ein Kredit ist auf einmal fällig geworden
+  const add = (name, x = 0) => once.set(name, (once.get(name) ?? 0) + x);
+  for (const [k, x] of Object.entries(f)) if (!steady.includes(k)) add(k === 'principal' ? 'Kredite zurückgezahlt' : FLOWS[k], x);
+  for (const [k, x] of Object.entries(a)) add({ principal: 'Kredite zurückgezahlt', team: 'Abfertigung' }[k] ?? FLOWS[k], x);
+  const tidy = (list) => list.filter(([, x]) => Math.abs(x) >= 1).sort((x, y) => y[1] - x[1]), total = (list) => list.reduce((s, [, x]) => s + x, 0);
+  const regular = tidy(steady.map((k) => [FLOWS[k], f[k] ?? 0])), extra = tidy([...once]);
+  return { regular, extra, surplus: total(regular), sum: total(regular) + total(extra), top: Math.max(1, ...[...regular, ...extra].map(([, x]) => Math.abs(x))) };
+}
 
 export function renderStats(body, app) {
   const st = app.state, pl = st.player;
   painter(body, (redraw) => {
     const hist = pl.history.slice(-stats.span - 1), [name, color, text] = METRICS[stats.metric], first = hist[0], last = hist.at(-1), change = last[stats.metric] - first[stats.metric];
-    const flows = Object.keys(FLOWS).map((k) => [k, (pl.lastFlow[k] ?? 0) + (pl.lastActions[k] ?? 0)]).filter(([, v]) => Math.abs(v) >= 1).sort((a, b) => b[1] - a[1]), top = Math.max(1, ...flows.map(([, v]) => Math.abs(v))), sum = flows.reduce((a, [, v]) => a + v, 0), s = pl.stats, cf = sel.cashflow(st);
+    const flows = monthFlows(st), s = pl.stats, now = surplus(st), bar = ([label, v]) => h('div', h('span', label), h('i', h(`em${v < 0 ? '.neg' : ''}`, { style: { width: `${Math.max(1.5, (Math.abs(v) / flows.top) * 100)}%` } })), h('b', signed(v))), total = (label, v) => h('div.sum', h('span', label), h('i'), h('b', signed(v)));
     return [
-      facts(fact(eurShort(sel.netWorth(st)), 'Eigenkapital'), fact(eurShort(sel.totalDebt(st)), 'Schulden'), fact(signed(Math.round(cf.withSites)), 'Überschuss pro Monat', { tip: `Mieten ${eur(cf.rent)}, Kosten ${eur(cf.costs)}, Raten ${eur(cf.service)}, Team ${eur(cf.team)}, Gehalt ${eur(cf.salary)}, offene Baustellen ${eur(cf.sites)}. Käufe kommen extra.` })),
+      facts(fact(eurShort(sel.netWorth(st)), 'Eigenkapital'), fact(eurShort(sel.totalDebt(st)), 'Schulden'), fact(signed(Math.round(now.total)), 'Überschuss pro Monat', { tip: `${now.lines.slice(0, -1).map(([name, x]) => `${name} ${x}`).join(', ')}. ${now.text}`, sub: now.sites >= 0.5 ? `dazu Baustellen −${eurShort(now.sites)}` : null })),
       h('div.l-tools', { style: { marginTop: '16px' } }, segmented(Object.entries(METRICS).map(([k, m]) => [k, m[0]]), stats.metric, (v) => { stats.metric = v; redraw(); }, 'Kennzahl')),
       h('div.l-chart', lineChart({ series: [{ name, color, values: hist.map((x) => x[stats.metric]) }], labels: hist.map((x) => dateLabel(x.m)), height: 190, zero: stats.metric !== 'netWorth' })),
       h('div.k-line', { style: { alignItems: 'center' } }, segmented([[12, '1 Jahr'], [60, '5 Jahre'], [600, 'Alles']], stats.span, (v) => { stats.span = v; redraw(); }, 'Zeitraum'), hist.length > 1 ? h('span', eurSigned(change)) : null),
       h('p.muted', { style: { marginTop: '6px' } }, text),
-      section(st.month ? `Monatsabschluss ${dateLabel(st.month)}` : 'Monatsabschluss', flows.length ? h('div.l-flows', flows.map(([k, v]) => h('div', h('span', FLOWS[k]), h('i', h(`em${v < 0 ? '.neg' : ''}`, { style: { width: `${Math.max(1.5, (Math.abs(v) / top) * 100)}%` } })), h('b', signed(v)))), h('div.sum', h('span', 'Veränderung am Konto'), h('i'), h('b', signed(sum)))) : h('p.muted', 'Nach dem ersten Monat siehst du hier, woher das Geld kommt und wohin es geht.')),
+      section(st.month ? `Monatsabschluss ${dateLabel(st.month)}` : 'Monatsabschluss', flows.regular.length + flows.extra.length ? h('div.l-flows', flows.regular.map(bar), total('Überschuss', flows.surplus), flows.extra.map(bar), flows.extra.length ? total('Veränderung am Konto', flows.sum) : null) : h('p.muted', 'Nach dem ersten Monat siehst du hier, woher das Geld kommt und wohin es geht.')),
       pl.years.length ? section('Jahr für Jahr', h('div.l-years', h('div.head', ['Jahr', 'Gewinn', 'Steuer', 'Eigenkapital', 'Zuwachs'].map((x) => h('span', x))), [...pl.years].reverse().slice(0, 12).map((y) => h('div', h('b', y.year), h('span', eurShort(y.profit)), h('span', eurShort(y.tax)), h('span', eurShort(y.netWorth)), h(`span.${y.growth >= 0 ? 'good' : 'bad'}`, eurShort(y.growth)))))) : null,
       section('Bisher geschafft', rows([
         ['Gekauft und verkauft', `${s.bought} und ${s.sold}`], ['Mietverträge', num(s.leases)], ['Sanierungen und Neubauten', `${s.works} und ${s.built}`], ['In Umbauten gesteckt', eur(s.invested)],

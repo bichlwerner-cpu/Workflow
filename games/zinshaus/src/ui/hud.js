@@ -8,7 +8,8 @@ import { h, icon, addIcons } from './dom.js';
 import { sign, button, iconButton, rows, meter, segmented, sparkline } from './components.js';
 import { fullscreenButton } from './fullscreen.js';
 import { eur, eurShort, eurSigned, pct, num, monthName, yearOf, dateLabel } from '../sim/format.js';
-import { LEVELS, DISTRICTS, OVERDRAFT_RATE } from '../sim/constants.js';
+import { LEVELS, DISTRICTS, OVERDRAFT_RATE, RIVALS } from '../sim/constants.js';
+import { FLOWS, auctionHurdle, goalsNow, idle, surplus as surplusOf } from './panels-kit.js';
 import { OVERLAY_RAMP } from '../world/architecture/kinds.js';
 import { FlatMap } from '../world/flatmap.js';
 
@@ -19,9 +20,9 @@ addIcons({
 
 const $ = (name) => document.getElementById(name);
 const capital = (t) => t[0].toUpperCase() + t.slice(1);
-/** Die Kamera braucht W A S D Q E, die Zeit 1 bis 3, H blendet aus. Fenster mit so einer Taste bekommen den nächsten freien Buchstaben ihres Namens. */
+/** Die Kamera braucht W A S D Q E, die Zeit 1 bis 3, H blendet aus, I zeigt die Legende. Fenster mit so einer Taste bekommen den nächsten freien Buchstaben ihres Namens. */
 function settleKeys(panels) {
-  const taken = new Set('wasdqeh123'), list = Object.values(panels).filter((p) => p.key), free = (k) => /^[a-z]$/.test(k) && !taken.has(k);
+  const taken = new Set('wasdqehi123'), list = Object.values(panels).filter((p) => p.key), free = (k) => /^[a-z]$/.test(k) && !taken.has(k);
   const clash = list.filter((p) => { const k = p.key.toLowerCase(); if (!free(k)) return true; taken.add(k); return false; });
   for (const p of clash) { p.key = [...`${p.short ?? ''}${p.title}`.toLowerCase()].find(free) ?? null; if (p.key) taken.add(p.key); }
 }
@@ -36,9 +37,20 @@ export function mountHud(app) {
   // ── Firmenschild ──
   const firmName = h('b'), firmLevel = h('span'), firmBar = h('i');
   const firm = h('button.hud-firm', { type: 'button', onclick: () => openPanel('goals') }, firmName, firmLevel, h('span.hud-firm-bar', firmBar));
+  /** Lange Firmennamen werden kleiner gesetzt, sehr lange auf zwei Zeilen. Abgeschnitten wird keiner. */
+  const fitFirm = () => {
+    const text = document.createRange(), fits = () => { text.selectNodeContents(firmName); return text.getBoundingClientRect().width <= firmName.getBoundingClientRect().width; }; let size = 22; // scrollWidth rundet, da fehlt am Ende ein Buchstabe
+    firm.classList.remove('two'); firmName.style.fontSize = '';
+    while (!fits() && size > 16) firmName.style.fontSize = `${--size}px`;
+    if (fits()) return;
+    firm.classList.add('two'); firmName.style.fontSize = '';
+    for (size = 16; size > 12 && firmName.scrollHeight > firmName.clientHeight + 1;) firmName.style.fontSize = `${--size}px`;
+  };
+  document.fonts?.addEventListener?.('loadingdone', fitFirm); new ResizeObserver(fitFirm).observe(firm); // Die Schrift lädt erst, wenn die Leiste sie braucht
   const updateFirm = (s) => {
     const next = sel.nextLevel(s), now = LEVELS[s.player.level - 1], worth = sel.netWorth(s);
-    firmName.textContent = s.player.companyName; firmLevel.textContent = now.name;
+    if (firmName.textContent !== s.player.companyName) { firmName.textContent = s.player.companyName; fitFirm(); }
+    firmLevel.textContent = now.name;
     firmBar.style.width = `${next ? Math.max(0, Math.min(1, (worth - now.worth) / (next.worth - now.worth))) * 100 : 100}%`;
     firm.dataset.tip = next ? `Stufe ${now.n}. Bis zur Stufe ${next.name} fehlen ${eur(Math.max(0, next.worth - worth))} Eigenkapital. Neu dort: ${next.unlock}.` : `Höchste Stufe. ${now.unlock}.`;
   };
@@ -65,18 +77,20 @@ export function mountHud(app) {
         fig.shown = x;
         if (!change || calm.matches) { running.delete(fig); value.textContent = format(x); return; }
         Object.assign(fig, { from, to: x, start: performance.now() }); running.add(fig);
-        if (Math.abs(change) >= minDelta(from)) {
-          delta.textContent = (change > 0 ? '+' : '') + eurShort(change).replace(/€\s/, ''); delta.className = `fig-delta ${change > 0 ? 'good' : 'bad'}`;
+        // Bucht es noch einmal, während die letzte Differenz dasteht, zählt beides zusammen
+        const now = performance.now(), sum = (now < fig.until ? fig.sum : 0) + change;
+        if (Math.abs(sum) >= minDelta(from)) {
+          Object.assign(fig, { sum, until: now + 2000 });
+          delta.textContent = (sum > 0 ? '+' : '') + eurShort(sum).replace(/€\s/, ''); delta.className = `fig-delta ${sum > 0 ? 'good' : 'bad'}`; void delta.offsetWidth;
           if (name.firstChild.offsetWidth + delta.offsetWidth + 18 <= el.clientWidth) delta.classList.add('on'); // nur, wenn neben der Beschriftung Platz ist
         }
       },
       step(now) { const t = Math.min(1, (now - fig.start) / 550), k = 1 - (1 - t) ** 3; value.textContent = format(fig.from + (fig.to - fig.from) * k); if (t >= 1) running.delete(fig); },
-      reset() { fig.shown = undefined; running.delete(fig); delta.classList.remove('on'); },
+      reset() { fig.shown = undefined; fig.until = 0; running.delete(fig); delta.classList.remove('on'); },
     };
     return fig;
   }
   const money = (x) => (Math.abs(x) >= 1e7 ? eurShort(x) : eur(x));
-  const FLOWS = { rent: 'Mieten', salary: 'Gehalt', costs: 'Laufende Kosten', interest: 'Kreditzinsen', principal: 'Tilgung', team: 'Team', works: 'Bauarbeiten', purchase: 'Käufe', sale: 'Verkäufe', loan: 'Neue Kredite', event: 'Ereignisse und Prämien', fee: 'Gebühren', tax: 'Steuern', overdraft: 'Überziehungszinsen' };
   const cash = figure({
     label: 'Konto', more: 'stand', panel: 'bank', format: money, minDelta: () => 50,
     explain(s) {
@@ -92,9 +106,8 @@ export function mountHud(app) {
   const surplus = figure({
     label: 'Überschuss', more: ' pro Monat', panel: 'bank', format: (x) => eurSigned(x), minDelta: () => 10,
     explain(s) {
-      const c = sel.cashflow(s), line = (name, x) => Math.abs(x) >= 0.5 && [name, eurSigned(x)];
-      return [h('h4', 'Überschuss pro Monat'), rows([line('Mieten', c.rent), line('Gehalt', c.salary), line('Laufende Kosten', -c.costs), line('Kreditraten', -c.service), line('Team', -c.team), line('Offene Baustellen', -c.sites), ['Bleibt übrig', eurSigned(c.withSites), { sum: true, tone: c.withSites < 0 ? 'bad' : 'good' }]]),
-        h('p.small', c.sites >= 0.5 ? `Sind die Baustellen fertig, bleiben ${eurSigned(c.total)} pro Monat. Käufe, Steuern und Ereignisse kommen extra.` : 'Käufe, Steuern und Ereignisse kommen extra.')];
+      const { lines, text } = surplusOf(s);
+      return [h('h4', 'Überschuss pro Monat'), rows(lines), h('p.small', text)];
     },
   });
   const worth = figure({
@@ -115,8 +128,9 @@ export function mountHud(app) {
   });
   const figures = [cash, surplus, worth, ltv];
   const updateFigures = (s) => {
-    const flow = sel.cashflow(s).withSites, debt = sel.ltv(s);
+    const { total: flow, sites } = surplusOf(s), debt = sel.ltv(s);
     cash.set(Math.round(s.player.cash), s.player.cash < 0 ? 'alarm' : ''); surplus.set(Math.round(flow), flow < 0 ? 'bad' : 'good');
+    surplus.side.replaceChildren(...(sites >= 0.5 ? [h('span.fig-sites', icon('crane'), h('span', `−${eurShort(sites).replace(/€\s/, '')}`))] : []));
     worth.set(Math.round(sel.netWorth(s))); ltv.set(sel.totalDebt(s) >= 1 ? debt : null, debt > 0.8 ? 'bad' : '');
     worth.side.replaceChildren(sparkline(s.player.history.map((x) => x.netWorth), { width: 52, height: 24 }));
     if (popFor) showPop(popFor);
@@ -164,16 +178,23 @@ export function mountHud(app) {
   };
 
   // ── Offene Punkte unter den Kennzahlen ──
-  const alerts = h('div.hud-alerts', { 'aria-live': 'polite' }); let alertKey = '';
+  const alerts = h('div.hud-alerts', { 'aria-live': 'polite' }), ready = new Map(); let alertKey = '', unfold = false, held = false; // ready: fertige Baustellen, die der Spieler noch nicht angesehen hat; held: von selbst angehalten
   const updateAlerts = (s) => {
-    const list = [], pl = s.player, limit = sel.overdraftLimit(s), at = (id) => s.properties[id]?.address ?? '';
+    const list = [], pl = s.player, limit = sel.overdraftLimit(s), at = (id) => s.properties[id]?.address ?? '', go = (id) => () => app.select(id, { focus: true });
     if (pl.cash < 0) list.push(['bad', 'warn', pl.cash < -limit ? `Kontorahmen um ${eur(-limit - pl.cash)} überschritten. Noch ${plural(Math.max(1, 3 - pl.missed), 'Monat', 'Monate')}, dann verkauft die Bank.` : `Konto im Minus. Noch ${eur(limit + pl.cash)} bis zum Limit.`, () => openPanel('bank')]);
     for (const d of s.deals ?? []) list.push(['deal', 'doc', `Kauf finanzieren: ${at(d.propertyId)}`, () => openScene('finance', { dealId: d.id }), `Angebot gilt bis ${dateLabel(d.until)}. Danach platzt der Kauf${d.vadium ? ' und das Vadium ist weg' : ''}.`, d.id]);
     for (const a of (s.auctions ?? []).filter((x) => x.status === 'ready' || x.status === 'live')) list.push(['deal', 'gavel', `Zur Versteigerung: ${at(a.propertyId)}`, () => openScene('auction', { auctionId: a.id }), null, a.id]);
+    const dates = (s.auctions ?? []).filter((x) => x.status === 'announced').sort((a, b) => a.month - b.month), soon = (a) => a.month - s.month <= 1;
+    for (const a of dates.filter((x) => x.registered)) list.push([soon(a) ? 'deal' : '', 'gavel', `Versteigerung ${soon(a) ? 'nächsten Monat' : `im ${dateLabel(a.month)}`}: ${at(a.propertyId)}`, go(a.propertyId), `Du bist angemeldet. Geboten wird ab ${eur(a.minBid)}, du kannst derzeit bis ${eur(sel.auctionMaxBid(s, a))} gehen.`, a.id]);
+    for (const [id, f] of ready) { const p = s.properties[id]; if (p?.owner !== 'player' || s.month - f.month > 5) { ready.delete(id); continue; } list.push(['done', 'check', `${f.build ? 'Neubau' : 'Baustelle'} fertig: ${p.address}`, go(id), idle(p) ? 'Jetzt fehlt nur noch ein Mieter. Das Inserat ist gratis.' : 'Schau dir an, was dabei herausgekommen ist.', id]); }
     for (const e of s.events?.active ?? []) { const d = sel.describeEvent(s, e); if (d) list.push(['', 'info', `Entscheidung offen: ${d.title}`, () => openScene('event', { uid: e.uid }), `Antworte bis ${dateLabel(e.month + 2)}, sonst wird ohne dich entschieden.`, e.uid]); }
-    if (!sel.played(s) && !app.speed && !app.sceneStack.length) list.push(['', 'play', 'Die Zeit steht. Leertaste startet sie.', () => app.setSpeed(1)]);
-    const key = JSON.stringify(list); if (key === alertKey) return; alertKey = key;
-    alerts.replaceChildren(...list.slice(0, 4).map(([tone, name, text, run, tip]) => h(`button.hud-alert${tone ? '.' + tone : ''}`, { type: 'button', onclick: run, tip }, icon(name), h('span', text))));
+    const empty = sel.played(s) ? sel.playerProperties(s).filter((p) => idle(p) && !ready.has(p.id)) : [];
+    if (empty.length) list.push(['', 'key', empty.length === 1 ? `Leer ohne Inserat: ${empty[0].address}` : `${empty.length} Objekte stehen leer, ohne Inserat`, empty.length === 1 ? go(empty[0].id) : () => openPanel('objects'), `Solange niemand Mieter sucht, kostet dich das ${eur(empty.reduce((a, p) => a + sel.monthlyCosts(s, p), 0))} im Monat.`]);
+    for (const a of dates.filter((x) => !x.registered && soon(x) && !auctionHurdle(s, x))) list.push(['', 'gavel', `Letzter Monat zum Anmelden: ${at(a.propertyId)}`, go(a.propertyId), `Wird nächsten Monat versteigert, ab ${eur(a.minBid)}. Zum Mitbieten hinterlegst du ${eur(a.vadium)} Vadium.`, a.id]);
+    if ((held || !sel.played(s)) && !app.speed && !app.sceneStack.length) list.splice(held ? list.filter(([kind]) => kind === 'bad').length : list.length, 0, ['', 'play', `Die Zeit steht. Leertaste ${held ? 'setzt fort' : 'startet sie'}.`, () => app.setSpeed(app.lastSpeed), held ? 'Angehalten, weil etwas Wichtiges ansteht. Das lässt sich in den Einstellungen ausschalten.' : null]);
+    const key = JSON.stringify([list, unfold]); if (key === alertKey) return; alertKey = key;
+    const shown = unfold || list.length <= 4 ? list : list.slice(0, 3), more = list.length > 4 ? h('button.hud-alert.more', { type: 'button', onclick: () => { unfold = !unfold; updateAlerts(app.state); } }, unfold ? 'Weniger zeigen' : `${list.length - 3} weitere Hinweise`) : null;
+    alerts.replaceChildren(...shown.map(([tone, name, text, run, tip]) => h(`button.hud-alert${tone ? '.' + tone : ''}`, { type: 'button', onclick: run, tip }, icon(name), h('span', text))), ...(more ? [more] : []));
   };
 
   // ── Aktuelles Ziel ──
@@ -183,7 +204,7 @@ export function mountHud(app) {
   const goalStep = (s, id) => {
     const own = sel.playerProperties(s), first = (f) => own.find(f);
     if (id === 'fix-first') { const p = first((x) => x.type !== 'plot' && !x.works); return p ? show('Objekt zeigen', p) : toMarket; }
-    if (id === 'first-tenant') { const a = first((x) => x.applicants.length), p = first((x) => sel.vacancy(x) > 0 && !x.works); return a ? show('Bewerbungen ansehen', a) : p ? show('Leere Wohnung zeigen', p) : null; }
+    if (id === 'first-tenant') { const a = first((x) => x.applicants.length), p = first((x) => sel.vacancy(x) > 0 && !x.works); return a ? ['Bewerbungen ansehen', () => openScene('applicants', { propertyId: a.id })] : p ? show('Leere Wohnung zeigen', p) : null; }
     if (id === 'buy-first' && s.deals[0]) return ['Kauf finanzieren', () => openScene('finance', { dealId: s.deals[0].id })];
     if (['inspect', 'haggle', 'buy-first', 'five', 'tenement'].includes(id)) return toMarket;
     if (id === 'hammer') return ['Termine ansehen', () => openPanel('auctions')];
@@ -191,7 +212,7 @@ export function mountHud(app) {
     return ['Alle Ziele', () => openPanel('goals')];
   };
   const updateGoal = (s) => {
-    const g = sel.currentGoals(s)[0], off = !g || hiddenGoals.has(g.id) || app.settings.tutorial === false;
+    const g = goalsNow(s)[0], off = !g || hiddenGoals.has(g.id) || app.settings.tutorial === false;
     const step = off ? null : goalStep(s, g.id), key = off ? '' : `${g.id}|${g.value}|${step?.[0]}`;
     root.classList.toggle('no-goal', off); if (key === goalKey) return; goalKey = key; if (off) { goalBox.replaceChildren(); return; }
     const [now, target] = g.value, fmt = target >= 1000 ? eurShort : num;
@@ -220,6 +241,15 @@ export function mountHud(app) {
     legend.replaceChildren(h('div.hud-legend-scale', h('span', def[1](layer.low)), h('i'), h('span', def[1](layer.high))), h('p', def[3]));
   };
 
+  /** Was Schilder, Punkte und Rahmen in der Stadt bedeuten. Karte und 3D-Stadt zeichnen verschieden. */
+  const flat = app.world instanceof FlatMap, sample = (cls, style, name) => h(`i.key-${cls}`, { style }, name ? icon(name) : null);
+  const rivalKeys = Object.values(RIVALS).map((r) => [sample(flat ? 'frame' : 'flag', { '--c': r.color }), r.name]);
+  const KEYS = flat ? [[sample('dot', { '--c': '#1f4fa3' }), 'zu verkaufen'], [sample('dot', { '--c': '#b93a2b' }), 'wird versteigert'], [sample('frame', { '--c': '#f4bd38' }), 'gerade gewählt'], [sample('lot', {}), 'Baugrund'], [sample('frame', { '--c': '#1f4fa3' }), 'gehört dir'], ...rivalKeys]
+    : [[sample('sign', { '--c': '#1f4fa3', '--i': '#fff' }, 'coin'), 'zu verkaufen'], [sample('sign', { '--c': '#b93a2b', '--i': '#fff' }, 'gavel'), 'wird versteigert'], [sample('sign', { '--c': '#f4bd38', '--i': '#14203a' }, 'people'), 'wartet auf deine Antwort'], [sample('sign', { '--c': '#fff', '--i': '#1f7d66' }, 'coin'), 'verkaufst du gerade'], [sample('sign', { '--c': '#fff', '--i': '#1f4fa3' }, 'hammer'), 'deine Baustelle'], [sample('sign', { '--c': '#fff', '--i': '#1f4fa3' }, 'crane'), 'Neubau'], [sample('flag', { '--c': '#1f4fa3' }), 'gehört dir'], ...rivalKeys];
+  const mapKey = h('div.hud-key.plate', { 'aria-label': 'Legende' }, h('header', h('h4', 'Legende'), iconButton('close', 'Legende schließen (I)', () => toggleKey(false))), h('ul', KEYS.map(([mark, text]) => h('li', mark, h('span', text)))));
+  const keyButton = iconButton('info', 'Legende: Was Punkte, Rahmen und Schilder bedeuten (I)', () => toggleKey());
+  function toggleKey(on = !mapKey.classList.contains('on')) { mapKey.classList.toggle('on', on); keyButton.setAttribute('aria-expanded', String(on)); }
+
   // ── Schlagzeile und Meldungen ──
   const headline = h('span'), headIcon = h('span.hud-news-icon'), news = h('button.hud-news', { type: 'button', tip: 'Zeitung öffnen', onclick: () => openPanel('news') }, headIcon, headline); let newsId = null;
   const updateNews = (s) => {
@@ -233,7 +263,7 @@ export function mountHud(app) {
   function toggleLog(on = !log.classList.contains('on')) {
     log.classList.toggle('on', on); logButton.setAttribute('aria-expanded', String(on)); if (!on || !app.state) return;
     unread = 0; updateLog();
-    const list = app.state.notices ?? [];
+    const list = [...(app.state.notices ?? [])].sort((a, b) => b.month - a.month || weight(a) - weight(b));
     log.replaceChildren(h('header', h('h3', 'Meldungen'), iconButton('close', 'Schließen', () => toggleLog(false))), list.length ? h('ul.scroll', list.slice(0, 40).map((n) => h('li', h('button', { type: 'button', disabled: !n.propertyId, onclick: () => { toggleLog(false); app.select(n.propertyId, { focus: true }); } },
       h(`span.${n.tone === 'info' ? 'muted' : n.tone}`, icon(n.tone === 'good' ? 'check' : n.tone === 'bad' ? 'warn' : 'info')), h('span', n.text), h('small', dateLabel(n.month)))))) : h('p.empty', 'Noch nichts passiert. Das ändert sich.'));
   }
@@ -269,7 +299,7 @@ export function mountHud(app) {
   const root = h('div.hud', { hidden: true },
     h('div.hud-top', firm, h('div.hud-figures.plate', figures.map((f) => f.el)), time),
     dock.length ? h('nav.hud-dock.plate', { 'aria-label': 'Fenster' }, dock.map((d) => d.el)) : null, alerts,
-    h('div.hud-bottom', h('div.hud-bottom-row', goalBox, h('div.hud-strip-wrap', h('div.hud-strip.plate', legend, log, h('span.hud-strip-label', { tip: 'Karte einfärben' }, icon('layers')), layerSwitch, news, logButton)))));
+    h('div.hud-bottom', h('div.hud-bottom-row', goalBox, h('div.hud-strip-wrap', h('div.hud-strip.plate', h('div.hud-keys', mapKey, legend), log, keyButton, layerSwitch, news, logButton)))));
   ui.append(root, pop, hover);
 
   const updateAll = () => {
@@ -278,6 +308,9 @@ export function mountHud(app) {
     dateMonth.textContent = monthName(s.month); dateYear.textContent = yearOf(s.month);
     updateFirm(s); updateFigures(s); updateDock(s); updateAlerts(s); updateGoal(s); updateLayer(s); updateNews(s); updateLog(); updateHover();
   };
+
+  /** Wie wichtig ist eine Meldung? Geld vor Gericht vor fertigen Baustellen vor allem anderen. */
+  const weight = (n) => (/Konto|Notverkauf|Nachschuss|geplatzt|gedeckt|fällig/.test(n.text) && n.tone !== 'good' ? 0 : /ersteigerung|Vadium/.test(n.text) ? 1 : /fertig/.test(n.text) ? 2 : n.tone === 'bad' ? 3 : /ewerbung|Kaufangebot/.test(n.text) ? 4 : n.tone === 'good' ? 5 : 6);
 
   // ── Nach jedem Monat: eins nach dem anderen ──
   const queue = [], asked = new Set(); let busy = false;
@@ -288,17 +321,23 @@ export function mountHud(app) {
   };
   const later = (name, params) => queue.push(() => openScene(name, params));
   const showNotices = (report) => {
-    const rank = { bad: 0, good: 1, info: 2 }, list = report.notices.filter((n) => !(report.levelUp && n.text.startsWith('Stufe '))).sort((a, b) => rank[a.tone] - rank[b.tone]);
-    if (list.length <= 3) { list.forEach((n) => app.toast(n.tone, n.text, n.propertyId)); return; }
-    const single = list.filter((n) => n.tone === 'bad').slice(0, 2), rest = list.slice(single.length);
-    single.forEach((n) => app.toast(n.tone, n.text, n.propertyId));
+    const list = report.notices.filter((n) => !(report.levelUp && n.text.startsWith('Stufe '))).sort((a, b) => weight(a) - weight(b)), show = (some) => some.reverse().forEach((n) => app.toast(n.tone, n.text, n.propertyId)); // zuletzt gezeigt steht ganz oben
+    if (list.length <= 3) { show(list); return; }
+    const single = list.filter((n) => weight(n) < 4).slice(0, 2), rest = list.slice(single.length);
     app.toast(rest[0].tone, `${single.length ? `${rest.length} weitere` : rest.length} Meldungen, darunter: ${rest[0].text}`);
     $('toasts').lastElementChild?.addEventListener('click', () => toggleLog(true));
+    show(single);
+  };
+  /** Neubau fertig oder Termin vor Gericht: Da soll niemand mit dreifacher Geschwindigkeit vorbeilaufen. */
+  const holdOn = (s, report) => {
+    if (!app.settings.pauseOnNews || !app.speed || !(report.finished.some((f) => f.kind === 'construction') || s.auctions.some((a) => a.registered && a.status === 'announced' && a.month === s.month + 1))) return;
+    app.setSpeed(0); held = true;
   };
   app.on('month', (report) => {
     const s = app.state;
     unread += report.notices.length;
-    for (const f of report.finished) app.world.burst(f.propertyId, 'done');
+    for (const f of report.finished) { app.world.burst(f.propertyId, 'done'); if (f.propertyId !== app.selected) ready.set(f.propertyId, { build: f.kind === 'construction', month: s.month }); }
+    holdOn(s, report);
     if (report.over) { queue.length = 0; later('gameover'); showNotices(report); pump(); return; }
     if (report.yearReport) later('year', { report: report.yearReport });
     if (report.levelUp) later('levelup', { level: report.levelUp });
@@ -314,13 +353,13 @@ export function mountHud(app) {
   });
 
   app.on('game', (s) => {
-    app.world.setOverlay(null); $('toasts').replaceChildren(); queue.length = 0; asked.clear(); s.events.active.forEach((e) => asked.add(e.uid)); hiddenGoals.clear(); unread = 0; newsId = null; goalKey = alertKey = '-'; hoverId = null;
+    app.world.setOverlay(null); $('toasts').replaceChildren(); queue.length = 0; ready.clear(); held = unfold = false; asked.clear(); s.events.active.forEach((e) => asked.add(e.uid)); hiddenGoals.clear(); unread = 0; newsId = null; goalKey = alertKey = '-'; hoverId = null;
     lastLook = sel.played(s) ? s.month : -1; figures.forEach((f) => f.reset()); toggleLog(false); ui.classList.remove('bare');
     if (s.over) { later('gameover'); queueMicrotask(pump); }
   });
   app.on('menu', () => { if (app.overlay) app.setOverlay(app.overlay); queue.length = 0; $('toasts').replaceChildren(); ui.classList.remove('bare'); toggleLog(false); updateAll(); });
   app.on('change', updateAll);
-  app.on('speed', () => { updateSpeed(); if (app.state && app.mode === 'play') updateAlerts(app.state); });
+  app.on('speed', () => { updateSpeed(); if (app.speed) held = false; if (app.state && app.mode === 'play') updateAlerts(app.state); });
   app.on('overlay', () => { updateLayer(app.state); updateHover(); });
   // Freier Platz zwischen den Seitenfenstern, für alles, was mittig steht
   const measure = () => {
@@ -328,7 +367,7 @@ export function mountHud(app) {
     ui.style.setProperty('--free-left', `${left ? left.offsetLeft + left.offsetWidth + 12 : 108}px`); ui.style.setProperty('--free-right', `${right ? innerWidth - right.offsetLeft + 12 : 14}px`);
   };
   app.on('panel', () => { measure(); updateDock(app.state); });
-  app.on('select', () => { measure(); updateHover(); });
+  app.on('select', (id) => { measure(); updateHover(); if (ready.delete(id)) updateAlerts(app.state); });
   addEventListener('resize', measure); measure();
   app.on('settings', () => { updateSettings(); applyAudio(); if (app.state && app.mode === 'play') updateGoal(app.state); });
   updateSpeed(); updateSettings(); applyAudio();
@@ -372,6 +411,7 @@ export function mountHud(app) {
     if (/^[123]$/.test(e.key)) { app.setSpeed(Number(e.key)); return; }
     const key = e.key.toLowerCase();
     if (key === 'h') { ui.classList.toggle('bare'); return; }
+    if (key === 'i') { toggleKey(); return; }
     const panel = Object.entries(app.panels).find(([, def]) => def.key?.toLowerCase() === key); if (panel) app.togglePanel(panel[0]);
   });
 }

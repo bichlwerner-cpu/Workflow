@@ -4,7 +4,8 @@ import { sign, iconButton, button, segmented, slider } from './components.js';
 import { BANKS, BUY_COSTS, LOAN_FEE, SELL_FEE, TAX_RATE } from '../sim/constants.js';
 import { conditionWord, energyLabel, styleName, typeName } from '../sim/property.js';
 import { annuity } from '../sim/bank.js';
-import { eur, monthsLabel, num, pct, monthName, yearOf } from '../sim/format.js';
+import { eur, num, pct, monthName, yearOf } from '../sim/format.js';
+export { monthsDative } from '../sim/format.js';
 
 addIcons({
   handshake: 'M2.500 8l3.500-2 5 1.500M21.500 8L18 6l-5 1-4.500 4c1 1.500 2.500 1.500 4 .5l1.500-1 5 4.500M6 6v9M18 6v8M6 14l5 5c1 .8 2 .5 2.500-.3M13.500 18.700c1 .6 2 .3 2.500-.7M16 17.500c1.200.5 2.300-.2 2.500-1.500',
@@ -38,8 +39,12 @@ export const TERMS = {
 export const facts = (p) => (p.type === 'plot' ? `Baugrund, ${num(p.area)} m²` : `${typeName(p)}, ${num(p.area)} m², ${styleName(p)}${p.year ? ` von ${p.year}` : ''}`);
 /** Zustand nur so genau, wie ihn der Spieler kennt. */
 export const conditionText = (p) => (p.type === 'plot' ? 'unbebaut' : p.owner === 'player' || p.inspected === 2 ? `${conditionWord(p.condition)} (${Math.round(p.condition)} von 100), Energieklasse ${energyLabel(p)}` : p.inspected ? `${conditionWord(p.condition)}, Energieklasse ${energyLabel(p)}` : 'nur von außen gesehen');
-/** „in 3 Monaten“, „seit 2 Jahren“ */
-export const monthsDative = (n) => monthsLabel(n).replace('Monate', 'Monaten').replace('Jahre', 'Jahren');
+/** Bank samt Vorwort im richtigen Fall: at „beim Sparverein“, from „vom Sparverein“, acc „den Sparverein“. full: voller Name. */
+const BANK_WORDS = { sparverein: { at: 'beim', from: 'vom', acc: 'den' }, hypo: { at: 'bei der', from: 'von der', acc: 'die' }, adler: { at: 'bei der', from: 'von der', acc: 'die' }, blitz: { at: 'bei', from: 'von', acc: '' } };
+export function bankCase(id, word, full = false) {
+  const b = BANKS[id], bare = id === 'adler' && !full; // „Adler & Söhne“ allein braucht keinen Artikel
+  return `${bare ? { at: 'bei', from: 'von', acc: '' }[word] : BANK_WORDS[id][word]} ${full ? b.name : b.short}`.trim();
+}
 export const until = (month) => `Ende ${monthName(month)} ${yearOf(month)}`;
 
 /** Kopfzeile: Titel links, darunter Schild und Eckdaten; rechts Schließen. */
@@ -94,7 +99,8 @@ export function moneyField({ value, min = 0, max = Infinity, step = 1000, label,
   el.addEventListener('focus', () => el.select());
   el.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); commit(parse(el.value) + (e.key === 'ArrowUp' ? step : -step)); }
-    if (e.key === 'Enter') { e.preventDefault(); commit(parse(el.value)); onenter?.(); }
+    // Außerhalb der Grenzen richtet Enter nur den Betrag, abgeschickt wird erst beim nächsten Mal
+    if (e.key === 'Enter') { e.preventDefault(); const typed = parse(el.value); if (commit(typed) === typed) onenter?.(); }
   });
   const box = h(`label.deal-money${big ? '.big' : ''}`, h('span', '€'), el);
   box.set = (v) => { if (document.activeElement !== el || parse(el.value) !== Math.round(v)) el.value = num(v); };
@@ -126,8 +132,11 @@ export function outlook(app, deal) {
     if (o.bankId === 'blitz' && best.bank) continue;
     if (equity < best.equity) best = { equity, bank: BANKS[o.bankId], bankId: o.bankId, amount };
   }
-  return { ...base, equityMin: Math.max(0, Math.round(best.equity)), bank: best.bank, short: Math.max(0, Math.round(best.equity - state.player.cash)) };
+  return { ...base, equityMin: Math.max(0, Math.round(best.equity)), bank: best.bank, bankId: best.bankId, short: Math.max(0, Math.round(best.equity - state.player.cash)) };
 }
+
+/** Was andere laufende Baustellen in den nächsten Monaten noch vom Konto holen (cashflow kennt nur Miete, Kosten, Raten und Team). */
+export const sitesDue = (sel, state, months) => sel.playerProperties(state).reduce((a, p) => { const w = p.works ?? p.construction; return a + (w ? (w.cost - w.paid) * Math.min(1, months / Math.max(1, w.monthsTotal - w.monthsDone)) : 0); }, 0);
 
 // ── Kredit wählen (Kauf, Aufstockung, Bau) ──────────────────────────────────
 
@@ -189,8 +198,8 @@ export function loanPicker({ offers, choice, onchange, cash, columns = ['Bank', 
   drawList(); drawControls();
   return { list, controls, offer, terms: (shock) => { const o = offer(); return o ? loanTerms(o, choice, shock) : { rate: 0, months: 0, payment: 0, interest: 0, bullet: false }; } };
 }
-/** Startwahl: günstigste Bank, die zusagt, sonst ohne Kredit. */
-export function firstChoice(offers, { share = 1, allowBlitz = false } = {}) {
-  const o = offers.filter((x) => x.approved && (allowBlitz || x.bankId !== 'blitz')).sort((a, b) => a.rateVar - b.rateVar)[0];
+/** Startwahl: günstigste Bank, die zusagt, sonst ohne Kredit. enough(offer) bevorzugt Banken, mit denen sich das Vorhaben auch ausgeht. */
+export function firstChoice(offers, { share = 1, enough = () => true } = {}) {
+  const list = offers.filter((x) => x.approved && x.bankId !== 'blitz').sort((a, b) => a.rateVar - b.rateVar), o = list.find(enough) ?? list[0];
   return { bankId: o?.bankId ?? null, amount: o ? Math.max(5000, Math.floor((o.max * share) / 1000) * 1000) : 0, rateKind: 'variable', years: o ? clampYears(o, 25) : 25, wish: undefined };
 }

@@ -3,15 +3,15 @@
 export const START_YEAR = 2027;
 export const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
-/** price/rent: €/m² Kauf bzw. €/m² Monatsmiete für Wohnen in gutem Zustand. regCap: gesetzliche Altbau-Obergrenze (vereinfachter Richtwert samt Lagezuschlag). */
+/** price/rent: €/m² Kauf bzw. €/m² Monatsmiete für Wohnen in gutem Zustand. regCap: gesetzliche Altbau-Obergrenze (vereinfachter Richtwert samt Lagezuschlag). in: Name mit Vorwort für Sätze. */
 export const DISTRICTS = {
-  altstadt:    { name: 'Altstadt', price: 5600, rent: 23, regCap: 16.4, demand: 1.15, drift: 0.0008, color: '#d9a441', text: 'Barocke Gassen rund um den Dom. Teuer, begehrt, streng geschützt.' },
-  josefigrund: { name: 'Josefigrund', price: 4000, rent: 19, regCap: 13.6, demand: 1.1, drift: 0.0009, color: '#cf7d4b', text: 'Gründerzeit-Zinshäuser, Cafés, Altbau-Mietrecht. Hier wird man Hausherr.' },
-  bahnhof:     { name: 'Bahnhofsviertel', price: 2700, rent: 16, regCap: 11.6, demand: 0.95, drift: 0.0012, color: '#a95563', text: 'Abgewohnt, laut, billig. Wer früh kommt, verdient am Aufschwung.' },
-  neustift:    { name: 'Neustift', price: 4800, rent: 18.8, regCap: 14, demand: 0.9, drift: 0.0008, color: '#6f9e58', text: 'Villen am Weinberg. Wenig Rendite, treue Käufer.' },
-  donaulaende: { name: 'Donaulände', price: 4300, rent: 21.3, regCap: 14.4, demand: 1.05, drift: 0.001, color: '#4f93b8', text: 'Neubau, Lofts und Büros mit Blick auf den Fluss.' },
-  suedfeld:    { name: 'Südfeld', price: 2050, rent: 14.3, regCap: 10.2, demand: 1.0, drift: 0.0009, color: '#8583b4', text: 'Große Wohnanlagen. Viel Rendite, viel Arbeit.' },
-  gewerbepark: { name: 'Gewerbepark Ost', price: 2050, rent: 14.3, regCap: 10.2, demand: 0.9, drift: 0.0007, color: '#7d8791', text: 'Hallen und Bürotürme. Hängt stark an der Konjunktur.' },
+  altstadt:    { name: 'Altstadt', in: 'in der Altstadt', price: 5600, rent: 23, regCap: 16.4, demand: 1.15, drift: 0.0008, color: '#d9a441', text: 'Barocke Gassen rund um den Dom. Teuer, begehrt, streng geschützt.' },
+  josefigrund: { name: 'Josefigrund', in: 'im Josefigrund', price: 4000, rent: 19, regCap: 13.6, demand: 1.1, drift: 0.0009, color: '#cf7d4b', text: 'Gründerzeit-Zinshäuser, Cafés, Altbau-Mietrecht. Hier wird man Hausherr.' },
+  bahnhof:     { name: 'Bahnhofsviertel', in: 'im Bahnhofsviertel', price: 2700, rent: 16, regCap: 11.6, demand: 0.95, drift: 0.0012, color: '#a95563', text: 'Abgewohnt, laut, billig. Wer früh kommt, verdient am Aufschwung.' },
+  neustift:    { name: 'Neustift', in: 'in Neustift', price: 4800, rent: 18.8, regCap: 14, demand: 0.9, drift: 0.0008, color: '#6f9e58', text: 'Villen am Weinberg. Wenig Rendite, treue Käufer.' },
+  donaulaende: { name: 'Donaulände', in: 'an der Donaulände', price: 4300, rent: 21.3, regCap: 14.4, demand: 1.05, drift: 0.001, color: '#4f93b8', text: 'Neubau, Lofts und Büros mit Blick auf den Fluss.' },
+  suedfeld:    { name: 'Südfeld', in: 'im Südfeld', price: 2050, rent: 14.3, regCap: 10.2, demand: 1.0, drift: 0.0009, color: '#8583b4', text: 'Große Wohnanlagen. Viel Rendite, viel Arbeit.' },
+  gewerbepark: { name: 'Gewerbepark Ost', in: 'im Gewerbepark Ost', price: 2050, rent: 14.3, regCap: 10.2, demand: 0.9, drift: 0.0007, color: '#7d8791', text: 'Hallen und Bürotürme. Hängt stark an der Konjunktur.' },
 };
 
 
@@ -47,7 +47,7 @@ export const BUY_COSTS = [
 ];
 export const LOAN_FEE = 0.022;          // Pfandrecht 1,2 % + Bearbeitung 1 %
 export const SELL_FEE = 0.036;          // Makler beim Verkauf
-export const TAX_RATE = 0.23;           // Körperschaftsteuer der Spieler-GmbH
+export const TAX_RATE = 0.23;           // Steuersatz der Firma, gleich welche Rechtsform am Türschild steht
 export const AFA_RATE = 0.015;          // Abschreibung Gebäude pro Jahr
 export const OVERDRAFT_RATE = 0.099;
 export const RENT_BRAKE = 0.03;         // Mietpreisbremse: über 3 % Inflation nur die Hälfte
@@ -97,7 +97,7 @@ export const CONTRACTORS = {
 
 /** Neubau auf Baugrund. cost €/m² Nutzfläche. */
 export const BUILDINGS = {
-  rowhouses: { name: 'Wohnhaus klein', type: 'apartments', style: 'modern', floors: [2, 3], cost: 1800, months: 11, level: 4, text: 'Überschaubares Risiko, schnell fertig.' },
+  rowhouses: { name: 'Kleine Wohnanlage', type: 'apartments', style: 'modern', floors: [2, 3], cost: 1800, months: 11, level: 4, text: 'Überschaubares Risiko, schnell fertig.' },
   housing:   { name: 'Wohnanlage', type: 'apartments', style: 'modern', floors: [4, 7], cost: 1920, months: 16, level: 4, text: 'Der Klassiker für Bauträger.' },
   office:    { name: 'Bürohaus', type: 'office', style: 'office', floors: [6, 12], cost: 2080, months: 20, level: 5, text: 'Im Boom Gold wert, in der Krise leer.' },
   hotel:     { name: 'Hotel', type: 'hotel', style: 'modern', floors: [5, 8], cost: 2560, months: 20, level: 5, text: 'Nur in Altstadt und Donaulände sinnvoll.' },
@@ -134,13 +134,16 @@ export const MOTIVES = {
   bank:      { name: 'Bankverwertung', ask: [0.95, 1.04], reserve: [0.87, 0.94], patience: [3, 4], weight: 1.2, text: 'Will die Akte schließen, nicht plaudern.' },
   unwilling: { name: 'Nicht am Markt', ask: [1.22, 1.45], reserve: [1.08, 1.24], patience: [3, 5], weight: 0, text: 'Wollte eigentlich gar nicht verkaufen.' },
 };
-/** Argumente in der Verhandlung: Senkung der Schmerzgrenze und Laune je Motiv. */
+/**
+ * Argumente in der Verhandlung. odds: Chance, dass es bei diesem Motiv zieht. drop: Senkung der Schmerzgrenze, wenn es zieht. mood: Laune dabei.
+ * Geht es daneben, kostet das eine Runde Geduld und Stimmung, umso mehr, je unpassender es war (deals.js).
+ */
 export const ARGUMENTS = {
-  defects:  { name: 'Mängel ansprechen', needs: 'defects', text: 'Legt das Gutachten auf den Tisch.', drop: { heirs: 1, distress: 1, flipper: 1, sentimental: 0.6, developer: 1, bank: 1.1, unwilling: 0.7 }, mood: { sentimental: -14, default: -4 } },
-  fast:     { name: 'Schnelle Abwicklung', text: 'Unterschrift noch diese Woche.', drop: { heirs: 0.05, distress: 0.065, flipper: 0.02, sentimental: 0, developer: 0.02, bank: 0.045, unwilling: 0 }, mood: { sentimental: -8, distress: 10, heirs: 8, default: 2 } },
-  cash:     { name: 'Barzahlung zusagen', needs: 'cash', text: 'Kein Finanzierungsvorbehalt. Du musst den Kauf dann ohne Kredit bezahlen.', drop: { heirs: 0.04, distress: 0.075, flipper: 0.05, sentimental: 0.015, developer: 0.045, bank: 0.06, unwilling: 0.05 }, mood: { default: 8 } },
-  personal: { name: 'Persönlich werden', text: 'Nach der Geschichte des Hauses fragen und zuhören.', drop: { heirs: 0.02, distress: 0, flipper: 0, sentimental: 0.08, developer: 0, bank: 0, unwilling: 0.06 }, mood: { sentimental: 24, unwilling: 18, heirs: 8, flipper: -10, developer: -8, bank: -12, default: 0 } },
-  market:   { name: 'Marktlage anführen', text: 'Zinsen, Leerstand, Vergleichspreise.', drop: { heirs: 0.03, distress: 0.035, flipper: 0.055, sentimental: 0, developer: 0.05, bank: 0.03, unwilling: 0.02 }, mood: { sentimental: -10, default: -2 }, cyclical: true },
+  defects:  { name: 'Mängel ansprechen', needs: 'defects', text: 'Legt das Gutachten auf den Tisch.', odds: { heirs: 0.75, distress: 0.8, flipper: 0.6, sentimental: 0.45, developer: 0.65, bank: 0.85, unwilling: 0.45 }, drop: { heirs: 1, distress: 1, flipper: 1, sentimental: 0.6, developer: 1, bank: 1.1, unwilling: 0.7 }, mood: { sentimental: -14, default: -4 } },
+  fast:     { name: 'Schnelle Abwicklung', text: 'Unterschrift noch diese Woche.', odds: { heirs: 0.72, distress: 0.85, flipper: 0.4, sentimental: 0.1, developer: 0.4, bank: 0.7, unwilling: 0.12 }, drop: { heirs: 0.05, distress: 0.065, flipper: 0.02, sentimental: 0, developer: 0.02, bank: 0.045, unwilling: 0 }, mood: { sentimental: -8, distress: 10, heirs: 8, default: 2 } },
+  cash:     { name: 'Barzahlung zusagen', needs: 'cash', text: 'Kein Finanzierungsvorbehalt. Du musst den Kauf dann ohne Kredit bezahlen.', odds: { heirs: 0.7, distress: 0.9, flipper: 0.75, sentimental: 0.4, developer: 0.7, bank: 0.85, unwilling: 0.65 }, drop: { heirs: 0.04, distress: 0.075, flipper: 0.05, sentimental: 0.015, developer: 0.045, bank: 0.06, unwilling: 0.05 }, mood: { default: 8 } },
+  personal: { name: 'Persönlich werden', text: 'Nach der Geschichte des Hauses fragen und zuhören.', odds: { heirs: 0.55, distress: 0.25, flipper: 0.08, sentimental: 0.85, developer: 0.08, bank: 0.05, unwilling: 0.75 }, drop: { heirs: 0.02, distress: 0, flipper: 0, sentimental: 0.08, developer: 0, bank: 0, unwilling: 0.06 }, mood: { sentimental: 24, unwilling: 18, heirs: 8, flipper: -10, developer: -8, bank: -12, default: 0 } },
+  market:   { name: 'Marktlage anführen', text: 'Zinsen, Leerstand, Vergleichspreise.', odds: { heirs: 0.5, distress: 0.55, flipper: 0.65, sentimental: 0.12, developer: 0.65, bank: 0.5, unwilling: 0.35 }, drop: { heirs: 0.03, distress: 0.035, flipper: 0.055, sentimental: 0, developer: 0.05, bank: 0.03, unwilling: 0.02 }, mood: { sentimental: -10, default: -2 }, cyclical: true },
   ultimatum:{ name: 'Letztes Angebot', text: 'Annehmen oder du gehst. Danach gibt es kein Zurück.', drop: { heirs: 0.03, distress: 0.045, flipper: 0.03, sentimental: -0.02, developer: 0.02, bank: 0.02, unwilling: -0.02 }, mood: { default: -12 }, final: true },
 };
 
@@ -160,7 +163,7 @@ export const SCENARIOS = {
 export const RIVALS = {
   hofstetter: { name: 'Hofstetter Realitäten', person: 'KR Alois Hofstetter', color: '#7a5230', cash: 6_500_000, likes: ['altstadt', 'josefigrund', 'neustift'], types: ['tenement', 'house', 'condo', 'shop'], appetite: 0.05, limit: [0.84, 0.98], leverage: 0.35, text: 'Dritte Generation, kein Kredit ohne Grund. Kauft langsam, verkauft nie gern.' },
   krall:      { name: 'Krall Capital', person: 'Valentina Krall', color: '#c0392b', cash: 9_000_000, likes: ['bahnhof', 'donaulaende', 'gewerbepark', 'altstadt'], types: ['office', 'apartments', 'plot', 'tenement', 'hall', 'condo'], appetite: 0.1, limit: [0.92, 1.12], leverage: 0.78, text: 'Kauft alles, finanziert alles. Brillant im Boom, verwundbar in der Krise.' },
-  heimbau:    { name: 'Heimbau Genossenschaft', person: 'Obfrau Renate Moser', color: '#2e7d5b', cash: 8_000_000, likes: ['suedfeld', 'bahnhof', 'josefigrund'], types: ['apartments', 'tenement', 'plot'], appetite: 0.055, limit: [0.82, 0.95], leverage: 0.5, text: 'Leistbares Wohnen, lange Atem, wenig Drama.' },
+  heimbau:    { name: 'Heimbau Genossenschaft', person: 'Obfrau Renate Moser', color: '#2e7d5b', cash: 8_000_000, likes: ['suedfeld', 'bahnhof', 'josefigrund'], types: ['apartments', 'tenement', 'plot'], appetite: 0.055, limit: [0.82, 0.95], leverage: 0.5, text: 'Leistbares Wohnen, langer Atem, wenig Drama.' },
 };
 
 /** Stadtprojekte: verändern Lagewerte über Jahre. boost = Endeffekt auf den Bezirksindex. */

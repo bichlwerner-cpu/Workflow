@@ -57,7 +57,8 @@ export function createProperty(state, house) {
 }
 
 export const isOwnedByPlayer = (p) => p.owner === 'player';
-export const typeName = (p) => TYPES[p.type].name;
+/** Selbst Gebautes behält den Namen vom Bauplan (label). */
+export const typeName = (p) => p.label ?? TYPES[p.type].name;
 export const styleName = (p) => (p.style === 'tower' ? 'Wohnturm' : STYLE_NAMES[p.style] ?? 'Neubau');
 export const energyLabel = (p) => ENERGY[clamp(Math.round(p.energy), 0, 6)];
 export const totalArea = (p) => p.area + p.atticArea;
@@ -127,6 +128,11 @@ function plotValue(state, p) {
   return buildableArea(p, USUAL_FLOORS[p.district]) * (price * 0.08 + Math.max(0, surplus) * 0.26);
 }
 
+/** Was auf einer Baustelle schon steckt: bezahltes Geld oder Baufortschritt, je nachdem, was weiter ist. */
+export const siteValue = (c) => Math.max(c.paid ?? 0, c.cost * (c.monthsDone / c.monthsTotal));
+/** Ganze Häuser ohne Denkmalschutz darf man abreißen. */
+const razeable = (p) => !p.protected && !['plot', 'condo', 'shop'].includes(p.type);
+
 /**
  * Verkehrswert. known=false: unbekannte Mängel bleiben außen vor (das glauben Markt, Bank und Spieler),
  * known=true: wahrer Wert mit allen Mängeln. Anzeigen für den Spieler rechnen immer mit known=false.
@@ -136,8 +142,7 @@ export function valueOf(state, p, { known = true } = {}) {
   if (p.type === 'plot') {
     const base = plotValue(state, p);
     if (!p.construction) return base;
-    const c = p.construction;
-    return base + c.cost * (c.monthsDone / c.monthsTotal);
+    return base + siteValue(p.construction);
   }
   const t = TYPES[p.type];
   const lift = p.features.lift || p.floors < 3 || t.single ? 1 : 0.94;
@@ -145,7 +150,7 @@ export function valueOf(state, p, { known = true } = {}) {
   const reg = p.regulated ? (p.type === 'condo' ? 0.93 : 0.86) : 1;
   let v = p.area * d.price * t.priceMul * m.index * condPrice(p.condition) * (1.055 - 0.024 * p.energy) * lift * size * reg;
   v += p.atticArea * d.price * m.index * condPrice(p.condition) * 0.98;
-  if (p.type === 'condo') v *= p.occupied ? 0.96 : 1.03;
+  if (p.type === 'condo') v *= p.occupied ? 0.985 : 1.015; // leer verkauft es sich etwas leichter
   else {
     const potential = potentialRent(state, p);
     const actual = monthlyRent(state, p) + potential * vacancy(p) * 0.82;
@@ -155,8 +160,8 @@ export function valueOf(state, p, { known = true } = {}) {
   if (p.style === 'tower') v *= 1.12; // Aussicht zahlt sich aus
   const defects = p.defects.filter((x) => known || x.known).reduce((a, x) => a + x.cost, 0) * 1.15 * state.market.buildCost;
   v = Math.max(v * 0.3, v - defects);
-  // Eine alte Halle ist mindestens so viel wert wie ihr Grund nach dem Abriss
-  return p.type === 'hall' && !p.protected ? Math.max(v, plotValue(state, p) * 0.92 - razeCost(state, p)) : v;
+  // Ein Haus ist mindestens so viel wert wie sein Grund nach dem Abriss. Der Bagger allein macht daher niemanden reich
+  return razeable(p) ? Math.max(v, plotValue(state, p) - razeCost(state, p)) : v;
 }
 export const razeCost = (state, p) => Math.round(p.area * 78 * state.market.buildCost);
 

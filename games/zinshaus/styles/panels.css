@@ -35,6 +35,7 @@
 
 .k-step { display: grid; grid-template-columns: 24px 1fr; gap: 4px 10px; margin-top: 14px; padding: 11px 14px 12px 12px; border-radius: var(--r-m); background: var(--plate-2); font-size: 15px; line-height: 1.38; }
 .k-step.urgent { background: var(--sun-soft); }
+.k-step > .row { grid-column: 2; gap: 8px; }
 .k-step > .icon { width: 24px; height: 24px; color: var(--enamel-deep); margin-top: -1px; } .k-step .btn { grid-column: 2; justify-self: start; margin-top: 6px; }
 
 .k-toggle { display: flex; gap: 12px; align-items: flex-start; width: 100%; padding: 6px 0; }
@@ -81,6 +82,7 @@
 .k-scale.mini { display: inline-block; position: relative; width: 74px; height: 8px; padding: 0; margin: 0; border-radius: 4px; background: #e8edf6; vertical-align: 1px; } .k-scale.mini .pin { width: 4px; margin-left: -2px; top: -3px; bottom: -3px; }
 .k-limit { display: flex; gap: 8px; font-size: 15px; margin-top: 6px; } .k-limit .icon { color: var(--enamel); margin-top: 2px; }
 
+.k-findings.new { border-radius: 10px; animation: k-new 2.6s ease-out; } @keyframes k-new { 0%, 45% { background: var(--sun-soft); box-shadow: 0 0 0 8px var(--sun-soft); } }
 .k-foot { position: sticky; bottom: -12px; display: flex; gap: 10px; margin: 18px 0 -12px; padding: 12px 0 14px; background: #fff; border-top: 2px solid var(--enamel-line); z-index: 2; } .k-foot .btn:last-child { flex: 1; } .k-foot .note { margin: 0; flex: 1; }
 
 .k-quotes { display: grid; gap: 6px; } .k-quotes li { padding: 7px 12px; background: var(--plate-2); border-radius: 8px; font-size: 15px; } .k-quotes li::before { content: "„"; } .k-quotes li::after { content: "“"; } .k-quotes + .row { margin-top: 12px; }
@@ -128,6 +130,7 @@
 .l-credit { display: grid; grid-template-columns: 1fr auto; gap: 0 14px; align-items: center; margin-bottom: 8px; } .l-credit > div:first-child { position: relative; } .l-credit .meter { height: 14px; border-radius: 7px; } .l-credit .meter i { border-radius: 7px; } .l-credit > div:first-child > i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); } .l-credit > b { font: 750 28px/1 var(--sign); }
 .l-credit .marks { position: relative; height: 24px; font-size: 14px; color: var(--ink-2); } .l-credit .marks span { position: absolute; top: 5px; white-space: nowrap; }
 .l-marks { display: grid; gap: 8px; } .l-marks li { display: flex; gap: 10px; } .l-marks b, .l-marks small { display: block; line-height: 1.35; } .l-marks .icon { color: var(--ink-3); margin-top: 1px; } .l-marks .good, .l-marks .bad { color: inherit; } .l-marks .good .icon { color: var(--copper); } .l-marks .bad .icon { color: var(--brick); }
+.l-lobby { display: grid; grid-template-columns: auto 1fr; gap: 7px 12px; align-items: center; margin: 4px 0; } .l-lobby small { line-height: 1.3; }
 .l-lend { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; } .l-lend b { font: 750 24px/1 var(--sign); } .l-lend.no { color: var(--ink-2); align-items: center; }
 .l-big { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; } .l-big b { font: 750 34px/1 var(--sign); } .l-big span { color: var(--ink-2); font-size: 15px; }
 .l-chart { margin: 10px 0 6px; }

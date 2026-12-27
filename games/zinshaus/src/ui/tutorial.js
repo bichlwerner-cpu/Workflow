@@ -7,8 +7,9 @@ import { iconButton } from './components.js';
 import { sel } from '../sim/game.js';
 import { TYPES } from '../sim/constants.js';
 import { eur, monthsLabel } from '../sim/format.js';
+import { idle, renovated } from './panels-kit.js';
 
-const PATIENCE = 4, LAST_MONTH = 30, GAP = 18, EDGE = 10; // Monate, die ein Tipp stehen bleibt; Ende der Tipps; Abstände in Pixel
+const PATIENCE = 4, LAST_MONTH = 30, GAP = 18, EDGE = 10, WIDE = 336, SLIM = 248; // Monate, die ein Tipp stehen bleibt; Ende der Tipps; Abstände und Breiten in Pixel
 
 // ── Ziele finden ────────────────────────────────────────────────────────────
 
@@ -42,12 +43,10 @@ const STEPS = [
     text: () => 'Preis vereinbart. Jetzt fehlt das Geld: Such dir die Bank mit der passenden Rate, dann gehört das Objekt dir.' },
   { id: 'choose', when: (c) => c.flat?.applicants.length, at: (c) => action(/^Bewerbungen ansehen/) ?? alertWith(/bewerb/i) ?? house(c.flat.id),
     text: () => 'Es hat sich wer gemeldet. Wer am meisten zahlt, ist nicht immer der angenehmste Mieter.' },
-  { id: 'home', when: (c) => c.flat && !c.busy && !c.onFlat && !c.s.player.stats.bought, at: (c) => house(c.flat.id),
-    text: (c) => `Hier steht deine leere Wohnung. Klick das Haus an, denn unvermietet kostet sie dich ${eur(sel.monthlyCosts(c.s, c.flat))} im Monat.` },
-  { id: 'renovate', when: (c) => c.onFlat && !c.busy && !c.s.player.stats.works, at: () => action(/^Sanierung planen|^Mängel beheben/) ?? action(/^Bauen$/),
-    text: () => 'Zuerst herrichten, solange niemand drin wohnt. Schau bei jeder Maßnahme, ob Wert und Miete mehr steigen, als sie kostet.' },
-  { id: 'advertise', when: (c) => c.onFlat && !c.busy, at: () => action(/^Mieter suchen/) ?? action(/^Mieter$/),
-    text: (c) => `${c.s.player.stats.works ? 'Die Handwerker sind fertig. ' : ''}Das Inserat ist gratis, und rund ${eur(sel.askingRent(c.s, c.flat) * c.flat.area)} Miete im Monat sind drin.` },
+  { id: 'home', when: (c) => c.flat && !c.busy && !c.onFlat && !c.s.player.stats.bought && !c.listing && c.app.panel?.name !== 'market', at: (c) => house(c.flat.id),
+    text: (c, away) => `${away ? 'Unter „Objekte“ findest du deine leere Wohnung. Schau sie dir an' : 'Hier steht deine leere Wohnung. Klick das Haus an'}, denn unvermietet kostet sie dich ${eur(sel.monthlyCosts(c.s, c.flat))} im Monat.` },
+  { id: 'advertise', when: (c) => c.onFlat && idle(c.flat), at: () => action(/^Mieter suchen/) ?? action(/^Mieter$/),
+    text: (c) => `${renovated(c.flat) ? 'Die Handwerker sind fertig. ' : ''}Das Inserat ist gratis, und rund ${eur(sel.askingRent(c.s, c.flat) * c.flat.area)} Miete im Monat sind drin.${renovated(c.flat) || c.flat.condition >= 62 ? '' : ' Willst du lieber zuerst herrichten, dann jetzt: Zieht wer ein, ist das Bad tabu.'}` },
   { id: 'time', when: (c) => c.busy && !c.ran, at: () => document.querySelector('.hud-speed button:nth-child(2)'),
     text: (c) => `${c.flat.works ? `Die Baustelle dauert rund ${monthsLabel(Math.max(1, c.flat.works.monthsTotal - c.flat.works.monthsDone))}.` : 'Bewerbungen kommen zum Monatswechsel.'} Lass die Zeit laufen, mit der Leertaste hältst du sie wieder an.` },
   { id: 'done', when: (c) => c.s.player.stats.bought, at: () => document.querySelector('.hud-goal'), last: true,
@@ -66,18 +65,33 @@ const STEPS = [
 
 // ── Hinweis zeichnen und mitführen ──────────────────────────────────────────
 
-/** Sucht die Seite mit Platz. Der Hinweis darf das Ziel nie verdecken, bei Häusern auch nicht die Fahne darüber. → { side, x, y, arrow } oder null */
-function place(r, w, hgt, onHouse) {
-  const cx = r.x + r.w / 2, cy = r.y + r.h / 2, clamp = (v, max) => Math.max(EDGE, Math.min(max - EDGE, v));
-  const across = clamp(r.w > w * 0.7 ? r.x : r.y + r.h < 100 && cx > innerWidth * 0.6 ? cx + 44 - w : cx - w / 2, innerWidth - w);
-  const spots = { right: [r.x + r.w + GAP, clamp(cy - hgt / 2, innerHeight - hgt)], left: [r.x - GAP - w, clamp(cy > innerHeight - 160 ? cy - hgt + 40 : cy - hgt / 2, innerHeight - hgt)], bottom: [across, r.y + r.h + GAP], top: [across, r.y - GAP - hgt] };
-  const order = onHouse ? ['left', 'right'] : r.y + r.h < 100 ? ['bottom'] : r.y > innerHeight - 210 && r.h > 60 ? ['top', 'right'] : cx < innerWidth * 0.36 ? ['right'] : cx > innerWidth * 0.6 ? ['left'] : [];
-  for (const side of [...order, 'top', 'right', 'left', 'bottom']) {
-    const [x, y] = spots[side]; if (x < EDGE - 1 || y < EDGE - 1 || x + w > innerWidth - EDGE + 1 || y + hgt > innerHeight - EDGE + 1) continue;
-    const along = side === 'top' || side === 'bottom' ? cx - x : cy - y, size = side === 'top' || side === 'bottom' ? w : hgt;
-    return { side, x, y, arrow: Math.max(20, Math.min(size - 20, along)) };
+const box = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+const boxes = (query) => [...document.querySelectorAll(query)].map(box).filter((r) => r.w && r.h);
+const overlap = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+/** Was der Hinweis nie verdecken darf (Fenster, Kopfleiste, Navigation) und was er nur im Notfall streift (Hinweise, Ziel, untere Leiste). */
+const surroundings = () => ({ hard: boxes('.panel, .hud-top > *, .hud-dock'), soft: [['.hud-alert', 8], ['.hud-goal, .hud-strip, .hud-keys > .on', 40], ['.toast', 70]].flatMap(([query, ease]) => boxes(query).map((r) => ({ ...r, ease }))) });
+/** Freier Streifen der Stadt zwischen den Fenstern. */
+function gap() {
+  const left = Math.max(0, ...boxes('.hud-dock, .panel.left').map((r) => r.x + r.w)), right = Math.min(innerWidth, ...boxes('.panel.right').map((r) => r.x));
+  return { left: left + EDGE, right: right - EDGE };
+}
+/**
+ * Sucht den besten Platz für einen Hinweis der Größe w × hgt: neben dem Ziel oder dessen Fenster, über der Stadt.
+ * r = Ziel, host = Fenster, in dem es liegt (sonst das Ziel). Bei Häusern bleibt auch die Fahne darüber frei. → { side, x, y, arrow } oder null
+ */
+function place(r, host, w, hgt, onHouse, zone) {
+  const { hard, soft } = surroundings(), cx = r.x + r.w / 2, cy = r.y + r.h / 2, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v)), keep = onHouse ? { x: r.x - 6, y: r.y - 60, w: r.w + 12, h: r.h + 66 } : { x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 };
+  const ys = [0, -60, 60, -120, 120, -180, 180, -260, 260].map((d) => clamp(cy - hgt / 2 + d, EDGE, innerHeight - hgt - EDGE)), xs = [cx - w / 2, r.x, r.x + r.w - w, zone.left, zone.right - w].map((x) => clamp(x, EDGE, innerWidth - w - EDGE));
+  const spots = [...ys.flatMap((y) => [['right', host.x + host.w + GAP, y], ['left', host.x - GAP - w, y]]), ...xs.flatMap((x) => [['bottom', x, r.y + r.h + GAP], ['top', x, (onHouse ? keep.y : r.y) - GAP - hgt]]),
+    ...ys.flatMap((y) => [['none', zone.left, y], ['none', zone.right - w, y]])];
+  let best = null;
+  for (const [side, x, y] of spots) {
+    const at = { x, y, w, h: hgt }; if (x < EDGE - 1 || y < EDGE - 1 || x + w > innerWidth - EDGE + 1 || y + hgt > innerHeight - EDGE + 1 || overlap(at, keep) || hard.some((o) => overlap(at, o))) continue;
+    const beside = side === 'left' || side === 'right', along = beside ? cy - y : cx - x, size = beside ? hgt : w, reach = along > 14 && along < size - 14;
+    const cost = soft.reduce((a, o) => a + overlap(at, o) / o.ease, 0) + Math.hypot(x + w / 2 - cx, y + hgt / 2 - cy) / 6 + (side === 'none' ? 90 : reach ? 0 : 40) + (beside ? 0 : 12);
+    if (!best || cost < best.cost) best = { cost, side: reach ? side : 'none', x, y, arrow: clamp(along, 20, size - 20) };
   }
-  return null;
+  return best;
 }
 
 /** Startet die Tipps für ein frisches Spiel. Rückgabe beendet sie wieder. */
@@ -86,7 +100,7 @@ export function startTutorial(app) {
   const closed = new Set(), since = {}, text = h('p'), ring = h('div.story-coach-ring', { 'aria-hidden': 'true' });
   const off = h('button.link', { type: 'button', tip: 'Blendet auch die Zielkarte aus. In den Einstellungen kannst du beides wieder einschalten.', onclick: () => app.setSetting('tutorial', false) }, 'Tipps ausschalten');
   const bubble = h('aside.story-coach', { role: 'status', 'aria-label': 'Tipp' }, h('i.story-coach-arrow'), h('div.story-coach-text', icon('storyBulb'), text, iconButton('close', 'Tipp schließen', () => dismiss())), off);
-  let step = null, target = null, ran = false, quiet = false, frame = 0, tick = 0, ended = false;
+  let step = null, target = null, lines = {}, ran = false, quiet = false, frame = 0, tick = 0, ended = false;
 
   function dismiss() { if (!step) return; if (step.last) { stop(); return; } closed.add(step.id); quiet = true; step = null; hide(); }
   const hide = () => { bubble.classList.remove('on'); ring.classList.remove('on'); };
@@ -96,8 +110,10 @@ export function startTutorial(app) {
     const c = situation(app, ran), next = STEPS.find((x) => !closed.has(x.id) && x.when(c)) ?? null;
     if (next && state.month - (since[next.id] ??= state.month) >= PATIENCE) { closed.add(next.id); step = null; hide(); return; }
     if (next !== step) { step = next; target = null; hide(); }
-    if (step) { const words = step.text(c); if (text.textContent !== words) text.textContent = words; target = step.at(c); }
+    if (step) { target = step.at(c); lines = { here: step.text(c, false), away: step.text(c, true) }; say(false); }
   }
+  /** away: Das Haus selbst ist nicht zu sehen, gezeigt wird stattdessen auf „Objekte“. */
+  function say(away) { const words = away ? lines.away : lines.here; if (text.textContent !== words) text.textContent = words; }
   /** Folgt dem Ziel; Häuser bewegen sich mit der Kamera, Fenster werden laufend neu gezeichnet. */
   function follow() {
     if (ended) return;
@@ -107,7 +123,11 @@ export function startTutorial(app) {
     const p = target?.house ? app.world?.screenPosition(target.house) : null;
     const free = p?.visible && document.elementFromPoint(p.x, p.y)?.closest('.plate, .hud-alert, .panel') == null;
     const el = target?.house && !free ? dock('Meine Objekte') : target, r = el?.house ? { x: p.x - 24, y: p.y - 24, w: 48, h: 48 } : rectOf(el);
-    const spot = r && place(besides(el, r), bubble.offsetWidth, bubble.offsetHeight, !!el.house);
+    if (!r) { hide(); return; }
+    say(target?.house && !free);
+    // Zwischen zwei Fenstern ist wenig Stadt übrig: Dann wird der Hinweis schmäler, statt etwas zu verdecken
+    const zone = gap(), width = Math.max(SLIM, Math.min(WIDE, zone.right - zone.left)); if (bubble.offsetWidth !== width) bubble.style.width = `${width}px`;
+    const spot = place(r, besides(el, r), width, bubble.offsetHeight, !!el.house, zone);
     if (!spot) { hide(); return; }
     bubble.dataset.side = spot.side; bubble.style.transform = `translate(${Math.round(spot.x)}px, ${Math.round(spot.y)}px)`; bubble.style.setProperty('--arrow', `${Math.round(spot.arrow)}px`);
     ring.style.transform = `translate(${Math.round(r.x - 5)}px, ${Math.round(r.y - 5)}px)`; ring.style.width = `${Math.round(r.w + 10)}px`; ring.style.height = `${Math.round(r.h + 10)}px`; ring.classList.toggle('round', !!el.house);

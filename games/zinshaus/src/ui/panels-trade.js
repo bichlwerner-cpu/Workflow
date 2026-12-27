@@ -3,8 +3,8 @@ import { h, icon } from './dom.js';
 import { sign, button, rows, tag, note, segmented, signed } from './components.js';
 import { sel } from '../sim/game.js';
 import { TYPES, DISTRICTS, MOTIVES, LEVELS } from '../sim/constants.js';
-import { dateLabel, monthsLabel } from '../sim/format.js';
-import { eur, eurShort, pct, fact, facts, chip, keepFocus, priceScale, askInfo, purchasePlan, contender, rentIn, nextStep, sizeLabel, heatWord, plural, section } from './panels-kit.js';
+import { dateLabel, monthsDative } from '../sim/format.js';
+import { eur, eurShort, pct, fact, facts, chip, keepFocus, priceScale, askInfo, purchasePlan, contender, rentIn, nextStep, sizeLabel, auctionHurdle, heatWord, plural, section } from './panels-kit.js';
 
 const flip = (set, key, on) => { on ? set.add(key) : set.delete(key); };
 /** Zeichnet das Fenster neu, ohne die übrige Oberfläche anzufassen (Filter, Sortierung). */
@@ -68,7 +68,7 @@ export function renderObjects(body, app) {
     const homes = list.filter((x) => x.p.type !== 'plot' && !x.p.construction), units = homes.reduce((a, x) => a + x.p.units, 0), full = homes.reduce((a, x) => a + x.p.occupied, 0), worth = list.reduce((a, x) => a + x.value, 0), debt = sel.totalDebt(st), todo = list.filter((x) => x.step.urgent).length;
     const flow = sel.cashflow(st);
     return [
-      facts(fact(signed(list.reduce((a, x) => a + x.net, 0)), 'bringen die Objekte im Monat', { tip: `Mieten ${eur(flow.rent)}, laufende Kosten ${eur(flow.costs)}, Kreditraten ${eur(flow.service)}. Team, Gehalt und Baustellen sind nicht dabei, die stecken im Überschuss oben.` }), fact(eurShort(worth), `wert, ${debt ? `davon ${pct(debt / worth, 0)} Kredit` : 'ohne Schulden'}`), fact(units ? `${full} von ${units}` : 'keine', units === 1 ? 'Einheit vermietet' : 'Einheiten vermietet')),
+      facts(fact(signed(list.reduce((a, x) => a + x.net, 0)), 'bringen die Objekte im Monat', { tip: `Mieten ${eur(flow.rent)}, laufende Kosten ${eur(flow.costs)}, Kreditraten ${eur(flow.service)}. Team und Gehalt sind nicht dabei, die stecken im Überschuss oben.` }), fact(eurShort(worth), `wert, ${debt ? `davon ${pct(debt / worth, 0)} Kredit` : 'ohne Schulden'}`), fact(units ? `${full} von ${units}` : 'keine', units === 1 ? 'Einheit vermietet' : 'Einheiten vermietet')),
       h('p.k-line.l-count', plural(list.length, 'Objekt', 'Objekte'), h('span', todo ? `${todo} ${todo === 1 ? 'braucht' : 'brauchen'} dich` : 'alles läuft')),
       h('div.l-table',
         h('div.l-cols', COLUMNS.map(([k, name]) => h('button', { type: 'button', 'aria-label': `Nach ${name} sortieren`, 'aria-pressed': String(objects.sort === k), onclick: () => { objects.dir = objects.sort === k ? -objects.dir : k === 'name' ? 1 : -1; objects.sort = k; redraw(); } }, name, objects.sort === k ? icon(objects.dir < 0 ? 'down' : 'up') : null))),
@@ -101,11 +101,11 @@ export function renderAuctions(body, app) {
   return followSelection(app, run);
 }
 function auctionCard(app, a) {
-  const st = app.state, p = st.properties[a.propertyId], est = sel.estimate(st, p), wait = a.month - st.month, live = a.status !== 'announced', max = sel.auctionMaxBid(st, a);
+  const st = app.state, p = st.properties[a.propertyId], est = sel.estimate(st, p), wait = a.month - st.month, live = a.status !== 'announced', max = sel.auctionMaxBid(st, a), hurdle = auctionHurdle(st, a);
   return h('section.l-card',
-    houseRow(app, p, h('span.l-head', sign(p.address, true), a.registered && !live ? tag('angemeldet', 'good', 'check') : null), h('b.l-price', live ? 'Jetzt' : dateLabel(a.month)), h('span.l-sub', `${TYPES[p.type].short}, ${sizeLabel(p)}, ${DISTRICTS[p.district].name}`), h('span.l-sub.end', live ? 'Du wirst erwartet' : wait <= 1 ? 'nächsten Monat' : `in ${monthsLabel(wait)}`)),
+    houseRow(app, p, h('span.l-head', sign(p.address, true), a.registered && !live ? tag('angemeldet', 'good', 'check') : null), h('b.l-price', live ? 'Jetzt' : dateLabel(a.month)), h('span.l-sub', `${TYPES[p.type].short}, ${sizeLabel(p)}, ${DISTRICTS[p.district].name}`), h('span.l-sub.end', live ? 'Du wirst erwartet' : wait <= 1 ? 'nächsten Monat' : `in ${monthsDative(wait)}`)),
     rows([['Geringstes Gebot', eur(a.minBid)], ['Schätzwert des Gerichts', eur(a.appraisal)], ['Deine Schätzung', `${eurShort(est.low)} bis ${eurShort(est.high)}`], ['Du kannst bieten bis', eur(max), { tone: max < a.minBid ? 'bad' : '', tip: 'Aus Kontostand und möglichem Kredit, Nebenkosten schon abgezogen.' }]]),
     live ? button('In den Gerichtssaal gehen', () => app.openScene('auction', { auctionId: a.id }), { icon: 'gavel', wide: true })
       : a.registered ? h('p.muted', `${eur(a.vadium)} Vadium sind hinterlegt. Ohne Zuschlag bekommst du alles zurück.`)
-        : button(`Anmelden, ${eur(a.vadium)} Vadium hinterlegen`, () => app.act('registerAuction', { auctionId: a.id }), { icon: 'gavel', wide: true, reason: st.player.cash < a.vadium ? `Für das Vadium fehlen dir ${eur(a.vadium - st.player.cash)}.` : null }));
+        : [button(`Anmelden, ${eur(a.vadium)} Vadium hinterlegen`, () => app.act('registerAuction', { auctionId: a.id }), { icon: 'gavel', wide: true, reason: hurdle }), hurdle ? h('p.k-reason', hurdle) : null]);
 }

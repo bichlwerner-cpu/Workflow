@@ -2,7 +2,6 @@
 import { h } from './dom.js';
 import { button, meter, note, segmented, slider, tag } from './components.js';
 import { BANKS, LOAN_FEE, TAX_RATE } from '../sim/constants.js';
-import { clamp } from '../sim/rng.js';
 import { annuity } from '../sim/bank.js';
 import { eur, eurShort, eurSigned, monthsLabel, pct, pctSigned } from '../sim/format.js';
 import { TERMS, facts, field, figure, firstChoice, gone, head, keyed, lines, liveButton, loanPicker, moneyField, monthsDative, niceStep, redraw, snap, stamp, until } from './scenes-deals-common.js';
@@ -20,7 +19,8 @@ export const sell = {
     if (p?.owner !== 'player') return gone(root, close, 'Nicht mehr dein Objekt', 'Dieses Objekt gehört dir nicht oder nicht mehr.');
     if (p.works || p.construction) return gone(root, close, 'Erst fertig bauen', 'Während der Bauarbeiten kauft das niemand. Sobald die Handwerker weg sind, kannst du verkaufen.');
     root.classList.add('deal', 'deal-sell');
-    const value = marketValue(app, p), step = niceStep(value), lo = snap(value * 0.8, step), hi = snap(value * 1.35, step), quick = sel.quickSalePrice(state, p), q0 = sel.saleQuote(state, p, quick);
+    // Was Käufer bieten: Marktwert, bei frisch sanierten leeren Wohnungen samt Erstbezug
+    const worth = sel.saleValue(state, p), value = marketValue(app, p), step = niceStep(value), lo = snap(value * 0.8, step), hi = snap(value * 1.35, step), quick = sel.quickSalePrice(state, p), q0 = sel.saleQuote(state, p, quick);
     let ask = p.sale?.ask ?? snap(value * 1.03, step);
     const offers = h('div.deal-offers'), left = h('section'), right = h('section.deal-quick'), feel = h('div.deal-sell-feel'), go = liveButton(() => list(), { icon: 'market', autofocus: !p.sale });
     const range = slider({ min: Math.min(lo, ask), max: Math.max(hi, ask), step: 500, value: ask, label: 'Angebotspreis', oninput: (v) => setAsk(v) }), money = moneyField({ value: ask, min: 1000, max: value * 4, step, label: 'Angebotspreis in Euro', big: true, oninput: (v) => setAsk(v), onenter: () => list() });
@@ -32,9 +32,9 @@ export const sell = {
     const taxOf = (q) => (q.taxGain ?? q.gain) * TAX_RATE, taxLine = (q) => (taxOf(q) > 0 ? ['Steuer auf den Gewinn', `bis zu ${eur(taxOf(q))}`, { tip: `${TERMS.tax} Fällig mit dem Jahresabschluss im Jänner.` }] : ['Steuer', taxOf(q) < 0 ? 'Verlust senkt sie' : 'keine', { tip: TERMS.tax }]);
 
     function draw() {
-      const q = sel.saleQuote(state, p, ask), c = sel.saleChance(state, p, ask, value), [word, tone] = chanceWord(c);
+      const q = sel.saleQuote(state, p, ask), c = sel.saleChance(state, p, ask, worth), [word, tone] = chanceWord(c);
       redraw(feel, figure('Aussicht auf Käufer', word, `Erstes Angebot ${waitWord(c)}`, { tone, tip: 'Hängt vom Preis, von der Nachfrage im Bezirk und von der Marktlage ab. Ein eigener Hausmakler hilft.' }), figure('Gegen den Marktwert', pctSigned(ask / value - 1), `Marktwert rund ${eurShort(value)}`),
-        figure('Realistische Angebote', eurShort(Math.min(ask, value * 0.94)), ask > value * 0.94 ? `bis ${eurShort(Math.min(ask, value * 1.06))}` : 'mehr verlangst du nicht', { tip: 'Käufer rechnen selbst. Sie bieten rund um den Marktwert, selten mehr als deinen Preis.' }));
+        figure('Realistische Angebote', eurShort(Math.min(ask, worth * 0.93)), ask > worth * 0.93 ? `bis ${eurShort(Math.min(ask, worth * 1.07))}` : 'mehr verlangst du nicht', { tip: `Käufer rechnen selbst. Sie bieten rund um den Marktwert, selten mehr als deinen Preis.${worth > value * 1.01 ? ' Für den Erstbezug legen sie rund 7 % drauf.' : ''}` }));
       redraw(left, h('h3', `Wenn du ${eur(ask)} bekommst`), lines([
         ['Verkaufspreis', eur(ask)], ['Makler', eur(-q.fee), { tip: TERMS.sellFee }], q.debt ? ['Kredit wird abgelöst', eur(-q.debt)] : null, q.penalty ? ['Vorzeitige Tilgung', eur(-q.penalty), { tip: 'Bei fixen Zinsen verlangt die Bank 1 % der Restschuld.' }] : null,
         payoutLine(q), gainLine(q, `Bisher hast du ${eur(p.basis)} hineingesteckt: Kaufpreis, Nebenkosten und Sanierungen.`), taxLine(q),
@@ -45,7 +45,7 @@ export const sell = {
     function drawOffers() {
       const o = p.sale?.offers ?? [];
       redraw(offers, !p.sale ? null : o.length ? [h('h3', o.length === 1 ? 'Ein Kaufangebot' : `${o.length} Kaufangebote`), ...[...o].sort((a, b) => b.price - a.price).map((x) => { const q = sel.saleQuote(state, p, x.price); return h('div.deal-offer', h('span', h('b', x.buyer), h('small', `gilt bis ${until(x.until)}`)), h('span.deal-offer-price', h('b', eur(x.price)), h('small', x.price === p.sale.ask ? 'genau dein Preis' : `${pct(Math.abs(x.price / p.sale.ask - 1))} ${x.price < p.sale.ask ? 'unter' : 'über'} deinem Preis`)), h('span', h(`b${q.payout < 0 ? '.bad' : ''}`, eur(Math.abs(q.payout))), h('small', q.payout < 0 ? 'musst du drauflegen' : 'kommt aufs Konto')), keyed(button('Verkaufen', () => finish('acceptBuyer', { offerId: x.id }, x.price, x.buyer), { small: true, reason: debtGap(q) }), x.id)); })]
-        : note(`Seit ${monthsDative(Math.max(1, state.month - p.sale.since))} um ${eur(p.sale.ask)} inseriert. Noch hat niemand geboten. Neue Angebote siehst du am Monatsanfang.`));
+        : note(`${state.month > p.sale.since ? `Seit ${monthsDative(state.month - p.sale.since)}` : 'Seit heute'} um ${eur(p.sale.ask)} inseriert. ${state.month > p.sale.since ? 'Derzeit liegt kein Angebot am Tisch. ' : ''}Neue Angebote siehst du am Monatsanfang.`));
     }
     function drawQuick() {
       redraw(right, h('h3', 'Sofort an einen Investor'), h('p', `Zahlt ${eur(quick)}, das sind ${pct(1 - quick / value, 0)} unter dem Marktwert. Dafür ohne Warten und ohne Risiko.`), lines([['Makler', eur(-q0.fee), { tip: TERMS.sellFee }], q0.debt ? ['Kredit wird abgelöst', eur(-q0.debt)] : null, payoutLine(q0), gainLine(q0)]),
@@ -75,6 +75,14 @@ export const sell = {
 };
 
 // ── Kredit am eigenen Objekt ────────────────────────────────────────────────
+
+/** Größte Tilgung in ganzen Euro, die samt Entschädigung vom Konto geht. */
+function affordable(cash, balance, fee) {
+  let x = Math.floor(Math.min(cash, balance));
+  if (x + fee(x) > cash) x = Math.floor(cash / 1.01) + 1;
+  while (x > 0 && x + fee(x) > cash) x--;
+  return Math.max(0, x);
+}
 
 let tab = 'topup';
 export const loan = {
@@ -114,19 +122,19 @@ export const loan = {
       if (!own.some((l) => l.id === chosen)) chosen = own[0]?.id;
       const l = own.find((x) => x.id === chosen);
       if (!l) { body.replaceChildren(top, note('Auf diesem Objekt liegt kein Kredit. Es gibt nichts zu tilgen.', 'good')); foot.replaceChildren(h('div.grow'), button('Schließen', () => close(null))); return; }
-      const cash = Math.max(0, state.player.cash), max = Math.floor(Math.min(cash, l.balance)), go = liveButton(() => pay(), { icon: 'check', autofocus: true }), bar = h('div'), sums = h('div.deal-sums'), step = niceStep(l.balance), rate = sel.loanRate(state, l), fixed = l.kind === 'fix' && state.month < l.fixUntil;
+      const fixed = l.kind === 'fix' && state.month < l.fixUntil, fee = (x) => (fixed ? Math.round(x * 0.01) : 0), cash = Math.max(0, state.player.cash), max = affordable(cash, l.balance, fee), whole = max >= Math.floor(l.balance), go = liveButton(() => pay(), { icon: 'check', autofocus: true }), bar = h('div'), sums = h('div.deal-sums'), step = niceStep(l.balance), rate = sel.loanRate(state, l);
       let amount = Math.min(max, snap(l.balance * 0.25, 500));
       const range = slider({ min: 0, max: Math.max(1, max), step: 100, value: amount, label: 'Tilgung', oninput: (v) => set(v >= max - 99 ? max : v) }), money = moneyField({ value: amount, max, step, label: 'Tilgung in Euro', oninput: (v) => set(v), onenter: () => pay() });
       function set(v) { amount = Math.min(max, v); range.setValue(amount); money.set(amount); numbers(); }
       function numbers() {
-        const rest = l.balance - amount, payment = rest < 1 ? 0 : l.type === 'annuity' ? annuity(rest, rate, Math.max(1, l.left)) : (rest * rate) / 12, penalty = fixed ? Math.round(amount * 0.01) : 0, left = cash - amount - penalty, service = sel.monthlyDebtService(state) - l.payment + payment;
-        bar.replaceChildren(ltvBar(debt() - amount), penalty ? note(`Bis ${until(l.fixUntil)} sind die Zinsen fix. Wer früher zahlt, zahlt 1 % Entschädigung: ${eur(penalty)}.`, 'sun') : '');
+        const rest = l.balance - amount, payment = rest < 1 ? 0 : l.type === 'annuity' ? annuity(rest, rate, Math.max(1, l.left)) : (rest * rate) / 12, penalty = fee(amount), left = cash - amount - penalty, service = sel.monthlyDebtService(state) - l.payment + payment;
+        bar.replaceChildren(ltvBar(debt() - amount), fixed ? note(`Bis ${until(l.fixUntil)} sind die Zinsen fix. Wer früher zahlt, zahlt 1 % Entschädigung${penalty ? `: ${eur(penalty)} zusätzlich, zusammen ${eur(amount + penalty)}` : ''}.${whole ? '' : ` Samt Entschädigung reicht dein Konto für höchstens ${eur(max)}.`}`, 'sun') : whole ? '' : note(`Dein Konto reicht für höchstens ${eur(max)}, offen sind ${eur(l.balance)}.`));
         sums.replaceChildren(figure('Rate dieses Kredits', rest < 1 ? 'fällt weg' : `${eur(l.payment)} → ${eur(payment)}`, `${eur(l.payment - payment)} weniger im Monat`, { big: true, tone: amount ? 'good' : null }), figure('Gesparte Zinsen', eur(amount * rate), 'im ersten Jahr'), figure('Danach am Konto', eur(left), left < service * 3 ? 'weniger als drei Monatsraten' : 'als Polster', { tone: left < service * 3 ? 'bad' : null }));
-        go.set({ label: rest < 1 ? 'Kredit ganz zurückzahlen' : `${eur(amount)} tilgen`, reason: max < 100 ? 'Dafür ist kein Geld am Konto.' : amount < 1 ? 'Wähl zuerst einen Betrag.' : left < 0 ? 'Für die Entschädigung reicht das Konto nicht.' : null });
+        go.set({ label: rest < 1 ? 'Kredit ganz zurückzahlen' : `${eur(amount)} tilgen`, reason: max < 100 ? 'Dafür ist kein Geld am Konto.' : amount < 1 ? 'Wähl zuerst einen Betrag.' : null });
       }
       function pay() { if (go.hasAttribute('aria-disabled')) return; if (app.act('repay', { loanId: l.id, amount }, { sound: 'cash' }).ok) { const rest = sel.loanOf(state, p.id); if (!rest.length) close({ repaid: true }); else draw(); } }
       body.replaceChildren(...[top, h('div.deal-loan-list', { role: 'radiogroup', 'aria-label': 'Kredit wählen' }, own.map((x) => keyed(h('button.deal-bank', { type: 'button', role: 'radio', 'aria-checked': String(x.id === chosen), onclick: () => { chosen = x.id; draw(); } }, h('i.deal-radio'), h('span.deal-bank-name', h('b', BANKS[x.bankId].short), h('small', `${x.type === 'bullet' ? 'endfällig' : x.kind === 'fix' && state.month < x.fixUntil ? 'fix' : 'variabel'}, noch ${monthsLabel(x.left)}`)), h('span.deal-bank-cell', eur(x.balance)), h('span.deal-bank-cell', pct(sel.loanRate(state, x), 2)), h('span.deal-bank-cell', eur(x.payment))), x.id))),
-        h('div.deal-loan', field('Zurückzahlen', money, range), h('div.deal-steps', [[0.25, 'Ein Viertel'], [0.5, 'Die Hälfte'], [1, 'Alles']].map(([f, t]) => button(t, () => set(Math.min(max, f === 1 ? l.balance : snap(l.balance * f, 100))), { kind: 'quiet', small: true, reason: l.balance * f > max + 1 ? 'So viel liegt nicht am Konto.' : null })))), bar]);
+        h('div.deal-loan', field('Zurückzahlen', money, range), h('div.deal-steps', [[0.25, 'Ein Viertel'], [0.5, 'Die Hälfte'], [1, whole ? 'Alles' : 'So viel wie möglich']].map(([f, t]) => button(t, () => set(Math.min(max, f === 1 ? max : snap(l.balance * f, 100))), { kind: 'quiet', small: true, reason: max < 100 ? 'Dafür ist kein Geld am Konto.' : f < 1 && l.balance * f > max + 1 ? `So viel liegt ${fixed ? 'samt Entschädigung ' : ''}nicht am Konto.` : null })))), bar]);
       foot.replaceChildren(sums, h('div.deal-foot-go', go)); numbers();
     }
     root.append(head('Kredit', p, () => close(null), h('span.muted', facts(p))), body, foot);

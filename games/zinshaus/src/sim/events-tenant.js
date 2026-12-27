@@ -33,7 +33,7 @@ export const TENANT_EVENTS = [
   },
   {
     id: 'arrears-court', title: 'Räumungstermin', category: 'tenant', weight: 0, when: still,
-    text: (s, c) => `Der Gerichtsvollzieher steht mit dir vor der Tür in der ${P(s, c).address}. ${c.name} hat gepackt und hält dir einen Umschlag hin: die Hälfte. Und eine Bitte um drei Wochen.`,
+    text: (s, c) => `Der Gerichtsvollzieher steht mit dir vor der Tür von ${P(s, c).address}. ${c.name} hat gepackt und hält dir einen Umschlag hin: die Hälfte. Und eine Bitte um drei Wochen.`,
     choices: [
       { label: 'Umschlag nehmen, drei Wochen geben', detail: (s, c) => `${eur(c.owed * 0.5)}, die Wohnung wird frei`, run(s, c) { gain(s, c.owed * 0.5, c.propertyId); rep(s, 2); leave(s, P(s, c), 1, `${c.name} zieht aus`); return 'Nach drei Wochen ist die Wohnung leer und gewischt. Die Topfpflanze steht am Fensterbrett.'; } },
       { label: 'Heute ist heute', detail: () => 'Schlüssel sofort, Kaution bleibt bei dir', run(s, c) { gain(s, c.owed * 0.9, c.propertyId); rep(s, -5); leave(s, P(s, c), 1, 'Räumung vollzogen'); return 'Um zehn ist das Schloss getauscht. Der Gerichtsvollzieher schaut dabei auf seine Schuhe.'; } },

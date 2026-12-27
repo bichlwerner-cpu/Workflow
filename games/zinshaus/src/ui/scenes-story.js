@@ -11,7 +11,8 @@ import { illustration } from './illustrations.js';
 import { startTutorial } from './tutorial.js';
 import { sel, teamCost } from '../sim/game.js';
 import { BANKS, BUILDINGS, DIFFICULTY, LEVELS, RIVALS, SCENARIOS, TAX_RATE, TEAM, TYPES, WORKS } from '../sim/constants.js';
-import { eur, eurShort, eurSigned, num, pct, pctSigned, rentM2, dateLabel, monthsLabel } from '../sim/format.js';
+import { eur, eurShort, eurSigned, num, pct, pctSigned, rentM2, dateLabel, monthsDative } from '../sim/format.js';
+import { FLOWS } from './panels-kit.js';
 
 addIcons({
   storyFolder: 'M3.500 6h6l2 2.500h9V19h-17zM3.500 11h17', storyBulb: 'M9 18h6M10 21h4M12 3a6 6 0 00-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.400-1.600 1-2.100A6 6 0 0012 3z',
@@ -21,8 +22,6 @@ addIcons({
 const plural = (n, one, many) => `${num(n)} ${n === 1 ? one : many}`;
 /** Beendet einen Satz, der vielleicht schon mit „Mio.“ oder „Tsd.“ aufhört. */
 const full = (text) => (text.endsWith('.') ? text : `${text}.`);
-/** Dauer im dritten Fall: nach 13 Monaten, ab 2 Jahren. */
-const span = (months) => monthsLabel(months).replace(/e$/, 'en');
 const picture = (category, id, ...over) => h('figure.story-pic', illustration(category, id), over);
 /** Kopfzeile: Titel links, Schild oder Beiwerk rechts. */
 const heading = (title, side) => h('header.story-head', h('h2', { tabIndex: -1 }, title), side);
@@ -126,7 +125,7 @@ const applicants = {
     }
     root.style.setProperty('--scene-w', `${Math.max(640, 130 + list.length * 236)}px`);
     const asking = sel.askingRent(state, p), cap = sel.rentCap(state, p), costs = sel.monthlyCosts(state, { ...p, occupied: p.units }), service = sel.loanOf(state, p.id).reduce((a, l) => a + l.payment, 0), empty = sel.monthlyCosts(state, p);
-    const top = Math.max(...list.map((a) => a.rent));
+    const top = Math.max(...list.map((a) => a.rent)), worth = (q) => (sel.saleValue ?? sel.valueOf)(state, q), now = worth(p), lower = now - worth({ ...p, occupied: p.units, rent: top, tenant: { name: '' }, applicants: [], advertised: false });
     const accept = (a) => { const r = app.act('acceptTenant', { propertyId, applicantId: a.id }, { sound: 'move' }); if (r.ok) { app.world?.burst(propertyId, 'done'); close({ accepted: a.id }); } };
     const column = (a) => {
       const t = sel.traitInfo(a.trait), month = a.rent * p.area, diff = (a.rent - asking) * p.area, [word, tone] = impressionOf(a.impression), notes = traitNotes(t, commercial);
@@ -141,8 +140,8 @@ const applicants = {
     root.append(heading(list.length > 1 ? `Wer bekommt ${thing}?` : `Eine Bewerbung für ${thing}`, place),
       h('p.muted.story-sub', `${num(p.area)} m², ${sel.conditionWord(p.condition)}. Leer kostet dich ${thing} ${eur(empty)} im Monat${service ? `, dazu ${eur(service)} Kreditrate` : ''}. `,
         Number.isFinite(cap) ? h('span.story-term', { tip: 'Im Altbau deckelt das Mietrecht die Miete, vereinfacht nach dem Richtwertsystem. Besserer Zustand erlaubt mehr.' }, `Erlaubt sind hier höchstens ${rentM2(cap)} pro m².`) : null),
-      h('div.body', h('div.story-people', { style: { '--n': list.length } }, list.map(column))),
-      h('footer.story-foot', h('span.muted', `Unterlagen gelten bis Ende ${dateLabel(Math.min(...list.map((a) => a.until)))}.`), button(list.length > 1 ? 'Niemand davon' : 'Noch warten', () => close(null), { kind: 'quiet', tip: 'Die Bewerbungen bleiben noch offen. Solange das Inserat läuft, kommen neue dazu.' })));
+      h('div.body', h('div.story-people', { style: { '--n': list.length } }, list.map(column))), lower > now * 0.01 ? h('p.muted.story-sub.story-resale', icon('info'), h('span', `Beim Verkauf bringt ${thing} vermietet rund ${eur(Math.round(lower / 1000) * 1000)} weniger als leer.`)) : null,
+      h('footer.story-foot', h('span.muted', `Unterlagen gelten bis Ende ${dateLabel(Math.min(...list.map((a) => a.until)))}.`), button('Später entscheiden', () => close(null), { kind: 'quiet', tip: 'Die Bewerbungen bleiben noch offen. Solange das Inserat läuft, kommen neue dazu.' })));
     calm(root);
   },
 };
@@ -162,7 +161,7 @@ const UNLOCKS = {
     ['people', TEAM.broker.name, `${TEAM.broker.text} ${eur(TEAM.broker.salary)} im Monat.`, 'Team ansehen', 'team'], ['doc', TEAM.lawyer.name, `${TEAM.lawyer.text} ${eur(TEAM.lawyer.salary)} im Monat.`],
   ],
   4: [
-    ['crane', 'Neubau', `Kauf einen Baugrund und setz ein kleines Wohnhaus oder eine Wohnanlage darauf. Fertig ab ${span(BUILDINGS.rowhouses.months)}.`, 'Baugründe suchen', 'market'], ['hammer', 'Abriss', 'Leere, ungeschützte Häuser dürfen weg, wenn der Grund mehr wert ist als das Haus.'],
+    ['crane', 'Neubau', `Kauf einen Baugrund und setz ein kleines Wohnhaus oder eine Wohnanlage darauf. Fertig ab ${monthsDative(BUILDINGS.rowhouses.months)}.`, 'Baugründe suchen', 'market'], ['hammer', 'Abriss', 'Leere, ungeschützte Häuser dürfen weg, wenn der Grund mehr wert ist als das Haus.'],
     ['bank', BANKS.adler.name, full(`${BANKS.adler.text} Ab ${eurShort(BANKS.adler.minLoan)}`), 'Zur Bank', 'bank'], ['chart', TEAM.analyst.name, TEAM.analyst.text],
   ],
   5: [['storyTower', 'Bürohäuser und Hotels', 'Büros sind im Boom Gold wert und in der Krise leer. Hotels lohnen sich nur in der Altstadt und an der Donaulände.', 'Baugründe suchen', 'market'], ['pCity', 'Einfluss auf Stadtprojekte', 'Du kannst ein Projekt unterstützen oder bekämpfen, bevor der Gemeinderat abstimmt.', 'Projekte ansehen', 'city']],
@@ -192,15 +191,15 @@ function advice(app, report, close) {
   const panel = (name) => openPanel(app, close, name), show = (p) => showHouse(app, close, p.id), rented = own.filter((p) => p.type !== 'plot' && !p.construction && !p.works);
   if (!own.length) return { title: 'Kauf dein erstes Objekt', text: `${eur(pl.cash)} liegen am Konto. Von allein wird daraus keine Miete.`, label: 'Zum Markt', run: panel('market') };
   if (pl.cash < 0) return { title: 'Raus aus dem Minus', text: `Der überzogene Rahmen hat dich heuer ${eur(-(f.overdraft ?? 0))} gekostet. Verkauf ein Objekt oder stock einen günstigeren Kredit auf, bevor die Bank es für dich entscheidet.`, label: 'Zur Bank', run: panel('bank') };
-  if (flow.total < 0) return { title: 'Es geht mehr hinaus als herein', text: `Derzeit fehlen ${eur(-flow.total)} im Monat. Dein Konto hält das noch rund ${monthsLabel(Math.max(1, Math.floor(pl.cash / -flow.total)))} durch. Vermiete Leerstand oder zahl einen teuren Kredit zurück.`, label: 'Objekte ansehen', run: panel('objects') };
+  if (flow.total < 0) return { title: 'Es geht mehr hinaus als herein', text: `Derzeit fehlen ${eur(-flow.total)} im Monat. Dein Konto ist in rund ${monthsDative(Math.max(1, Math.floor(pl.cash / -flow.total)))} leer. Vermiete Leerstand oder zahl einen teuren Kredit zurück.`, label: 'Objekte ansehen', run: panel('objects') };
   const free = rented.filter((p) => sel.vacancy(p) > 0).map((p) => ({ p, lost: sel.askingRent(state, p) * p.area * sel.vacancy(p) })).sort((a, b) => b.lost - a.lost)[0];
-  if (free && free.lost > Math.max(300, rent / 12 * 0.08)) return { title: `${free.p.address} füllen`, text: `Dort steht ${TYPES[free.p.type].single ? 'alles' : plural(free.p.units - free.p.occupied, 'Einheit', 'Einheiten')} leer. Das sind bis zu ${eur(free.lost)} Miete im Monat, die dir entgehen.`, label: 'Haus zeigen', run: show(free.p) };
+  if (free && free.lost > Math.max(300, rent / 12 * 0.08)) return { title: `${free.p.address} füllen`, text: `Dort ${TYPES[free.p.type].single ? 'steht alles' : free.p.units - free.p.occupied === 1 ? 'steht eine Einheit' : `stehen ${num(free.p.units - free.p.occupied)} Einheiten`} leer. Das sind bis zu ${eur(free.lost)} Miete im Monat, die dir entgehen.`, label: 'Haus zeigen', run: show(free.p) };
   if (ltv > 0.72) return { title: 'Weniger Schulden, ruhiger schlafen', text: `${pct(ltv, 0)} deiner Häuser gehören der Bank. Fallen die Preise um ${pct(1 - ltv, 0)}, bist du überschuldet. Tilge, bevor du wieder kaufst.`, label: 'Zur Bank', run: panel('bank') };
   if (rent > 0 && interest > rent * 0.45) return { title: 'Zinsen drücken', text: `Von jedem Euro Miete gehen ${num((interest / rent) * 100)} Cent als Zinsen an die Bank. Prüf, ob ein anderes Institut günstiger ist oder ob du etwas tilgen kannst.`, label: 'Zur Bank', run: panel('bank') };
   const worn = rented.filter((p) => p.condition < 45).sort((a, b) => sel.valueOf(state, b) - sel.valueOf(state, a))[0];
   if (worn) return { title: `${worn.address} herrichten`, text: `Zustand ${num(worn.condition)} von 100, und er fällt weiter. Eine Sanierung hebt Wert und Miete${worn.regulated ? ', im Altbau auch die gesetzliche Obergrenze' : ''}.`, label: 'Haus zeigen', run: show(worn) };
   const saving = report.tax * 0.2 - teamCost(state, 'tax') * 12;
-  if (saving > 0 && !pl.team.tax && pl.level >= TEAM.tax.level) return { title: 'Steuerberatung zahlt sich aus', text: `Bei ${eur(report.tax)} Körperschaftsteuer spart dir ${TEAM.tax.person} nach eigenem Gehalt noch rund ${eur(saving)} im Jahr.`, label: 'Team ansehen', run: panel('team') };
+  if (saving > 0 && !pl.team.tax && pl.level >= TEAM.tax.level) return { title: 'Steuerberatung zahlt sich aus', text: `Bei ${eur(report.tax)} Steuer spart dir ${TEAM.tax.person} nach eigenem Gehalt noch rund ${eur(saving)} im Jahr.`, label: 'Team ansehen', run: panel('team') };
   if (pl.cash > 60_000 && pl.cash > report.netWorth * 0.4) return { title: 'Geld arbeiten lassen', text: `${eur(pl.cash)} liegen am Konto, das sind ${pct(pl.cash / Math.max(1, report.netWorth), 0)} deines Eigenkapitals. Als Anzahlung könnten sie Miete bringen.`, label: 'Zum Markt', run: panel('market') };
   return { title: 'So weitermachen', text: `${eur(flow.total)} bleiben dir jeden Monat. In einem Jahr sind das ${eur(flow.total * 12)} für die nächste Anzahlung.`, label: 'Zum Markt', run: panel('market') };
 }
@@ -216,22 +215,25 @@ const year = {
     const { state } = app, f = report.flows, get = (k) => f[k] ?? 0, past = state.player.history.slice(-13), before = report.netWorth - report.growth, share = before > 0 ? report.growth / before : 0;
     const booked = get('rent') + get('costs') + get('interest') + get('team') + get('event') + get('fee') + get('overdraft') + report.gain, writeOff = report.profit - booked, rank = sel.ranking(state).findIndex((r) => r.id === 'player') + 1, tip = advice(app, report, close);
     const line = (name, x, o) => (Math.abs(x) >= 1 ? [name, eurSigned(x), { tone: x < 0 ? '' : 'good', ...o }] : null);
-    const others = [line('Dein Gehalt', get('salary')), line('Kredite aufgenommen', get('loan')), line('Kredite getilgt', get('principal')), line('Käufe', get('purchase')), line('Baustellen', get('works')), line('Verkäufe', get('sale'))].filter(Boolean);
+    // Kontorechnung: Der Gewinn enthält Verkaufsgewinn und Abschreibung, die nie als Geld gebucht werden. Hier zählt nur, was wirklich geflossen ist.
+    const running = booked - report.gain, known = 'acquire' in f || !(f.purchase || f.sale || f.loan), moved = Object.values(f).reduce((a, x) => a + x, 0); // known: alte Spielstände kennen die Kaufnebenkosten nicht
+    const others = [line('Laufendes Geschäft', running, { tip: 'Mieten, Prämien und alle laufenden Ausgaben von oben, ohne Verkaufsgewinn und Abschreibung.' }), ...['salary', 'loan', 'principal', 'purchase', 'acquire', 'works', 'sale', 'tax'].map((k) => line(k === 'acquire' && f.sale ? (f.purchase ? 'Nebenkosten Kauf und Verkauf' : 'Verkaufsnebenkosten') : FLOWS[k], get(k), k === 'acquire' ? { tip: 'Grunderwerbsteuer, Grundbuch, Vertrag, Provisionen und Kreditgebühren, beim Kaufen wie beim Verkaufen.' } : {}))].filter(Boolean);
+    if (known && others.length) others.push([moved < 0 ? 'Vom Konto abgeflossen' : 'Aufs Konto gekommen', eurSigned(moved), { sum: true, tone: moved < 0 ? 'bad' : 'good' }]);
     root.classList.add('story', 'story-year');
     const verdict = report.growth >= 0 ? `Eigenkapital gewonnen, ${share > 0.005 ? `ein Plus von ${pct(share, 0)}` : 'fast unverändert'}. Jetzt stehst du bei ${eur(report.netWorth)}.` : `Eigenkapital verloren${before > 0 ? `, ein Minus von ${pct(-share, 0)}` : ''}. Jetzt stehst du bei ${eur(report.netWorth)}.`;
     root.append(
       h('div.body', h('div.story-report',
         h('div.stack', h('div', h('h2', `Jahresbericht ${report.year}`), h('p.muted', `${state.player.companyName}, ${report.objects ? plural(report.objects, 'Objekt', 'Objekte') : 'noch ohne Objekt'}`)),
           h('p.story-headline', { class: report.growth < 0 ? 'bad' : '' }, h('strong', eurSigned(report.growth)), h('span', verdict)),
-          lineChart({ series: [{ name: 'Eigenkapital', color: '#1f4fa3', values: past.map((x) => x.netWorth) }], labels: past.map((x) => dateLabel(x.m)), height: 150 }),
-          h('section', h('h3', rank === 1 ? 'Du führst die Stadt an' : `Platz ${rank} von ${state.rivals.length + 1}`), standings(state, share))),
+          lineChart({ series: [{ name: 'Eigenkapital', color: '#1f4fa3', values: past.map((x) => x.netWorth) }], labels: past.map((x) => dateLabel(x.m)), height: innerHeight < 800 ? 122 : 150 }),
+          h('section', h('h3', rank === 1 ? 'Du führst die Stadt an' : `Platz ${rank} von ${state.rivals.length + 1}`), standings(state, share)),
+          h('section.note.sun.story-advice', icon('storyBulb'), h('div', h('h3', tip.title), h('p', tip.text), button(tip.label, tip.run, { small: true, kind: 'quiet' })))),
         h('div.stack', h('section', h('h3', 'Gewinn der Firma'), rows([
-          line('Mieten', get('rent')), line('Laufende Kosten', get('costs')), line('Kreditzinsen', get('interest')), line('Überziehungszinsen', get('overdraft')), line('Team', get('team')), line('Ereignisse und Prämien', get('event')), line('Gebühren und Gutachten', get('fee')), line('Gewinn aus Verkäufen', report.gain),
+          ...['rent', 'costs', 'interest', 'overdraft', 'team', 'event', 'fee'].map((k) => line(FLOWS[k], get(k))), line('Gewinn aus Verkäufen', report.gain),
           Math.abs(writeOff) >= 1 ? ['Abschreibung', eurSigned(writeOff), { tip: 'Ein Gebäude verliert auf dem Papier jedes Jahr 1,5 % seines Kaufwerts, der Grund nicht. Das kostet kein Geld, senkt aber die Steuer.' }] : null,
           [report.profit >= 0 ? 'Gewinn vor Steuer' : 'Verlust', eurSigned(report.profit), { sum: true, tone: report.profit < 0 ? 'bad' : '' }],
-          ['Körperschaftsteuer', report.tax ? eurSigned(-report.tax) : 'keine', { tip: `${pct(TAX_RATE, 0)} vom Gewinn. Verluste werden in die nächsten Jahre mitgenommen und gegengerechnet.` }]])),
-        h('section', h('h3', 'Außerdem am Konto'), rows(others.length ? others : [['Keine weiteren Buchungen', '']])),
-        h('section.note.sun.story-advice', icon('storyBulb'), h('div', h('h3', tip.title), h('p', tip.text), button(tip.label, tip.run, { small: true, kind: 'quiet' })))))),
+          ['Steuer', report.tax ? eurSigned(-report.tax) : 'keine', { tip: `${pct(TAX_RATE, 0)} vom Gewinn. Verluste werden in die nächsten Jahre mitgenommen und gegengerechnet.` }]])),
+        h('section', h('h3', 'Was am Konto passiert ist'), rows(others.length ? others : [['Keine weiteren Buchungen', '']]))))),
       h('footer.story-foot', h('span'), button(`Auf ins Jahr ${report.year + 1}`, () => close(null))));
     return onEnter(app, root, () => close(null));
   },
@@ -258,7 +260,7 @@ const gameover = {
     app.audio.play('lose');
     const saves = app.saves().filter((x) => x.meta && !(x.meta.company === state.player.companyName && x.meta.date === end)), slot = h('div.story-saves', { hidden: true }, saves.map(({ slot: id, meta }) => h('button', { type: 'button', onclick: () => { close(null); const r = app.load(id); if (!r.ok) app.toast('bad', r.error); } }, h('b', meta.company), h('span', `${meta.date}, ${meta.worth}`), h('small', id === 'auto' ? 'Automatisch gespeichert' : `Spielstand ${id}`))));
     const again = () => { const options = { scenario: state.scenario, difficulty: state.difficulty, companyName: state.player.companyName }; close(null); app.start(options); };
-    root.append(picture('house', 'empty'), heading('Konkurs'), h('p.story-text', `Im ${end}, nach ${span(sel.played(state, over.month))}, ist Schluss für ${state.player.companyName}. Drei Monate über dem Kontorahmen, und auch die Notverkäufe der Bank haben nicht gereicht.`),
+    root.append(picture('house', 'empty'), heading('Konkurs'), h('p.story-text', `Im ${end}, nach ${monthsDative(sel.played(state, over.month))}, ist Schluss für ${state.player.companyName}. Drei Monate über dem Kontorahmen, und auch die Notverkäufe der Bank haben nicht gereicht.`),
       h('div.body', h('div.story-over-cols',
         h('section', h('h3', 'Woran es lag'), h('dl.story-causes', causes(state).map(([a, b]) => [h('dt', a), h('dd', b)]))),
         h('section', h('h3', 'Dein Eigenkapital'), past.length > 2 ? lineChart({ series: [{ name: 'Eigenkapital', color: '#1f4fa3', values: past.map((x) => x.netWorth) }], labels: past.map((x) => dateLabel(x.m)), height: 150, zero: true }) : null, h('p.muted', `Am besten standst du im ${dateLabel(peak.m)} da, mit ${eur(peak.netWorth)}.`))), slot),
@@ -294,7 +296,7 @@ const STORIES = {
   inheritance: (state) => { const p = home(state); return [
     { scene: 'flat', face: 'Oma', title: 'Ein Schlüssel im Kuvert', text: `Der Notar schiebt dir ein Kuvert über den Tisch. Darin liegen ein Sparbuch und der Schlüssel zu Omas Garçonnière: ${p.address.replace(/\/Top (\d+)/, ', Top $1')}. Auf dem Zettel steht: „Mach was draus. Und lüfte.“` },
     RIVALS_BEAT,
-    { scene: 'plans', title: 'Deine erste Aufgabe: Omas Wohnung', text: 'Leer und abgewohnt bringt sie nichts. Richte sie her, dann findest du leichter Mieter und verlangst mehr.', extra: () => h('div.story-start', sign(p.address), rows([['Omas Wohnung', `${num(p.area)} m², rund ${eur(Math.round(sel.valueOf(state, p) / 1000) * 1000)} wert`], ...purse(state), ['Leerstand kostet', `${eur(sel.monthlyCosts(state, p))} im Monat`]])), label: 'Wohnung ansehen', go: (app) => app.select(p.id, { focus: true }) },
+    { scene: 'plans', title: 'Deine erste Aufgabe: Omas Wohnung', text: 'Leer bringt sie nichts, also such ihr einen Mieter. Wer vorher herrichtet, verlangt später mehr, zahlt aber zuerst.', extra: () => h('div.story-start', sign(p.address), rows([['Omas Wohnung', `${num(p.area)} m², rund ${eur(Math.round(sel.valueOf(state, p) / 1000) * 1000)} wert`], ...purse(state), ['Leerstand kostet', `${eur(sel.monthlyCosts(state, p))} im Monat`]])), label: 'Wohnung ansehen', go: (app) => app.select(p.id, { focus: true }) },
   ]; },
   selfmade: (state) => [
     { scene: 'start', title: 'Feierabend, Linie 2', text: 'Vollzeitjob, ein bissl was erspart, kein Erbe in Sicht. In der Auslage neben der Haltestelle hängen Wohnungen, und zum ersten Mal rechnest du ernsthaft nach.' },

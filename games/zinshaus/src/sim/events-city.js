@@ -18,7 +18,7 @@ export const CITY_EVENTS = [
     when(s) { const x = s.market.projects.filter((p) => p.stage === 'idle' && p.start - s.month < 16 && p.start > s.month); return x.length ? { project: pick(s, x).id, cost: small(s, 180) } : null; },
     text: () => 'Beim Heurigen setzt sich ein Beamter an deinen Tisch, bestellt nichts und seufzt. Er weiß, was bald im Gemeinderat landet. Sein Glas ist leer.',
     choices: [
-      { label: 'Eine Runde zahlen', detail: (s, c) => `${eur(c.cost)}, dann redet er`, run(s, c) { pay(s, c.cost); const def = PROJECTS[c.project]; return `„Schau dir ${DISTRICTS[def.district].name} genauer an.“ Er dreht das Glas. „${def.boost > 0 ? 'Mehr sag ich nicht.' : 'Aber kauf dort nichts.'}“`; } },
+      { label: 'Eine Runde zahlen', detail: (s, c) => `${eur(c.cost)}, dann redet er`, run(s, c) { pay(s, c.cost); const def = PROJECTS[c.project]; return `„Schau dich ${DISTRICTS[def.district].in} genauer um.“ Er dreht das Glas. „${def.boost > 0 ? 'Mehr sag ich nicht.' : 'Aber kauf dort nichts.'}“`; } },
       { label: 'Zuprosten und gehen', run() { return 'Manche Dinge will man gar nicht wissen. Zu Hause willst du es dann doch.'; } },
     ],
   },

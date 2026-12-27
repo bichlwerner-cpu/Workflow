@@ -4,9 +4,9 @@ import { sign, button, rows, meter, tag, note, lineChart, sparkline, segmented }
 import { sel } from '../sim/game.js';
 import { TEAM, DISTRICTS, PHASES, RIVALS, LEVELS, SELL_FEE, TAX_RATE, TYPES } from '../sim/constants.js';
 import { GOALS } from '../sim/goals.js';
-import { hash01 } from '../sim/rng.js';
-import { num, dateLabel, monthsLabel } from '../sim/format.js';
-import { eur, eurShort, pct, pctSigned, rentM2, tabs, avatar, section, plural, about, demandWord, IN_DISTRICT } from './panels-kit.js';
+import { clamp, hash01 } from '../sim/rng.js';
+import { num, dateLabel, monthsDative, monthsLabel } from '../sim/format.js';
+import { eur, eurShort, pct, pctSigned, rentM2, tabs, avatar, section, plural, about, demandWord, goalsNow, IN_DISTRICT } from './panels-kit.js';
 import { painter, houseRow } from './panels-trade.js';
 
 // ── Team ────────────────────────────────────────────────────────────────────
@@ -41,6 +41,8 @@ export function renderTeam(body, app) {
 
 const city = { tab: 'districts', open: null };
 const yearChange = (hist) => { const a = hist.at(-13) ?? hist[0]; return hist.at(-1) / a - 1; };
+/** Zeitraum dazu, höchstens ein Jahr. */
+const yearSpan = (hist) => (hist.length > 12 ? 'in einem Jahr' : `in ${monthsDative(hist.length - 1)}`);
 export function renderCity(body, app, params) {
   if (params?.district && city.seen !== params) Object.assign(city, { seen: params, tab: 'districts', open: params.district });
   painter(body, (redraw) => [
@@ -56,31 +58,37 @@ function districts(app, redraw) {
     return h(`section.l-district${on ? '.open' : ''}`,
       h('button.l-row', { type: 'button', 'aria-expanded': String(on), onclick: () => { city.open = on ? null : key; if (!on) app.world?.focusDistrict(key); redraw(); } },
         h('span.l-head', h('i.l-swatch', { style: { background: d.color } }), h('b', d.name)), h('b.l-price', `${eur(price)}`, h('small', ' pro m²')),
-        h('span.l-sub', demandWord(m.demand).replace(/^./, (c) => c.toUpperCase())), young ? null : h('span.l-est', sparkline(m.history, { width: 70, height: 20 }), h(`span${change > 0.005 ? '.good' : change < -0.005 ? '.bad' : ''}`, pctSigned(change)))),
+        h('span.l-sub', demandWord(m.demand).replace(/^./, (c) => c.toUpperCase())), young ? null : h('span.l-est', sparkline(m.history, { width: 70, height: 20 }), h(`span${change > 0.005 ? '.good' : change < -0.005 ? '.bad' : ''}`, pctSigned(change), h('small', ` ${yearSpan(m.history)}`)))),
       on ? h('div.l-open', h('p', d.text),
         young ? null : h('div.l-chart', lineChart({ series: [{ name: d.name, color: '#1f4fa3', values: m.history.map((x) => x * d.price) }], labels: m.history.map((_, i) => dateLabel(st.month - m.history.length + 1 + i)), height: 150, format: (v) => eur(v) })),
-        rows([['Übliche Miete in gutem Zustand', `${rentM2(d.rent * m.rent)} pro m²`], ['Obergrenze im Altbau', `${rentM2(d.regCap * st.market.capIndex)} pro m²`, { tip: 'Gesetzlicher Richtwert samt Lagezuschlag, für Häuser von vor 1945 in gutem Zustand.' }], ['Leerstand', pct(empty / Math.max(1, units), 0)], young ? null : [m.history.length > 12 ? 'Preise in den letzten 12 Monaten' : 'Preise seit Spielbeginn', signedPct(change)], own ? ['Deine Objekte hier', num(own)] : null]),
+        rows([['Übliche Miete in gutem Zustand', `${rentM2(d.rent * m.rent)} pro m²`], ['Obergrenze im Altbau', `${rentM2(d.regCap * st.market.capIndex)} pro m²`, { tip: 'Gesetzlicher Richtwert samt Lagezuschlag, für Häuser von vor 1945 in gutem Zustand.' }], ['Leerstand', pct(empty / Math.max(1, units), 0)], young ? null : [`Preise ${yearSpan(m.history)}`, signedPct(change)], own ? ['Deine Objekte hier', num(own)] : null]),
         pr.length ? note(pr.map((x) => `${x.name}: ${x.stage === 'rumor' ? 'wird gerade beraten' : `im Bau, ${pct(x.progress, 0)} fertig`}.`).join(' ')) : null,
         h('div.row.wrap', button(offers ? `${plural(offers, 'Angebot', 'Angebote')} ansehen` : 'Kein Angebot', () => app.openPanel('market', { district: key }), { small: true, kind: 'quiet', icon: 'market', reason: offers ? null : 'Hier steht gerade nichts zum Verkauf.' }), button('Zeigen', () => app.world?.focusDistrict(key), { small: true, kind: 'quiet', icon: 'pPin' }))) : null);
   }));
 }
 const signedPct = (x) => h(`span.${x >= 0 ? 'good' : 'bad'}`, pctSigned(x));
 
+/** Aussicht einer Abstimmung in Worten; die genaue Zahl kennt nur die Analystin. */
+const oddsWord = (x) => (x < 0.2 ? 'sehr unwahrscheinlich' : x < 0.4 ? 'eher unwahrscheinlich' : x < 0.6 ? 'offen' : x < 0.8 ? 'eher wahrscheinlich' : 'so gut wie beschlossen');
+const LOBBY = 0.15;
 const STAGE = { rumor: ['wird beraten', 'sun'], building: ['im Bau', ''], done: ['fertig', 'good'], rejected: ['abgelehnt', 'bad'] };
 function projects(app) {
   const st = app.state, list = sel.projects(st).sort((a, b) => Object.keys(STAGE).indexOf(a.stage) - Object.keys(STAGE).indexOf(b.stage)), analyst = !!st.player.team.analyst, cost = 60_000 * st.market.cpi;
   if (!list.length) return [h('p.empty', 'Im Gemeinderat ist es ruhig. Sobald ein Projekt im Gespräch ist, steht es hier und in der Zeitung.')];
   return list.map((x) => {
     const good = x.boost > 0, where = DISTRICTS[x.district].name, side = Object.keys(x.side).map((k) => DISTRICTS[k].name);
-    const lobby = (against) => app.act('lobby', { projectId: x.id, against }), reason = st.player.level < 5 ? 'Einfluss im Gemeinderat hast du ab Stufe 5.' : st.player.cash < cost ? 'Dafür fehlt dir das Geld.' : Math.abs(x.support) >= 0.3 ? 'Mehr Einfluss geht nicht.' : null;
+    const lobby = (against) => app.act('lobby', { projectId: x.id, against }), odds = (shift = 0) => clamp(x.chance + x.support + shift, 0.05, 0.97), say = (o) => (analyst ? pct(o, 0) : oddsWord(o));
+    const effect = (against) => { const a = odds(), b = odds(against ? -LOBBY : LOBBY); return `Aussicht danach: ${say(b)}${say(a) === say(b) ? ', nur etwas ' + (against ? 'schlechter' : 'besser') : ''}`; };
+    const reason = st.player.level < 5 ? 'Einfluss im Gemeinderat hast du ab Stufe 5.' : st.player.cash < cost ? 'Dafür fehlt dir das Geld.' : Math.abs(x.support) >= 0.3 ? 'Mehr Einfluss geht nicht.' : null;
     return h('section.l-card',
       h('div.row.between', h('h4', x.name), tag(...STAGE[x.stage])),
       h('p', x.stage === 'rejected' ? `${where} muss ohne auskommen.` : `${good ? 'Hebt' : 'Drückt'} die Preise ${IN_DISTRICT[x.district]}${side.length ? `, etwas auch in: ${side.join(', ')}` : ''}.${analyst && x.stage !== 'done' ? ` Jonas Riedl rechnet mit ${pctSigned(x.boost, 0)} bis zur Fertigstellung.` : ''}`),
       x.stage === 'building' ? [meter(x.progress), h('p.k-line', `${pct(x.progress, 0)} fertig`, h('span', `noch rund ${monthsLabel(Math.max(1, Math.round((1 - x.progress) * x.months)))}`))] : null,
       x.stage === 'rumor' ? [
-        h('p.k-line', 'Entscheidung', h('span', analyst ? `${dateLabel(x.decide)}, Chance ${pct(Math.min(0.97, Math.max(0.05, x.chance + x.support)), 0)}` : 'in den nächsten Monaten')),
-        x.support ? h('p.k-line', 'Dein Einfluss', h('span', `${pctSigned(x.support, 0)}-Punkte`)) : null,
-        h('div.row.wrap', button('Dafür werben', () => lobby(false), { small: true, kind: 'quiet', reason, tip: `Kostet ${eur(cost)} und hebt die Chance um 15 Prozentpunkte.` }), button('Dagegen werben', () => lobby(true), { small: true, kind: 'quiet', reason, tip: `Kostet ${eur(cost)} und senkt die Chance um 15 Prozentpunkte.` })),
+        h('p.k-line', 'Entscheidung', h('span', analyst ? dateLabel(x.decide) : 'in den nächsten Monaten')),
+        h('p.k-line', 'Aussicht auf ein Ja', h('span', { tip: analyst ? null : 'Eine Marktanalyse nennt dir die Chance auf den Prozentpunkt genau.' }, `${analyst ? `${pct(odds(), 0)}, ` : ''}${oddsWord(odds())}`)),
+        x.support ? h('p.k-line', 'Dein Einfluss', h('span', `${x.support > 0 ? '+' : '−'}${Math.round(Math.abs(x.support) * 100)} Prozentpunkte`)) : null,
+        h('div.l-lobby', [['Dafür werben', false], ['Dagegen werben', true]].map(([label, against]) => [button(label, () => lobby(against), { small: true, kind: 'quiet', reason, tip: `Kostet ${eur(cost)} und ${against ? 'senkt' : 'hebt'} die Chance um 15 Prozentpunkte.` }), h('small', effect(against))])),
         h('small', reason ?? `Jede Kampagne kostet ${eur(cost)} und verschiebt die Chance um 15 Prozentpunkte.`)] : null);
   });
 }
@@ -175,7 +183,7 @@ function engraving(n) {
 const money = (g, x) => (g.value[1] >= 1000 ? eurShort(x) : num(x));
 export function renderGoals(body, app) {
   const st = app.state, done = st.goals.done, worth = sel.netWorth(st), level = st.player.level, next = sel.nextLevel(st), prize = st.scenario === 'sandbox' ? () => null : (g) => h('small', g.reward ? `Prämie ${eur(g.reward)}` : '');
-  const guide = GOALS.filter((g) => g.kind === 'guide'), current = guide.find((g) => done[g.id] === undefined), milestones = GOALS.filter((g) => g.kind === 'milestone').map((g) => ({ ...g, value: g.progress(st) })).sort((a, b) => (done[a.id] === undefined ? 0 : 1) - (done[b.id] === undefined ? 0 : 1) || b.value[0] / b.value[1] - a.value[0] / a.value[1]);
+  const guide = GOALS.filter((g) => g.kind === 'guide'), now = goalsNow(st)[0], current = guide.find((g) => g.id === now?.id), milestones = GOALS.filter((g) => g.kind === 'milestone').map((g) => ({ ...g, value: g.progress(st) })).sort((a, b) => (done[a.id] === undefined ? 0 : 1) - (done[b.id] === undefined ? 0 : 1) || b.value[0] / b.value[1] - a.value[0] / a.value[1]);
   painter(body, () => [
     h('div.l-level', h('b.sign-no', level), h('div.grow', h('h3', LEVELS[level - 1].name), next ? [meter(Math.max(0, worth - LEVELS[level - 1].worth) / (next.worth - LEVELS[level - 1].worth), 'sun'), h('p.k-line', `${eurShort(worth)} Eigenkapital`, h('span', `${next.name} ab ${eurShort(next.worth)}`))] : h('p', 'Du hast alles erreicht, was Marienbruck zu bieten hat.'))),
     current ? section('Erste Schritte', h('ol.l-goals', guide.map((g) => { const ok = done[g.id] !== undefined, [a, b] = g.progress(st); return h(`li${ok ? '.done' : g === current ? '.now' : ''}`, icon(ok ? 'check' : g === current ? 'right' : 'pOpen'), h('div.grow', h('b', g.title), g === current ? [h('p', g.text), b > 1 ? [meter(a / b), h('small', `${eur(a)} von ${eur(b)}`)] : null] : null), ok ? null : prize(g)); }))) : null,

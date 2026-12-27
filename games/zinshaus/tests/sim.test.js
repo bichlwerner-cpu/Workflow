@@ -4,7 +4,15 @@ import assert from 'node:assert/strict';
 import { newGame, advanceMonth, act, sel, serialize, deserialize } from '../src/sim/game.js';
 import { makeRng } from '../src/sim/rng.js';
 import { triggerEvent, stepEvents } from '../src/sim/events.js';
-import { announceAuction } from '../src/sim/deals.js';
+import { EVENTS } from '../src/sim/events-content.js';
+import { announceAuction, auctionMaxBid } from '../src/sim/deals.js';
+import { stepRivals, handOver } from '../src/sim/rivals.js';
+import { taxableProfit } from '../src/sim/bank.js';
+import { valueOf, razeCost, typeName } from '../src/sim/property.js';
+import { stepMarket } from '../src/sim/market.js';
+import { stepTenants } from '../src/sim/tenants.js';
+import { DISTRICTS, WORKS } from '../src/sim/constants.js';
+import { monthsDative } from '../src/sim/format.js';
 import { fillListings } from '../src/sim/market.js';
 import { BOTS, playGame } from './bots.mjs';
 
@@ -291,4 +299,191 @@ test('Spielbeginn im April, alte Spielstände ab Jänner bleiben gültig', () =>
   const old = JSON.parse(serialize(s)); delete old.begun; old.month = 7;
   assert.equal(sel.played(deserialize(JSON.stringify(old))), 7);
   run(s, 9); assert.equal(s.player.years.length, 1); assert.equal(s.player.years[0].year, 2027);
+});
+
+/** Monat eines Teilschritts vorbereiten, wie advanceMonth es tut. */
+const fresh = (s) => { s.month++; s.fresh = { news: [], notices: [] }; return s.fresh; };
+const talkTo = (s, motive) => { const l = listed(s, (p) => p.type !== 'plot'); l.motive = motive; ok(act.openTalk(s, { listingId: l.id })); return l; };
+
+test('Eigenkapital der Konkurrenz stimmt auch im Kaufmonat', () => {
+  for (let seed = 1; seed <= 4; seed++) {
+    const s = sandbox(seed); let bought = 0;
+    for (let i = 0; i < 48; i++) {
+      advanceMonth(s); fresh(s);
+      const count = () => Object.values(s.properties).filter((p) => s.rivals.some((r) => r.id === p.owner)).length, before = count();
+      stepRivals(s); bought += count() !== before ? 1 : 0;
+      for (const r of s.rivals) if (!r.bankrupt) near(r.history.at(-1), sel.rivalWorth(s, r), 1);
+    }
+    assert.ok(bought > 3, 'es muss gekauft worden sein');
+  }
+});
+
+test('Übernahme: laufende Sanierungen der Firma laufen weiter', () => {
+  const s = sandbox(3), r = s.rivals[0], p = Object.values(s.properties).find((x) => x.owner === r.id && x.type !== 'plot' && !x.construction);
+  p.works = { kind: 'facade', contractor: 'solid', name: 'Fassade', monthsTotal: 4, monthsDone: 1, cost: 1e5, paid: 1e5, atticArea: 0, delayed: 0 };
+  handOver(s, r, sel.takeoverQuote(s, r.id)); assert.equal(p.owner, 'player'); assert.equal(p.works?.paid, 1e5);
+});
+
+test('Baustelle zählt mit dem bezahlten Geld, aber nicht als Sicherheit für den Baukredit', () => {
+  const s = sandbox(4), p = Object.values(s.properties).find((x) => x.type === 'plot'); s.player.cash = 4e7;
+  const offers = () => sel.loanOffers(s, { propertyId: p.id, purpose: 'build', price: 2e6 }).map((o) => o.max);
+  const ground = valueOf(s, p), max = offers(), site = (paid, monthsDone) => { p.construction = { cost: 2e6, paid, monthsDone, monthsTotal: 20 }; };
+  site(1e6, 0); near(valueOf(s, p), ground + 1e6); assert.deepEqual(offers(), max);
+  site(1e6, 15); near(valueOf(s, p), ground + 1.5e6); assert.deepEqual(offers(), max);
+  site(undefined, 10); near(valueOf(s, p), ground + 1e6); // alte Spielstände ohne paid
+});
+
+test('Jahresbericht: alle Felder zusammen ergeben die Änderung am Konto, die Steuer bleibt gleich', () => {
+  let years = 0, acquire = 0;
+  for (const [bot, seed] of [['mixed', 31], ['flipper', 32], ['gambler', 33]]) {
+    let start = null;
+    playGame(bot, { seed, years: 15, onMonth: (s, rep) => {
+      const open = s.player.cash - Object.values(s.player.year).reduce((a, x) => a + x, 0); // Kontostand beim Jahreswechsel
+      if (rep.yearReport && !s.over) {
+        const { flows } = rep.yearReport;
+        if (start != null) { near(open - start, Object.values(flows).reduce((a, x) => a + x, 0), 3); years++; }
+        start = open; if (flows.acquire < 0) acquire++;
+        assert.ok(!(flows.acquire > 0));
+      }
+    } });
+  }
+  assert.ok(years > 25 && acquire > 5, `${years} Jahre, ${acquire} mit Nebenkosten`);
+  const s = sandbox(3), l = listed(s, (p) => p.type === 'condo'), before = taxableProfit(s), costs = s.player.year.fee ?? 0;
+  const { quote } = buy(s, l); near(s.player.year.acquire, -quote.costSum); near(s.player.year.fee ?? 0, costs); near(taxableProfit(s), before);
+});
+
+test('Verhandelt zählt nur, was am Tisch herausgeholt wurde', () => {
+  const s = sandbox(5); s.player.cash = 5e7;
+  const [a, b] = s.listings.filter((l) => s.properties[l.propertyId].type !== 'plot');
+  a.firstAsk = Math.round(a.ask * 1.2); // früher teurer, der Nachlass stand schon im Inserat
+  assert.equal(act.offer(s, { listingId: a.id, price: a.ask }).status, 'accepted'); assert.equal(s.player.stats.haggled, 0);
+  assert.equal(a.talk.startAsk, a.ask);
+  act.openTalk(s, { listingId: b.id }); b.talk.ask = b.talk.reserve = Math.round(b.ask * 0.9);
+  assert.equal(act.offer(s, { listingId: b.id, price: b.talk.ask }).status, 'accepted'); assert.equal(s.player.stats.haggled, 1);
+});
+
+test('Verhandlung: wer sich nicht bewegt, kommt schlechter weg; Argumente können danebengehen', () => {
+  const yes = { again: 0, better: 0 }, hit = { fits: 0, wrong: 0 }, n = 250;
+  for (let seed = 1; seed <= n; seed++) {
+    const at = (motive) => { const s = sandbox(seed), l = talkTo(s, motive); Object.assign(l.talk, { patience: 6, mood: 60, reserve: Math.round(l.ask * 0.9) }); return { s, l, offer: (x) => act.offer(s, { listingId: l.id, price: Math.round(l.ask * x) }) }; };
+    for (const [key, second] of [['again', 0.92], ['better', 0.95]]) {
+      const { l, offer } = at('heirs'); if (offer(0.92).status === 'accepted') continue;
+      const { mood, patience } = l.talk, r = offer(second);
+      if (r.status === 'accepted') yes[key]++; else if (key === 'again') assert.ok(l.talk.mood < mood && l.talk.patience <= patience - 2);
+    }
+    for (const [key, argument] of [['fits', 'personal'], ['wrong', 'fast']]) {
+      const { s, l } = at('sentimental'), { mood, patience, reserve } = l.talk, r = ok(act.argue(s, { listingId: l.id, argument }));
+      if (r.good) { hit[key]++; assert.ok(l.talk.reserve < reserve && l.talk.patience === patience); } else assert.ok(l.talk.mood <= mood - 6 && l.talk.patience === patience - 1 && l.talk.reserve === reserve);
+    }
+  }
+  assert.ok(yes.again * 2 < yes.better, JSON.stringify(yes));
+  assert.ok(hit.fits > n * 0.7 && hit.fits < n && hit.wrong > 0 && hit.wrong < n * 0.3, JSON.stringify(hit));
+});
+
+test('Versteigerung: aussichtslose Anmeldung wird begründet abgelehnt', () => {
+  const s = sandbox(1); while (!s.auctions.length) advanceMonth(s);
+  const a = s.auctions[0]; s.player.cash = 5e7; assert.equal(sel.auctionHurdle(s, a), null);
+  s.player.cash = a.vadium + 100; a.minBid = auctionMaxBid(s, a) + 1000;
+  const why = sel.auctionHurdle(s, a); assert.match(why, /geringste Gebot/);
+  const r = act.registerAuction(s, { auctionId: a.id }); assert.equal(r.ok, false); assert.equal(r.error, why); assert.equal(s.player.cash, a.vadium + 100);
+});
+
+test('Versteigerung: der erste leistbare Termin kommt bald nach Stufe 2, die meisten sind leistbar', () => {
+  let all = 0, fine = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const s = newGame({ seed }); s.player.cash = 60_000; s.player.level = 2; const seen = new Set(); let first = null;
+    for (let m = 1; m <= 30; m++) {
+      advanceMonth(s); s.player.level = 2; s.player.cash = Math.max(s.player.cash, 60_000);
+      for (const a of s.auctions) if (!seen.has(a.id)) { seen.add(a.id); all++; if (sel.auctionMaxBid(s, a) >= a.appraisal * 0.82) { fine++; first ??= a.month - s.month + m; } }
+    }
+    assert.ok(first <= 4, `Startwert ${seed}: erst nach ${first} Monaten`);
+  }
+  assert.ok(fine / all > 0.6, `${fine} von ${all}`);
+});
+
+/** Ereignis so auslösen, wie es das Spiel täte: nur wenn die Bedingung passt. */
+const offered = (s, id) => { const ctx = EVENTS.find((e) => e.id === id).when(s); return ctx ? triggerEvent(s, id, ctx) : null; };
+
+test('Restposten: nur Material, das in ein eigenes Haus passt', () => {
+  const kinds = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const s = sandbox(seed); s.player.level = 2;
+    const { p } = buy(s, listed(s, (x) => x.type === 'condo' && !x.occupied)); // Fassade und Dämmung gehen hier nicht
+    p.energy = 0; p.condition = 40;
+    const e = offered(s, 'contractor-surplus'); if (!e) continue;
+    const { kind } = e.ctx, d = sel.describeEvent(s, e); kinds.add(kind);
+    assert.ok(d.text.includes(WORKS[kind].name)); if (kind !== 'bath') assert.doesNotMatch(d.title + d.text, /Badewanne/);
+    assert.deepEqual(sel.worksQuote(s, p, kind).blocked, []);
+  }
+  assert.deepEqual([...kinds], ['bath']);
+});
+
+test('Notariat nennt Art, Größe und Schätzwert vor dem Zahlen', () => {
+  let n = 0;
+  for (let seed = 1; seed <= 10; seed++) { const s = sandbox(seed), e = offered(s, 'notary-tip'); if (!e) continue; n++; assert.match(sel.describeEvent(s, e).text, /[\d.]+ m², grob geschätzt €\s?[\d.]+/); }
+  assert.ok(n);
+});
+
+test('Konkurrenz meldet sich nur bei Häusern, die den Spieler angehen', () => {
+  let heard = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    const s = sandbox(seed);
+    for (let m = 0; m < 60; m++) heard += advanceMonth(s).notices.filter((x) => /Bieterrunde|hat .+ gekauft\./.test(x.text)).length;
+  }
+  assert.equal(heard, 0);
+  for (let seed = 1; seed <= 3; seed++) {
+    const s = sandbox(seed);
+    for (let m = 0; m < 60; m++) { s.watch = s.listings.map((l) => l.propertyId); heard += advanceMonth(s).notices.filter((x) => /Bieterrunde|hat .+ gekauft\./.test(x.text)).length; }
+  }
+  assert.ok(heard > 0);
+});
+
+test('Leer verkauft bringt nur wenig mehr, Abriss allein nie Gewinn', () => {
+  const s = sandbox(2), c = Object.values(s.properties).find((p) => p.type === 'condo');
+  const empty = valueOf(s, { ...c, occupied: 0 }), let_ = valueOf(s, { ...c, occupied: 1 }); assert.ok(empty > let_ && empty < let_ * 1.04);
+  for (let i = 0; i < 4; i++) {
+    for (const p of Object.values(s.properties)) {
+      if (['plot', 'condo', 'shop'].includes(p.type) || p.protected || p.construction) continue;
+      for (const occupied of [0, p.units]) { const q = { ...p, occupied }; assert.ok(valueOf(s, { ...q, type: 'plot' }) - razeCost(s, q) <= valueOf(s, q) + 1, `${p.type} ${p.address}`); }
+    }
+    run(s, 60);
+  }
+});
+
+test('Mietniveau: über 15 Jahre lohnt sich Marktmiete bis leicht darüber, nicht das Maximum', () => {
+  const levels = [0.9, 1, 1.1, 1.2, 1.3];
+  for (const type of ['condo', 'shop', 'hall']) {
+    const sum = levels.map(() => 0);
+    for (let seed = 1; seed <= 25; seed++) {
+      const s = sandbox(seed), one = Object.values(s.properties).find((p) => p.type === type && !p.regulated);
+      const list = levels.map((rentLevel, i) => { const q = { ...structuredClone(one), id: `T${i}`, owner: 'player', rentLevel, condition: 72, defects: [], occupied: 0, tenant: null, applicants: [], total: 0 }; s.properties[q.id] = q; return q; });
+      for (let m = 0; m < 180; m++) {
+        fresh(s); stepMarket(s); s.player.reputation = 55;
+        for (const q of list) {
+          q.condition = 72; if (q.occupied) continue;
+          act.advertise(s, { propertyId: q.id }); const best = [...q.applicants].sort((a, b) => b.rent - a.rent)[0]; if (best) act.acceptTenant(s, { propertyId: q.id, applicantId: best.id });
+        }
+        stepTenants(s); s.notices.length = 0;
+      }
+      list.forEach((q, i) => { sum[i] += q.total; });
+    }
+    const best = levels[sum.indexOf(Math.max(...sum))]; assert.ok(best >= 1 && best <= 1.1, `${type}: bestes Niveau ${best}, ${sum.map(Math.round)}`);
+    assert.ok(sum[4] < sum[2] * 0.85, `${type}: 1,3 bringt fast so viel wie 1,1`);
+  }
+});
+
+test('Texte: Fälle, Vorwörter und Namen', () => {
+  assert.deepEqual([1, 3, 24, 27].map(monthsDative).map((x) => x.replace(/\s/g, ' ')), ['1 Monat', '3 Monaten', '2 Jahren', '2 Jahren']);
+  for (const d of Object.values(DISTRICTS)) assert.match(d.in, /^(in|im|an) /);
+  const bad = /\.\.|undefined|NaN|\bin (Bahnhofsviertel|Altstadt|Südfeld|Josefigrund|Donaulände|Gewerbepark)|\b1 (Monaten|Objekte)\b|Körperschaftsteuer/, texts = new Set();
+  for (const bot of ['mixed', 'clueless']) playGame(bot, { seed: 77, scenario: 'sandbox', years: 20, onMonth: (s, rep) => {
+    for (const n of rep.news) texts.add(`${n.headline} | ${n.body}`); for (const n of rep.notices) texts.add(n.text);
+    for (const r of s.rivals) texts.add(sel.rivalPlans(s, r).text);
+    for (const e of s.events.active) { const d = sel.describeEvent(s, e); texts.add(`${d.title} | ${d.text}`); }
+  } });
+  assert.ok(texts.size > 200); for (const t of texts) assert.doesNotMatch(t, bad);
+  const s = sandbox(4); s.player.level = 7; s.player.cash = 5e7;
+  const { p } = buy(s, listed(s, (x) => x.type === 'plot')), key = ['rowhouses', 'housing', 'office'].find((k) => !sel.buildQuote(s, p, k).blocked.length), q = sel.buildQuote(s, p, key);
+  ok(act.build(s, { propertyId: p.id, building: key })); for (let i = 0; i < 60 && p.construction; i++) advanceMonth(s);
+  assert.equal(typeName(p), q.name, 'heißt nach der Fertigstellung wie auf dem Bauplan');
 });

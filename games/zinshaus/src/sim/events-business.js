@@ -1,12 +1,13 @@
 /** Ereignisse aus Markt, Bank, Büro und Konkurrenz. Aufbau siehe events.js, Werkzeug siehe events-kit.js. */
 import { pick, range, clamp } from './rng.js';
 import { annuity, loanRate, netWorth, totalDebt, repayLoan, assetValue } from './bank.js';
-import { valueOf, monthlyRent } from './property.js';
+import { valueOf, monthlyRent, estimate } from './property.js';
+import { worksQuote } from './works.js';
 import { createListing, forecast, marketIndex } from './market.js';
 import { sellProperty } from './deals.js';
-import { eur, pct } from './format.js';
+import { eur, num, pct, monthsDative } from './format.js';
 import { addNews } from './news.js';
-import { DISTRICTS, PHASES, START_YEAR, WORKS } from './constants.js';
+import { DISTRICTS, PHASES, START_YEAR, TYPES, WORKS } from './constants.js';
 import { props, one, P, whole, isHome, where, Where, firm, small, pay, gain, canPay, canSell, rep, credit, mood, cond, leave, later, raise, luck, odds, legal, legalHint } from './events-kit.js';
 
 const seen = (s, p) => valueOf(s, p, { known: false });
@@ -30,6 +31,16 @@ function quietOffer(s, p, ask, reserve, seller, motive = 'heirs') {
   s.listings.push(l);
 }
 
+/** Restposten je Maßnahme: So sieht das Lager aus. */
+const STOCK = {
+  bath: { title: 'Ein Lager voller Badewannen', text: 'Badewannen, Becken, Armaturen, alles in einer Farbe, die im Katalog „Champagner“ heißt.', light: 'In Tageslicht ist Champagner beige.', dream: 'Badewannen' },
+  heating: { title: 'Dreißig Wärmepumpen, leicht verstaubt', text: 'Wärmepumpen, Regler und Rohre, originalverpackt, mit einer Anleitung auf Finnisch.', light: 'Eine davon brummt schon, obwohl sie nirgends angesteckt ist.', dream: 'finnischen Anleitungen' },
+  insulation: { title: 'Dämmplatten bis unter die Decke', text: 'Dämmplatten und Fenster, gestapelt wie Tortenstücke, dazwischen ein schmaler Gang für schlanke Kundschaft.', light: 'Es ist die wärmste der Stadt.', dream: 'einem sehr leisen Haus' },
+  facade: { title: 'Zwölf Paletten Fassadenfarbe', text: 'Putz, Farbe und Gerüstnetze. Der Farbton heißt „Kaisergelb“, der Kaiser wurde nicht gefragt.', light: 'Ein Kübel ist ausgelaufen. Die Einfahrt ist jetzt auch Kaisergelb.', dream: 'gelben Häusern' },
+};
+/** Hat der Spieler ein Objekt, bei dem diese Arbeit bald möglich ist und etwas bringt? Baustelle und Verkaufsinserat gehen vorbei, alles andere nicht. */
+const useful = (s, kind) => props(s).some((p) => { const q = worksQuote(s, { ...p, works: null, sale: null }, kind); return !q.blocked.length && q.valueAfter - q.valueNow + (q.rentAfter - q.rentNow) * 60 > q.net * 0.3; });
+
 const MARKET_EVENTS = [
   {
     id: 'bank-fix', title: 'Die Bank bietet Ruhe an', category: 'market', weight: 2.2, cooldown: 24,
@@ -44,20 +55,20 @@ const MARKET_EVENTS = [
   {
     id: 'notary-tip', title: 'Eine Verlassenschaft, noch warm', category: 'market', weight: 2.2, cooldown: 20,
     when(s) { const p = quietHouse(s, 'private', 0.3, s.player.level < 3 ? 1.6 : 2.4); return p && { propertyId: p.id, foreign: true, cost: small(s, 600) }; },
-    text: (s, c) => { const p = P(s, c); return `Notarin Dr. Theresa Lechner ruft an, bevor sie den Makler anruft. Für ${p.address} (${DISTRICTS[p.district].name}) gibt es Erben in drei Ländern, die sich nur in einem einig sind: Es soll schnell gehen.`; },
+    text: (s, c) => { const p = P(s, c); return `Notarin Dr. Theresa Lechner ruft an, bevor sie den Makler anruft. Für ${p.address} gibt es Erben in drei Ländern, die sich nur in einem einig sind: Es soll schnell gehen. ${TYPES[p.type].name} ${DISTRICTS[p.district].in}, ${num(p.area)} m², grob geschätzt ${eur(Math.round(estimate(s, p).mid / 5000) * 5000)}.`; },
     choices: [
       { label: 'Vor allen anderen besichtigen', detail: (s, c) => `${eur(c.cost)} für die Akte, zwei Monate Vorsprung`, run(s, c) { const p = P(s, c); if (p.owner !== 'private' || taken(s, p)) return 'Du bist zu spät. Der dritte Erbe hat einen Schwager.'; pay(s, c.cost); p.inspected = Math.max(1, p.inspected); quietOffer(s, p, 0.95, 0.82, 'Erbengemeinschaft Lechner'); return `Das Inserat für ${p.address} siehst nur du. Verlangt wird weniger als der Schätzwert, und es ist noch Luft.`; } },
       { label: 'Diesmal nicht', run() { return 'Sie legt auf und wählt schon die nächste Nummer. Du hörst es piepsen.'; } },
     ],
   },
   {
-    id: 'contractor-surplus', title: 'Ein Lager voller Badewannen', category: 'market', weight: 1.8, cooldown: 34, minLevel: 2,
-    when(s) { if (s.flags.materials) return null; const kind = pick(s, ['bath', 'heating', 'insulation', 'facade']); return { kind, cost: firm(s, 0.006, 1800, 40_000) }; },
-    text: (s, c) => `Ein Großhändler sperrt zu und verkauft sein Lager palettenweise. Es gibt genau das, was man für „${WORKS[c.kind].name}“ braucht, in einer Farbe, die im Katalog „Champagner“ heißt.`,
+    id: 'contractor-surplus', title: (s, c) => STOCK[c.kind].title, category: 'market', weight: 1.8, cooldown: 34, minLevel: 2,
+    when(s) { if (s.flags.materials) return null; const kinds = Object.keys(STOCK).filter((k) => useful(s, k)); return kinds.length ? { kind: pick(s, kinds), cost: firm(s, 0.006, 1800, 40_000) } : null; },
+    text: (s, c) => `Ein Großhändler sperrt zu und verkauft sein Lager palettenweise. ${STOCK[c.kind].text} Für „${WORKS[c.kind].name}“ wäre alles da.`,
     choices: [
-      { label: 'Die ganze Palette', detail: (s, c) => `${eur(c.cost)}, dreimal 30 % Rabatt auf „${WORKS[c.kind].name}“`, need: canPay(), run(s, c) { pay(s, c.cost); s.flags.materials = { kind: c.kind, uses: 3, off: 0.3 }; return 'Es steht jetzt alles in einer Garage. In Tageslicht ist Champagner beige.'; } },
+      { label: 'Die ganze Palette', detail: (s, c) => `${eur(c.cost)}, dreimal 30 % Rabatt auf „${WORKS[c.kind].name}“`, need: canPay(), run(s, c) { pay(s, c.cost); s.flags.materials = { kind: c.kind, uses: 3, off: 0.3 }; return `Es steht jetzt alles in einer Garage. ${STOCK[c.kind].light}`; } },
       { label: 'Nur was in den Bus passt', detail: (s, c) => `${eur(c.cost * 0.35)}, einmal 25 % Rabatt`, need: canPay('cost', 0.35), run(s, c) { pay(s, c.cost * 0.35); s.flags.materials = { kind: c.kind, uses: 1, off: 0.25 }; return 'Der Bus fährt mit dem Heck fast am Boden. Der Händler winkt sehr lange.'; } },
-      { label: 'Kein Bedarf', run() { return 'Am Abend träumst du von Badewannen.'; } },
+      { label: 'Kein Bedarf', run(s, c) { return `Am Abend träumst du von ${STOCK[c.kind].dream}.`; } },
     ],
   },
   {
@@ -103,7 +114,7 @@ const MARKET_EVENTS = [
     when: (s) => ({ cost: small(s, 1490) }),
     text: () => 'Ein Mann mit sehr weißen Zähnen lädt in den Festsaal vom Hotel Central: „Immobilien ohne Eigenkapital, das System, das dir deine Bank verschweigt“. Parkplatz und Obstkorb sind inkludiert.',
     choices: [
-      { label: 'Buchen', detail: (s, c) => `${eur(c.cost)}, vielleicht lernt man ja etwas`, need: canPay(), run(s, c) { pay(s, c.cost); if (luck(s, 0.35)) { const f = forecast(s); return `Das System war Unsinn. Aber in der Pause sagt eine alte Bankerin beim Obstkorb: „${PHASES[f.next].name}, in etwa ${f.months} Monaten. Und nehmen Sie eine Banane, die sind bezahlt.“`; } return 'Das System lautet: anderen Leuten Seminare verkaufen. Immerhin ist es ehrlich gemeint.'; } },
+      { label: 'Buchen', detail: (s, c) => `${eur(c.cost)}, vielleicht lernt man ja etwas`, need: canPay(), run(s, c) { pay(s, c.cost); if (luck(s, 0.35)) { const f = forecast(s); return `Das System war Unsinn. Aber in der Pause sagt eine alte Bankerin beim Obstkorb: „${PHASES[f.next].name}, in etwa ${monthsDative(f.months)}. Und nehmen Sie eine Banane, die sind bezahlt.“`; } return 'Das System lautet: anderen Leuten Seminare verkaufen. Immerhin ist es ehrlich gemeint.'; } },
       { label: 'Nur zum Buffet', detail: () => odds(0.7), run(s) { if (luck(s, 0.7)) return 'Drei Lachsbrötchen und ein Gespräch mit einem Tischler, der gut und günstig ist. Mehr hat das Seminar auch nicht gebracht.'; rep(s, -1); return 'Du wirst als „erster Mutiger“ auf die Bühne geholt. Mit Lachs in der Hand.'; } },
       { label: 'Dem Konsumentenschutz melden', detail: () => 'gut für den Ruf', run(s) { rep(s, 3); addNews(s, ['Weiße Zähne, leere Versprechen', 'Der Konsumentenschutz stoppt ein Immobilienseminar. Der Veranstalter ist jetzt Atemtrainer.', 'neutral']); return 'Zwei Wochen später ist die Webseite weg und der Mann ist Atemtrainer.'; } },
     ],
@@ -184,14 +195,14 @@ const OFFICE_EVENTS = [
     when: (s) => (s.player.team.analyst ? { cost: firm(s, 0.002, 3000, 40_000) } : null),
     text: () => 'Jonas Riedl hat zwei Nächte nicht geschlafen und ein Modell gebaut, das den Markt vorhersagt. Es sagt „Orangensaft“. Jonas meint, es brauche nur bessere Daten. Und Orangensaft, für ihn.',
     choices: [
-      { label: 'Daten kaufen', detail: (s, c) => eur(c.cost), need: canPay(), run(s, c) { pay(s, c.cost); const f = forecast(s), best = s.market.projects.some((p) => p.stage === 'rumor'); return `Das Modell hustet und wird konkret: „${PHASES[f.next].name} in etwa ${f.months} Monaten. Leitzins dann eher ${pct(f.rateTarget, 1)}.“${best ? ' Außerdem empfiehlt es, die Gerüchte aus dem Rathaus ernst zu nehmen.' : ''}`; } },
+      { label: 'Daten kaufen', detail: (s, c) => eur(c.cost), need: canPay(), run(s, c) { pay(s, c.cost); const f = forecast(s), best = s.market.projects.some((p) => p.stage === 'rumor'); return `Das Modell hustet und wird konkret: „${PHASES[f.next].name} in etwa ${monthsDative(f.months)}. Leitzins dann eher ${pct(f.rateTarget, 1)}.“${best ? ' Außerdem empfiehlt es, die Gerüchte aus dem Rathaus ernst zu nehmen.' : ''}`; } },
       { label: 'Jonas heimschicken', detail: () => 'schlafen hilft', run(s) { raise(s, 'analyst', -0.03); return 'Am nächsten Tag findet er den Fehler: eine Einkaufsliste in Zeile vier.'; } },
     ],
   },
   {
     id: 'new-rooms', title: 'Das Büro ist eine Küche', category: 'office', weight: 1.6, once: true, minLevel: 3,
     when: (s) => (Object.keys(s.player.team).length >= 2 ? { cost: firm(s, 0.025, 18_000, 160_000) } : null),
-    text: () => 'Eure Besprechungen finden am Herd statt, und der Notar hat sich beim letzten Mal in die Butter gesetzt. Es gibt zwei Angebote: eine Beletage in der Altstadt mit Stuck und ein Souterrain in Südfeld mit Heizkörper.',
+    text: () => 'Eure Besprechungen finden am Herd statt, und der Notar hat sich beim letzten Mal in die Butter gesetzt. Es gibt zwei Angebote: eine Beletage in der Altstadt mit Stuck und ein Souterrain im Südfeld mit Heizkörper.',
     choices: [
       { label: 'Die Beletage', detail: (s, c) => `${eur(c.cost)}, macht Eindruck bei Banken und Verkäufern`, need: canPay(), run(s, c) { pay(s, c.cost); rep(s, 6); credit(s, 7); return 'Der Stuck zeigt vier Engel und einen Heizungsbauer. Bankdirektoren schauen hinauf und werden milder.'; } },
       { label: 'Das Souterrain', detail: (s, c) => `${eur(c.cost * 0.2)}, ehrlich und trocken`, run(s, c) { pay(s, c.cost * 0.2); rep(s, 2); for (const t of Object.values(s.player.team)) t.raise = (t.raise ?? 0) - 0.03; return 'Man sieht nur Schuhe vorbeigehen. Ivana würde sagen, das sei Marktforschung.'; } },

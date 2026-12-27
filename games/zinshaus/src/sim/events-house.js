@@ -2,6 +2,7 @@
 import { pick, range } from './rng.js';
 import { eur } from './format.js';
 import { addNews } from './news.js';
+import { WORKS } from './constants.js';
 import { props, one, P, whole, isHome, isOld, where, Where, isMonth, bill, small, pay, gain, canPay, rep, mood, cond, defect, leave, later, luck, odds, legal, legalHint } from './events-kit.js';
 
 const site = (s) => { const l = Object.values(s.properties).filter((p) => p.owner === 'player' && p.construction && p.construction.monthsDone < p.construction.monthsTotal - 3); return l.length ? pick(s, l) : null; };
@@ -128,7 +129,7 @@ export const HOUSE_EVENTS = [
     text: (s, c) => `Vesna Marić war am Dach von ${P(s, c).address}. Der Fang zieht nicht, die Thermen drücken zurück. Sie bringt angeblich Glück, aber ihr Mängelbericht hat drei Seiten.`,
     choices: [
       { label: 'Fang sanieren', detail: (s, c) => eur(c.cost), need: canPay(), run(s, c) { pay(s, c.cost, c.propertyId); mood(P(s, c), 4); return 'Neuer Edelstahlzug. Vesna Marić lässt sich an der Schulter berühren, für das Glück, aber nur einmal.'; } },
-      { label: 'Stattdessen raus aus Gas', detail: () => 'Heizungstausch wird einmal 30 % billiger', need: (s) => (s.flags.materials ? 'Du hast noch anderes Material auf Lager' : null), run(s, c) { s.flags.materials = { kind: 'heating', uses: 1, off: 0.3 }; mood(P(s, c), -2); return 'Sie kennt eine Firma, die im Aktionszeitraum ist. Den nächsten Heizungstausch bekommst du günstiger.'; } },
+      { label: 'Stattdessen raus aus Gas', detail: () => 'Heizungstausch wird einmal 30 % billiger', need: (s, c) => (s.flags.materials ? 'Du hast noch anderes Material auf Lager' : s.month - (P(s, c).lastWorks.heating ?? -999) < WORKS.heating.again ? 'Die Heizung ist erst getauscht worden' : null), run(s, c) { s.flags.materials = { kind: 'heating', uses: 1, off: 0.3 }; mood(P(s, c), -2); return 'Sie kennt eine Firma, die im Aktionszeitraum ist. Den nächsten Heizungstausch bekommst du günstiger.'; } },
       { label: 'Bericht ablegen', detail: () => odds(0.7), run(s, c) { if (luck(s, 0.7)) return 'Der Ordner ist dick geworden. Passiert ist nichts.'; pay(s, c.cost * 2.2, c.propertyId); mood(P(s, c), -16); rep(s, -6); return `CO-Alarm um drei in der Früh. Alle wohlauf, zwei Nächte im Hotel, Fang neu: ${eur(c.cost * 2.2)}. Und ein Foto im Boten.`; } },
     ],
   },
@@ -156,7 +157,7 @@ export const HOUSE_EVENTS = [
   {
     id: 'site-crane', title: 'Kranarm über Rosenbeet', category: 'house', weight: 2.2, cooldown: 30,
     when(s) { const p = site(s); return p && { propertyId: p.id, cost: Math.round(p.construction.cost * 0.006 / 100) * 100 }; },
-    text: (s, c) => `Der Kran in der ${P(s, c).address} schwenkt über das Grundstück von Herrn Szabó, pensionierter Lateinlehrer. Er schickt dir ein Schreiben mit vier Paragrafen und einem Zitat von Cicero.`,
+    text: (s, c) => `Der Kran am Bauplatz ${P(s, c).address} schwenkt über das Grundstück von Herrn Szabó, pensionierter Lateinlehrer. Er schickt dir ein Schreiben mit vier Paragrafen und einem Zitat von Cicero.`,
     choices: [
       { label: 'Überschwenkrecht bezahlen', detail: (s, c) => eur(c.cost), run(s, c) { pay(s, c.cost, c.propertyId); return 'Er spendet das Geld der Schulbibliothek und winkt dem Kranführer jeden Morgen.'; } },
       { label: 'Zur Gleichenfeier einladen', detail: (s) => `${eur(small(s, 350))}, ${odds(0.6)}`, run(s, c) { pay(s, small(s, 350), c.propertyId); if (luck(s, 0.6)) { rep(s, 2); return 'Er hält die Rede. Auf Latein. Die Zimmerleute klatschen als Erste.'; } delay(P(s, c), 1, c.cost); return 'Er kommt nicht. Dafür kommt sein Anwalt, ein ehemaliger Schüler. Ein Monat Verzug.'; } },

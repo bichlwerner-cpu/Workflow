@@ -25,7 +25,7 @@ export const registerInspector = (fn) => { inspector = fn; };
 export const app = {
   state: null, world: null, audio: { play() {}, setMusic() {}, setVolume() {}, setMood() {} },
   speed: 0, progress: 0, selected: null, panel: null, overlay: null, mode: 'menu', lastSpeed: 1,
-  settings: { quality: 'auto', music: 0.5, sound: 0.7, daytime: 'auto', autosave: true, pauseOnEvent: true, tutorial: true, ...safeParse(store.get(SETTINGS_KEY)) },
+  settings: { quality: 'auto', music: 0.5, sound: 0.7, daytime: 'auto', autosave: true, pauseOnEvent: true, pauseOnNews: true, tutorial: true, ...safeParse(store.get(SETTINGS_KEY)) },
   panels, scenes, sel,
 
   on(type, fn) { (listeners[type] ??= new Set()).add(fn); return () => listeners[type].delete(fn); },

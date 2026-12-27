@@ -44,7 +44,16 @@ async function boot() {
   app.world.setDaytime(app.settings.daytime);
   // Eingebettet bekommt die Seite ihre Größe manchmal erst nach dem Laden; angepasst wird im nächsten Bild, damit nichts flackert
   let resized = false; new ResizeObserver(() => { resized = true; }).observe(document.getElementById('city')); addEventListener('resize', () => { resized = true; });
-  addEventListener('beforeunload', () => { if (app.mode === 'play' && app.settings.autosave) app.save('auto'); });
+  // Beim Verlassen speichern. Mobile Browser und geschlossene Tabs melden sich nur über pagehide oder visibilitychange, oft über mehrere zugleich: Gespeichert wird je Abschied einmal.
+  let savedAt = null;
+  const farewell = () => {
+    if (app.mode !== 'play' || !app.settings.autosave || !app.state) return;
+    const mark = `${app.state.month}|${app.state.serial}|${app.state.player.cash}`, now = Date.now();
+    if (savedAt?.state === app.state && savedAt.mark === mark && now - savedAt.now < 1000) return;
+    savedAt = { state: app.state, mark, now }; app.save('auto');
+  };
+  addEventListener('beforeunload', farewell); addEventListener('pagehide', farewell);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') farewell(); });
   // Musik folgt der Konjunktur, Stadtgeräusche folgen Tageszeit und Schnee
   const setMood = () => { const phase = app.state?.market.phase; app.audio.setMood?.(app.mode === 'menu' ? 'menu' : { boom: 'boom', crisis: 'crisis' }[phase] ?? 'calm'); };
   for (const type of ['game', 'month', 'menu']) app.on(type, () => { if (!app.sceneStack.some((x) => x.name === 'auction')) setMood(); });

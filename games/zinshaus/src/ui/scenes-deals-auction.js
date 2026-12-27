@@ -1,6 +1,6 @@
 /** Zwangsversteigerung live: Einlass, Saal, Bieten im Takt der Richterin, Zuschlag oder Vadium zurück. */
 import { h } from './dom.js';
-import { button, segmented, slider, tag } from './components.js';
+import { button, note, segmented, slider, tag } from './components.js';
 import { buyingCostRate } from '../sim/bank.js';
 import { eur, eurShort, pct } from '../sim/format.js';
 import { createCourt } from './scenes-deals-court.js';
@@ -62,7 +62,8 @@ export const auction = {
     const main = liveButton(() => bid(min()), { guard: 260 }), jumps = [liveButton(() => bid(jump(0.06)), { kind: 'quiet', guard: 260 }), liveButton(() => bid(jump(0.13)), { kind: 'quiet', guard: 260 })];
     let own = 0; const ownField = moneyField({ value: 0, step: 5000, label: 'Eigenes Gebot in Euro', oninput: (v) => { own = v; drawDesk(); }, onenter: () => bid(own) }), ownGo = liveButton(() => bid(own), { kind: 'quiet', guard: 0 });
     const leave = liveButton(() => quit(), { kind: 'quiet', small: true });
-    const jump = (share) => snap(min() + live().price * share, live().step);
+    // Aufrunden: Erst über 5 % Aufschlag erschrickt jemand
+    const jump = (share) => Math.ceil((min() + live().price * share) / live().step) * live().step;
     const nameOf = (id) => live().bidders.find((b) => b.id === id)?.name;
     function blocked(x) {
       if (quitting) return 'Du hast den Saal verlassen.';
@@ -173,8 +174,9 @@ export const auction = {
 /** Termin steht erst bevor: Eckdaten und Anmeldung. */
 function waiting(root, app, a, close) {
   const { state, sel } = app, p = state.properties[a.propertyId], est = sel.estimate(state, p), left = Math.max(1, a.month - state.month);
+  const hurdle = a.registered ? null : state.player.cash < a.vadium ? `Für das Vadium fehlen dir ${eur(a.vadium - state.player.cash)}.` : sel.auctionHurdle?.(state, a) ?? null;
   root.classList.add('deal', 'deal-gone'); root.style.setProperty('--scene-w', '640px');
-  root.append(head('Zwangsversteigerung', p, () => close(null), h('span.muted', a.reason)), h('div.body.stack', lines([['Objekt', facts(p)], ['Zustand', conditionText(p)], ['Termin', `in ${monthsDative(left)}`], ['Schätzwert des Gerichts', eur(a.appraisal), { tip: TERMS.schaetz }], ['Geringstes Gebot', eur(a.minBid)], ['Deine Schätzung', `${eurShort(est.low)} bis ${eurShort(est.high)}`], ['Vadium', eur(a.vadium), { tip: TERMS.vadium }]])),
-    h('p', a.registered ? 'Du bist angemeldet. Das Gericht ruft dich, sobald der Termin da ist.' : 'Wer mitbieten will, hinterlegt vorher das Vadium. Wer nicht gewinnt, bekommt es zurück.'),
-    h('footer', button('Schließen', () => close(null), { kind: 'quiet' }), a.registered ? null : Object.assign(button(`${eur(a.vadium)} Vadium hinterlegen`, () => { if (app.act('registerAuction', { auctionId: a.id }).ok) close({ registered: true }); }, { reason: state.player.cash < a.vadium ? `Am Konto sind nur ${eur(state.player.cash)}.` : null }), { autofocus: true })));
+  root.append(head('Zwangsversteigerung', p, () => close(null), h('span.muted', a.reason)), h('div.body.stack', lines([['Objekt', facts(p)], ['Zustand', conditionText(p)], ['Termin', `in ${monthsDative(left)}`], ['Schätzwert des Gerichts', eur(a.appraisal), { tip: TERMS.schaetz }], ['Geringstes Gebot', eur(a.minBid)], ['Deine Schätzung', `${eurShort(est.low)} bis ${eurShort(est.high)}`], ['Vadium', eur(a.vadium), { tip: TERMS.vadium }], ['Du kannst bieten bis', eur(sel.auctionMaxBid(state, a)), { tone: sel.auctionMaxBid(state, a) < a.minBid ? 'bad' : null, tip: 'Aus deinem Konto und dem höchsten Kredit, den dir derzeit eine Bank gibt. Nebenkosten sind schon abgezogen.' }]])),
+    h('p', a.registered ? 'Du bist angemeldet. Das Gericht ruft dich, sobald der Termin da ist.' : 'Wer mitbieten will, hinterlegt vorher das Vadium. Wer nicht gewinnt, bekommt es zurück.'), hurdle ? note(hurdle, 'bad') : '',
+    h('footer', button('Schließen', () => close(null), { kind: 'quiet' }), a.registered ? null : Object.assign(button(`${eur(a.vadium)} Vadium hinterlegen`, () => { if (app.act('registerAuction', { auctionId: a.id }).ok) close({ registered: true }); }, { reason: hurdle }), { autofocus: !hurdle })));
 }

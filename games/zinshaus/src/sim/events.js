@@ -3,7 +3,7 @@
  *
  * Ein Ereignis:
  * {
- *   id, title, category: 'house'|'tenant'|'market'|'city'|'office'|'rival'|'season',
+ *   id, title (Text oder Funktion), category: 'house'|'tenant'|'market'|'city'|'office'|'rival'|'season',
  *   weight,                      // relative Häufigkeit; 0 = nur als Folge eines anderen Ereignisses
  *   cooldown,                    // Monate bis zur Wiederholung (Standard 24)
  *   minLevel?, maxLevel?, once?,
