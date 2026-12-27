@@ -9,13 +9,13 @@ import { renderTeam, renderCity, renderRivals, renderNews, renderGoals } from '.
 const PANELS = [
   ['market', 'Markt', 'Markt', 'market', 'm', renderMarket],
   ['objects', 'Meine Objekte', 'Objekte', 'home', 'o', renderObjects],
-  ['auctions', 'Versteigerungen', 'Gericht', 'gavel', 'a', renderAuctions],
+  ['auctions', 'Versteigerungen', 'Gericht', 'gavel', 'r', renderAuctions],
   ['bank', 'Bank', 'Bank', 'bank', 'b', renderBank],
   ['team', 'Team', 'Team', 'team', 't', renderTeam],
   ['city', 'Stadt', 'Stadt', 'pCity', 'v', renderCity],
   ['rivals', 'Konkurrenz', 'Rivalen', 'rivals', 'k', renderRivals],
   ['news', 'Zeitung', 'Zeitung', 'news', 'z', renderNews],
-  ['stats', 'Zahlen', 'Zahlen', 'chart', 's', renderStats],
+  ['stats', 'Zahlen', 'Zahlen', 'chart', 'l', renderStats],
   ['goals', 'Ziele', 'Ziele', 'goals', 'g', renderGoals],
 ];
 export function registerBusinessPanels() {

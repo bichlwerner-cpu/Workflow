@@ -112,7 +112,7 @@
 .menu-nav { display: grid; gap: 8px; width: var(--col); }
 .menu > .menu-nav { position: absolute; left: var(--edge); bottom: var(--edge); }
 .menu-nav button { padding: 10px 20px 9px; border-radius: 11px; background: #fff; color: var(--enamel-deep); font: 700 24px/1.2 var(--sign); box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px var(--enamel), 0 5px 16px rgba(10, 22, 52, .3); transition: transform .12s, background .12s; }
-.menu-nav button:hover { transform: translateX(7px); } .menu-nav button.primary:hover { background: #2a5fbd; }
+.menu-nav button:hover { transform: translateX(7px); } .menu-nav button.primary:not([aria-current]):hover { background: #2a5fbd; }
 .menu-nav .primary { padding-block: 14px 12px; font-size: 30px; } .menu-nav .primary span { display: block; font: 500 16px/1.35 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .menu-nav .primary { color: #fff; }
 .menu-nav [aria-current] { background: var(--sun); box-shadow: inset 0 0 0 3px var(--sun), inset 0 0 0 5px var(--ink), 0 5px 16px rgba(10, 22, 52, .3); color: var(--ink); }
 .menu-legal { position: absolute; right: var(--edge); bottom: var(--edge); padding: 5px 12px; border-radius: 7px; background: #fff; color: var(--ink-2); font-size: 14px; }
@@ -142,8 +142,12 @@
 .menu-keys kbd { font: 700 15px/1.2 var(--sign); padding: 3px 8px; border-radius: 5px; background: var(--enamel-soft); color: var(--enamel-deep); white-space: nowrap; }
 
 .scene.pause { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 34px; height: min(660px, 100%); padding: 30px 18px 26px 30px; }
-.menu-nav.small { width: auto; align-content: start; } .menu-nav.small button { font-size: 20px; padding: 8px 16px 7px; box-shadow: inset 0 0 0 2px var(--enamel); } .menu-nav.small .primary { font-size: 23px; padding-block: 11px 10px; box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 5px #fff; } .menu-nav.small button:hover { transform: none; background: var(--enamel-soft); } .menu-nav.small .primary:hover { background: #2a5fbd; } .menu-nav.small [aria-current] { background: var(--sun) !important; box-shadow: inset 0 0 0 2px var(--ink); }
+.menu-nav.small { width: auto; align-content: start; } .menu-nav.small button { font-size: 20px; padding: 8px 16px 7px; box-shadow: inset 0 0 0 2px var(--enamel); } .menu-nav.small .primary { font-size: 23px; padding-block: 11px 10px; box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 5px #fff; } .menu-nav.small button:not([aria-current]):hover { transform: none; background: var(--enamel-soft); } .menu-nav.small .primary:not([aria-current]):hover { background: #2a5fbd; } .menu-nav.small [aria-current] { background: var(--sun) !important; box-shadow: inset 0 0 0 2px var(--ink); }
 .menu-nav.small p { font-size: 14px; line-height: 1.35; margin: 0 2px; } .menu-nav.small p:first-of-type { margin-top: 8px; }
 .pause > .body { margin: 0; padding-right: 14px; } .pause .menu-settings li { grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
 @media (max-width: 1240px) { #ui > .menu { --col: 270px; } .menu-settings li { grid-template-columns: minmax(0, 1fr) 316px; } .menu-new { gap: 20px; } .has-page .menu-sign { font-size: 70px; } }
 @media (max-height: 760px) { .menu-nav { gap: 6px; } .menu-nav button { font-size: 21px; padding-block: 8px 7px; } .menu-nav .primary { font-size: 26px; padding-block: 11px 9px; } .menu-page { padding-top: 20px; padding-bottom: 16px; } .menu-page h2 { margin-bottom: 8px; } .menu-new .stack { gap: 10px; } .menu-page-body > footer { margin-top: 8px; } .menu-scenarios { gap: 6px; } .menu-scenarios button { padding-block: 9px 10px; } .menu-slots li { min-height: 58px; padding: 6px 0; } .menu-text { margin-top: 12px; } .menu-text > div { gap: 6px; } .menu-settings li { padding: 8px 0; } }
+
+/* Offener Dialog: nur die jüngste Meldung, klein oben rechts, damit sie keinen Knopf verdeckt */
+#ui:has(.scene-wrap) #toasts { top: 14px; bottom: auto; right: 14px; width: 300px; } #ui:has(.scene-wrap) .toast:not(:last-child) { display: none; }
+@media (max-width: 1240px) { #ui .toast:not(:last-child) { display: none; } }

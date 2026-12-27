@@ -105,7 +105,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 @keyframes slide-left { from { transform: translateX(-24px); opacity: 0; } } @keyframes slide-right { from { transform: translateX(24px); opacity: 0; } }
 
 /* Szenen (Dialoge über der Stadt) */
-.scene-wrap { position: absolute; inset: 0; z-index: var(--z-scene); display: grid; place-items: center; background: rgba(12, 24, 52, .42); padding: 24px; animation: fade .16s; }
+.scene-wrap { position: absolute; inset: 0; z-index: var(--z-scene); display: grid; grid-template-rows: minmax(0, 1fr); place-items: center; background: rgba(12, 24, 52, .42); padding: 24px; animation: fade .16s; }
 .scene { width: min(var(--scene-w, 720px), 100%); max-height: 100%; display: flex; flex-direction: column; padding: 28px 30px 26px; animation: pop .2s cubic-bezier(.2, .9, .3, 1.15); }
 .scene > .body { overflow-y: auto; margin-right: -14px; padding-right: 14px; scrollbar-width: thin; }
 .scene > header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
@@ -240,7 +240,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .menu-nav { display: grid; gap: 8px; width: var(--col); }
 .menu > .menu-nav { position: absolute; left: var(--edge); bottom: var(--edge); }
 .menu-nav button { padding: 10px 20px 9px; border-radius: 11px; background: #fff; color: var(--enamel-deep); font: 700 24px/1.2 var(--sign); box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 5px var(--enamel), 0 5px 16px rgba(10, 22, 52, .3); transition: transform .12s, background .12s; }
-.menu-nav button:hover { transform: translateX(7px); } .menu-nav button.primary:hover { background: #2a5fbd; }
+.menu-nav button:hover { transform: translateX(7px); } .menu-nav button.primary:not([aria-current]):hover { background: #2a5fbd; }
 .menu-nav .primary { padding-block: 14px 12px; font-size: 30px; } .menu-nav .primary span { display: block; font: 500 16px/1.35 var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .menu-nav .primary { color: #fff; }
 .menu-nav [aria-current] { background: var(--sun); box-shadow: inset 0 0 0 3px var(--sun), inset 0 0 0 5px var(--ink), 0 5px 16px rgba(10, 22, 52, .3); color: var(--ink); }
 .menu-legal { position: absolute; right: var(--edge); bottom: var(--edge); padding: 5px 12px; border-radius: 7px; background: #fff; color: var(--ink-2); font-size: 14px; }
@@ -270,11 +270,15 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .menu-keys kbd { font: 700 15px/1.2 var(--sign); padding: 3px 8px; border-radius: 5px; background: var(--enamel-soft); color: var(--enamel-deep); white-space: nowrap; }
 
 .scene.pause { display: grid; grid-template-columns: 236px minmax(0, 1fr); gap: 34px; height: min(660px, 100%); padding: 30px 18px 26px 30px; }
-.menu-nav.small { width: auto; align-content: start; } .menu-nav.small button { font-size: 20px; padding: 8px 16px 7px; box-shadow: inset 0 0 0 2px var(--enamel); } .menu-nav.small .primary { font-size: 23px; padding-block: 11px 10px; box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 5px #fff; } .menu-nav.small button:hover { transform: none; background: var(--enamel-soft); } .menu-nav.small .primary:hover { background: #2a5fbd; } .menu-nav.small [aria-current] { background: var(--sun) !important; box-shadow: inset 0 0 0 2px var(--ink); }
+.menu-nav.small { width: auto; align-content: start; } .menu-nav.small button { font-size: 20px; padding: 8px 16px 7px; box-shadow: inset 0 0 0 2px var(--enamel); } .menu-nav.small .primary { font-size: 23px; padding-block: 11px 10px; box-shadow: inset 0 0 0 3px var(--enamel), inset 0 0 0 5px #fff; } .menu-nav.small button:not([aria-current]):hover { transform: none; background: var(--enamel-soft); } .menu-nav.small .primary:not([aria-current]):hover { background: #2a5fbd; } .menu-nav.small [aria-current] { background: var(--sun) !important; box-shadow: inset 0 0 0 2px var(--ink); }
 .menu-nav.small p { font-size: 14px; line-height: 1.35; margin: 0 2px; } .menu-nav.small p:first-of-type { margin-top: 8px; }
 .pause > .body { margin: 0; padding-right: 14px; } .pause .menu-settings li { grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; }
 @media (max-width: 1240px) { #ui > .menu { --col: 270px; } .menu-settings li { grid-template-columns: minmax(0, 1fr) 316px; } .menu-new { gap: 20px; } .has-page .menu-sign { font-size: 70px; } }
 @media (max-height: 760px) { .menu-nav { gap: 6px; } .menu-nav button { font-size: 21px; padding-block: 8px 7px; } .menu-nav .primary { font-size: 26px; padding-block: 11px 9px; } .menu-page { padding-top: 20px; padding-bottom: 16px; } .menu-page h2 { margin-bottom: 8px; } .menu-new .stack { gap: 10px; } .menu-page-body > footer { margin-top: 8px; } .menu-scenarios { gap: 6px; } .menu-scenarios button { padding-block: 9px 10px; } .menu-slots li { min-height: 58px; padding: 6px 0; } .menu-text { margin-top: 12px; } .menu-text > div { gap: 6px; } .menu-settings li { padding: 8px 0; } }
+
+/* Offener Dialog: nur die jüngste Meldung, klein oben rechts, damit sie keinen Knopf verdeckt */
+#ui:has(.scene-wrap) #toasts { top: 14px; bottom: auto; right: 14px; width: 300px; } #ui:has(.scene-wrap) .toast:not(:last-child) { display: none; }
+@media (max-width: 1240px) { #ui .toast:not(:last-child) { display: none; } }
 
 /* Fenster links und rechts. Vorsilbe k- = Bausteine aus panels-kit.js, l- = Listenfenster. */
 
@@ -973,7 +977,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
         paint: { name: "Pinselsanierung", icon: "brush", again: 60, cost: 85, dCond: 9, maxCond: 62, months: 1, mood: 2, text: "Ausmalen, Böden schleifen, Armaturen tauschen. Billig, hilft nur bis zu einem gewissen Punkt." },
         bath: { name: "Bad & Küche erneuern", icon: "bath", again: 144, rentCut: 0.06, cost: 370, dCond: 24, maxCond: 88, months: 3, vacant: true, mood: -4, text: "Der sicherste Weg zu höherer Miete." },
         full: { name: "Kernsanierung", icon: "hammer", again: 180, rentCut: 0.35, cost: 1e3, dCond: 100, maxCond: 97, dEnergy: 2, months: 7, vacant: true, mood: -14, fixesDefects: true, text: "Alles neu bis auf die Mauern. Behebt jeden Mangel." },
-        defects: { name: "Mängel beheben", icon: "wrench", cost: 0, dCond: 6, maxCond: 90, months: 2, mood: 6, fixesDefects: true, text: "Behebt alle bekannten Mängel." },
+        defects: { name: "Mängel beheben", icon: "wrench", cost: 0, dCond: 3, maxCond: 90, months: 2, mood: 6, fixesDefects: true, text: "Behebt alle bekannten Mängel." },
         facade: { name: "Fassade & Stiegenhaus", icon: "facade", again: 144, cost: 105, dCond: 11, maxCond: 92, months: 3, whole: true, mood: 3, text: "Neuer Putz, neue Farbe. Sieht man bis zum Dom." },
         insulation: { name: "Thermische Sanierung", icon: "insulation", again: 240, rentCut: 0.04, cost: 185, dCond: 7, maxCond: 94, dEnergy: 2, months: 4, whole: true, mood: 2, noProtected: true, subsidy: 0.2, text: "Dämmung und neue Fenster. Zwei Energieklassen besser." },
         heating: { name: "Heizungstausch", icon: "heat", again: 180, rentCut: 0.03, cost: 98, dCond: 3, maxCond: 96, dEnergy: 1, months: 2, mood: 4, subsidy: 0.35, text: "Raus aus Gas, rein in Fernwärme oder Wärmepumpe. Wird gefördert." },
@@ -1005,11 +1009,11 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
       LEVELS = [
         { n: 1, name: "Kleinanleger", worth: 0, unlock: "Wohnungen kaufen, sanieren, vermieten" },
         { n: 2, name: "Vermieter", worth: 22e4, unlock: "Donau-Hypo, Team, Auktionen, Eigentümer direkt anfragen" },
-        { n: 3, name: "Hausherr", worth: 5e5, unlock: "Dachgeschoßausbau, Hausmakler, Rechtsabteilung" },
+        { n: 3, name: "Hausherr", worth: 45e4, unlock: "Dachgeschoßausbau, Hausmakler, Rechtsabteilung" },
         { n: 4, name: "Bauträger", worth: 15e5, unlock: "Neubau, Abriss, Privatbank Adler & Söhne" },
         { n: 5, name: "Investor", worth: 3e6, unlock: "Bürohäuser, Hotels, Einfluss auf Stadtprojekte" },
         { n: 6, name: "Magnat", worth: 9e6, unlock: "Wohntürme, Konkurrenten übernehmen" },
-        { n: 7, name: "Legende von Marienbruck", worth: 3e7, unlock: "Dein Name steht im Goldenen Buch der Stadt" }
+        { n: 7, name: "Legende von Marienbruck", worth: 25e6, unlock: "Dein Name steht im Goldenen Buch der Stadt" }
       ];
       MOTIVES = {
         heirs: { name: "Erbengemeinschaft", ask: [0.98, 1.1], reserve: [0.86, 0.95], patience: [4, 6], weight: 3, text: "Drei Geschwister, ein Haus, keine Lust auf Verwaltung." },
@@ -16405,7 +16409,7 @@ float cutout(vec2 uv, vec4 m, float fw){ int k=int(m.x+0.5); float h=m.w/20.0, a
     g2.set(K.SIGN, color, { a: 144 + sign2, b: 1, layer: 1 });
     g2.sign(F2, u2 - w2 / 2, u2 + w2 / 2, y2, y2 + h3, out + 0.01);
   }
-  function hoarding(H3, { solid: solid2 = "#c8b48e", gate = true } = {}) {
+  function hoarding(H3, { solid = "#c8b48e", gate = true } = {}) {
     const { g: g2 } = H3;
     for (const e2 of H3.edges) {
       const F2 = e2.F, L3 = F2.L, front = e2.kind === "front";
@@ -16416,7 +16420,7 @@ float cutout(vec2 uv, vec4 m, float fw){ int k=int(m.x+0.5); float h=m.w/20.0, a
             rail(H3, F2, k2 * s3, (k2 + 1) * s3, 0, 2, -0.1, "#8d9499", K.FENCE);
             continue;
           }
-          g2.set(K.WOOD, shade(solid2, 0.92 + 0.14 * H3.r(300 + e2.i, k2)), { a: 0, seed: k2 * 13 });
+          g2.set(K.WOOD, shade(solid, 0.92 + 0.14 * H3.r(300 + e2.i, k2)), { a: 0, seed: k2 * 13 });
           g2.box(F2, k2 * s3 + 0.02, (k2 + 1) * s3 - 0.02, -0.3, 2.05, -0.16, -0.08, FACE2.FRONT | FACE2.BACK | FACE2.TOP | FACE2.LEFT | FACE2.RIGHT);
         }
       } else if (e2.kind === "party") {
@@ -16743,12 +16747,12 @@ float cutout(vec2 uv, vec4 m, float fw){ int k=int(m.x+0.5); float h=m.w/20.0, a
   function createBuildings(ctx) {
     const { plan: plan3, env } = ctx, houses = plan3.houses, n3 = houses.length, neighbours = findNeighbours(houses), index = new Map(houses.map((h3, i2) => [h3.id, i2]));
     const rows2 = n3 + CRANES, state = new Ya(new Float32Array(rows2 * STATE_TEXELS * 4), STATE_TEXELS, rows2, Ut, Pt), data = state.image.data;
-    const mats = createMaterials(env, state), solid2 = new Geo(4e4), cut = new Geo(4e3), group2 = new Tr();
+    const mats = createMaterials(env, state), solid = new Geo(4e4), cut = new Geo(4e3), group2 = new Tr();
     group2.name = "häuser";
     const views = houses.map(initialView), keys2 = new Array(n3), meta = new Array(n3), cranes = /* @__PURE__ */ new Map(), growing = /* @__PURE__ */ new Map(), queue = /* @__PURE__ */ new Set();
     let quality = DETAIL[ctx.quality] ? ctx.quality : "high", overlay = 0, overlayTarget = 0, hover = -1, selected = -1, time = 0;
     function draw(i2) {
-      const h3 = houses[i2], v2 = views[i2], H3 = new House(plan3, h3, v2, neighbours.get(h3.id), solid2.reset(), cut.reset());
+      const h3 = houses[i2], v2 = views[i2], H3 = new House(plan3, h3, v2, neighbours.get(h3.id), solid.reset(), cut.reset());
       if (v2.construction) construction(H3, (house2) => (STYLES2[v2.style] ?? modern)(house2));
       else if (v2.type === "plot" || v2.style === "plot") plot(H3);
       else {
@@ -16757,7 +16761,7 @@ float cutout(vec2 uv, vec4 m, float fw){ int k=int(m.x+0.5); float h=m.w/20.0, a
       }
       keys2[i2] = shapeKey(v2);
       meta[i2] = { base: H3.base, levels: H3.levels, eave: H3.eave, top: H3.top, crane: H3.moving };
-      return [solid2.finish(), cut.finish()];
+      return [solid.finish(), cut.finish()];
     }
     const parts = houses.map((_2, i2) => draw(i2)), jib2 = [new Geo(4e3), new Geo(400)];
     craneTop(...jib2);
@@ -16844,11 +16848,11 @@ float cutout(vec2 uv, vec4 m, float fw){ int k=int(m.x+0.5); float h=m.w/20.0, a
       for (let i2 = 0; i2 < n3; i2++) {
         const m2 = meta[i2], y0 = m2.base - 1.5, y1 = m2.base + Math.max(3, lerp(m2.eave, m2.top, 0.6));
         let near2 = 0, far = best;
-        const clip = (den, num3) => {
+        const clip = (den, num2) => {
           if (Math.abs(den) < 1e-9) {
-            if (num3 < 0) far = -1;
+            if (num2 < 0) far = -1;
           } else {
-            const t2 = num3 / den;
+            const t2 = num2 / den;
             if (den > 0) far = Math.min(far, t2);
             else near2 = Math.max(near2, t2);
           }
@@ -17471,15 +17475,15 @@ ${final}`);
     for (let j2 = -1; j2 <= rows2; j2++) for (let i2 = -1; i2 <= cols; i2++) {
       const block2 = districtOf(i2, j2), corners = [node(i2, j2), node(i2 + 1, j2), node(i2 + 1, j2 + 1), node(i2, j2 + 1)];
       const sides = [streets.get(`h${i2}_${j2}`), streets.get(`v${i2 + 1}_${j2}`), streets.get(`h${i2}_${j2 + 1}`), streets.get(`v${i2}_${j2}`)].map((s3) => s3 ?? null);
-      const isRiver = j2 === RIVER_ROW, solid2 = block2 && !isRiver;
+      const isRiver = j2 === RIVER_ROW, solid = block2 && !isRiver;
       const edge = corners.map((c2, k2) => dist2(c2, corners[(k2 + 1) % 4]));
-      const W4 = solid2 ? (edge[0] + edge[2]) / 2 : 0, H3 = solid2 ? (edge[1] + edge[3]) / 2 : 0;
+      const W4 = solid ? (edge[0] + edge[2]) / 2 : 0, H3 = solid ? (edge[1] + edge[3]) / 2 : 0;
       const inset2 = (get) => [0, 1, 2, 3].map((k2) => {
         const north = k2 < 2, west = k2 === 0 || k2 === 3, hs2 = sides[north ? 0 : 2], vs2 = sides[west ? 3 : 1];
         const u2 = (vs2 ? get(vs2) : 0) / (W4 || edge[north ? 0 : 2]), v2 = (hs2 ? get(hs2) : 0) / (H3 || edge[west ? 3 : 1]);
         return quadPoint(corners, west ? u2 : 1 - u2, north ? v2 : 1 - v2);
       });
-      cells.push({ i: i2, j: j2, block: block2, river: isRiver, inside: !!block2, corners, sides, kerb: inset2((s3) => s3.road), inner: solid2 ? block2.corners : inset2((s3) => s3.half) });
+      cells.push({ i: i2, j: j2, block: block2, river: isRiver, inside: !!block2, corners, sides, kerb: inset2((s3) => s3.road), inner: solid ? block2.corners : inset2((s3) => s3.half) });
     }
     const cellAt = (i2, j2) => cells[(j2 + 1) * (cols + 2) + (i2 + 1)];
     const bend = (d3) => 70 * Math.sin(d3 * 31e-4) * smoothstep(0, 500, d3) + d3 * 0.05;
@@ -22783,37 +22787,23 @@ ${final}`);
   init_rng();
 
   // src/sim/format.js
-  var format_exports = {};
-  __export(format_exports, {
-    dateLabel: () => dateLabel,
-    eur: () => eur,
-    eurShort: () => eurShort,
-    eurSigned: () => eurSigned,
-    monthName: () => monthName,
-    monthsLabel: () => monthsLabel,
-    num: () => num,
-    pct: () => pct,
-    pctSigned: () => pctSigned,
-    rentM2: () => rentM2,
-    yearOf: () => yearOf
-  });
   init_constants();
   var nf0 = new Intl.NumberFormat("de-AT", { maximumFractionDigits: 0, useGrouping: "always" });
   var nf1 = new Intl.NumberFormat("de-AT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   var nf2 = new Intl.NumberFormat("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   var group = (s3) => s3.replace(/\u00a0|\u202f| /g, ".");
   var num = (x2) => group(nf0.format(Math.round(x2)));
-  var eur = (x2) => `${x2 < -0.5 ? "−" : ""}€ ${num(Math.abs(x2))}`;
+  var eur = (x2) => `${x2 < -0.5 ? "−" : ""}€ ${num(Math.abs(x2))}`;
   var eurSigned = (x2) => (x2 > 0.5 ? "+" : "") + eur(x2);
   function eurShort(x2) {
     const a2 = Math.abs(x2), sign2 = x2 < 0 ? "−" : "";
-    if (a2 >= 1e6) return `${sign2}€ ${nf2.format(a2 / 1e6)} Mio.`;
-    if (a2 >= 1e5) return `${sign2}€ ${num(a2 / 1e3)} Tsd.`;
-    if (a2 >= 1e4) return `${sign2}€ ${nf1.format(a2 / 1e3)} Tsd.`;
-    return `${sign2}€ ${num(a2)}`;
+    if (a2 >= 1e6) return `${sign2}€ ${nf2.format(a2 / 1e6)} Mio.`;
+    if (a2 >= 1e5) return `${sign2}€ ${num(a2 / 1e3)} Tsd.`;
+    if (a2 >= 1e4) return `${sign2}€ ${nf1.format(a2 / 1e3)} Tsd.`;
+    return `${sign2}€ ${num(a2)}`;
   }
-  var rentM2 = (x2) => `€ ${nf2.format(x2)}`;
-  var pct = (x2, d3 = 1) => `${(d3 === 0 ? nf0 : d3 === 1 ? nf1 : nf2).format(x2 * 100).replace("-", "−")} %`;
+  var rentM2 = (x2) => `€ ${nf2.format(x2)}`;
+  var pct = (x2, d3 = 1) => `${(d3 === 0 ? nf0 : d3 === 1 ? nf1 : nf2).format(x2 * 100).replace("-", "−")} %`;
   var pctSigned = (x2, d3 = 1) => (x2 > 0 ? "+" : "") + pct(x2, d3);
   var yearOf = (m2) => START_YEAR + Math.floor(m2 / 12);
   var monthName = (m2) => MONTHS[(m2 % 12 + 12) % 12];
@@ -23025,7 +23015,7 @@ ${final}`);
     student: { name: "WG mit drei Studierenden", pay: 0.95, wear: 1.6, stay: 0.8, offer: [0.99, 1.05], text: "Jung, freundlich, viele Fahrräder." },
     family: { name: "Familie mit zwei Kindern", pay: 0.985, wear: 1.3, stay: 1.7, offer: [0.94, 1], text: "Suchen etwas für lange." },
     expat: { name: "Firmenmieter", pay: 1, wear: 0.9, stay: 0.55, offer: [1.02, 1.09], text: "Die Firma zahlt. In zwei Jahren geht es weiter." },
-    senior: { name: "Pensionistin", pay: 1, wear: 0.7, stay: 2, offer: [0.88, 0.96], text: "Zahlt immer am Ersten, ruft aber oft an." }
+    senior: { name: "In Pension", pay: 1, wear: 0.7, stay: 2, offer: [0.88, 0.96], text: "Zahlt immer am Ersten, ruft aber oft an." }
   };
   var COMMERCIAL = {
     bakery: { name: "Bäckerei", pay: 0.97, wear: 1.2, stay: 1.5, offer: [0.94, 1], text: "Lockt Kundschaft in die ganze Gasse." },
@@ -23034,19 +23024,19 @@ ${final}`);
     betting: { name: "Wettlokal", pay: 0.99, wear: 1.5, stay: 1, offer: [1.1, 1.2], text: "Zahlt am meisten. Dein Ruf leidet.", rep: -6 },
     doctor: { name: "Ordination", pay: 1, wear: 0.8, stay: 1.8, offer: [0.96, 1.02], text: "Bleibt meist bis zur Pension." }
   };
-  var FIRST = ["Anna", "Mehmet", "Sophie", "Lukas", "Ivana", "Franz", "Leyla", "Georg", "Katharina", "Dragan", "Emma", "Tobias", "Amira", "Helmut", "Zeynep", "David", "Magdalena", "Andrei", "Rosa", "Felix", "Nina", "Marko"];
+  var FIRST = { f: ["Anna", "Sophie", "Ivana", "Leyla", "Katharina", "Emma", "Amira", "Zeynep", "Magdalena", "Rosa", "Nina", "Petra", "Selin"], m: ["Mehmet", "Lukas", "Franz", "Georg", "Dragan", "Tobias", "Helmut", "David", "Andrei", "Felix", "Marko", "Karim", "Paul"] };
   var LAST = ["Hofer", "Yılmaz", "Bauer", "Kovač", "Leitner", "Schmid", "Popescu", "Eder", "Fuchs", "Demir", "Wimmer", "Nagy", "Brunner", "Petrović", "Auer", "Reiter", "Haider", "Kern", "Lechner", "Toth"];
-  var JOBS = ["Volksschullehrerin", "Krankenpfleger", "Softwareentwicklerin", "Straßenbahnfahrer", "Köchin", "Buchhalter", "Geigerin", "Elektriker", "Apothekerin", "Tischler", "Grafiker", "Zahnärztin", "Kellner", "Beamtin"];
+  var JOBS = [["Volksschullehrerin", "Volksschullehrer"], ["Krankenpflegerin", "Krankenpfleger"], ["Softwareentwicklerin", "Softwareentwickler"], ["Straßenbahnfahrerin", "Straßenbahnfahrer"], ["Köchin", "Koch"], ["Buchhalterin", "Buchhalter"], ["Geigerin", "Geiger"], ["Elektrikerin", "Elektriker"], ["Apothekerin", "Apotheker"], ["Tischlerin", "Tischler"], ["Grafikerin", "Grafiker"], ["Zahnärztin", "Zahnarzt"], ["Kellnerin", "Kellner"], ["Beamtin", "Beamter"]];
   var traitInfo = (key) => TRAITS[key] ?? COMMERCIAL[key] ?? TRAITS.quiet;
   var isCommercial = (p2) => ["shop", "hall", "office", "hotel"].includes(p2.type);
   function drawParty(state, p2) {
     const com = isCommercial(p2);
     const key = com ? weighted(state, p2.type === "shop" ? [["bakery", 3], ["startup", 2], ["chain", 2.5], ["betting", 1.6], ["doctor", 2]] : [["startup", 2], ["chain", 5]]) : weighted(state, p2.area > 75 ? [["family", 5], ["expat", 2], ["student", 3], ["quiet", 3], ["party", 1.5], ["late", 1.6], ["handy", 1.6]] : [["quiet", 3], ["student", 1.2], ["senior", 2.2], ["party", 2], ["late", 2], ["handy", 1.8], ["expat", 1.6]]);
-    const last = pick(state, LAST);
+    const last = pick(state, LAST), who = chance(state, 0.5) ? "f" : "m";
     return {
       trait: key,
-      name: com ? `${{ bakery: "Bäckerei", startup: "Start-up", chain: "Filiale", betting: "Wettbüro", doctor: "Ordination Dr." }[key]} ${last}` : key === "family" ? `Familie ${last}` : key === "student" ? `WG ${last}` : `${pick(state, FIRST)} ${last}`,
-      job: com ? "gewerblich" : key === "student" ? "Studium" : key === "senior" ? "in Pension" : pick(state, JOBS),
+      name: com ? `${{ bakery: "Bäckerei", startup: "Start-up", chain: "Filiale", betting: "Wettbüro", doctor: "Ordination Dr." }[key]} ${last}` : key === "family" ? `Familie ${last}` : key === "student" ? `WG ${last}` : `${pick(state, FIRST[who])} ${last}`,
+      job: com ? "gewerblich" : key === "student" ? "Studium" : key === "senior" ? "in Pension" : pick(state, JOBS)[who === "f" ? 0 : 1],
       portrait: Math.floor(rand(state) * 1e6)
     };
   }
@@ -23081,12 +23071,16 @@ ${final}`);
     }
     return { ok: true, text: on2 ? p2.applicants.length ? `${p2.applicants.length} Bewerbung${p2.applicants.length > 1 ? "en" : ""} für ${p2.address}` : "Inserat ist online. Noch meldet sich niemand." : "Inserat entfernt." };
   }
-  var priceAppeal = (state, p2) => Math.exp((1 - askingRent(state, p2) / Math.max(0.1, marketRent(state, p2))) * 5);
-  function applicantCount(state, p2) {
-    const t2 = TYPES[p2.type], demand = state.market.districts[p2.district].demand * (isCommercial(p2) ? state.market.commercial : 1);
-    const mean = t2.fill * 4.6 * demand * priceAppeal(state, p2) * (0.45 + p2.condition / 110) * (0.75 + state.player.reputation / 200);
-    return clamp(Math.floor(mean + rand(state)), 0, 4);
+  var overMarket = (state, p2) => askingRent(state, p2) / Math.max(0.1, marketRent(state, p2)) - 1;
+  var pull = (state, p2) => TYPES[p2.type].fill * state.market.districts[p2.district].demand * (isCommercial(p2) ? state.market.commercial : 1) * Math.exp(-overMarket(state, p2) * 5) * (0.75 + state.player.reputation / 200);
+  var applicantMean = (state, p2) => pull(state, p2) * 4.6 * (0.45 + p2.condition / 110);
+  var fillRate = (state, p2) => clamp(pull(state, p2) * (0.35 + p2.condition / 105) * (state.player.team.manager ? 1.2 : 1) * (p2.works?.kind === "full" ? 0 : p2.works ? 0.6 : 1), 0, 0.9);
+  var churnRate = (state, p2) => (0.011 + Math.max(0, 50 - p2.mood) * 11e-4) * (isCommercial(p2) ? 1.6 - 0.6 * state.market.commercial : 1);
+  function letting(state, p2, level = p2.rentLevel) {
+    const q2 = { ...p2, rentLevel: level }, fill = fillRate(state, q2), churn = churnRate(state, q2);
+    return { over: overMarket(state, q2), applicants: Math.min(4, applicantMean(state, q2)), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
   }
+  var applicantCount = (state, p2) => clamp(Math.floor(applicantMean(state, p2) + rand(state)), 0, 4);
   function acceptTenant(state, p2, applicantId) {
     const a2 = p2.applicants.find((x2) => x2.id === applicantId);
     if (!a2) return { ok: false, error: "Diese Bewerbung gibt es nicht mehr." };
@@ -23134,7 +23128,7 @@ ${final}`);
         const target = clamp(34 + p2.condition * 0.42 - Math.max(0, pressure) * 120 + { low: -10, normal: 0, high: 8 }[p2.upkeep] + (pl2.team.manager ? 8 : 0) + (p2.works ? -10 : 0) - p2.defects.filter((d3) => d3.known).length * 5, 0, 100);
         p2.mood = clamp(p2.mood + (target - p2.mood) * 0.12, 0, 100);
         if (t2.single) stepSingle(state, p2, commercial);
-        else stepMulti(state, p2, commercial);
+        else stepMulti(state, p2);
       }
       const rent = p2.type === "plot" || p2.construction ? 0 : monthlyRent(state, p2) * (1 - rentCut(p2));
       let received = rent;
@@ -23189,14 +23183,12 @@ ${final}`);
     if (state.player.team.manager) p2.advertised = true;
     notify(state, "bad", `${reason}: ${p2.address} steht leer.`, p2.id);
   }
-  function stepMulti(state, p2, commercial) {
-    const demand = state.market.districts[p2.district].demand * (commercial ? state.market.commercial : 1);
-    const churn = (0.011 + Math.max(0, 50 - p2.mood) * 11e-4) * (commercial ? 1.6 - 0.6 * state.market.commercial : 1);
+  function stepMulti(state, p2) {
+    const churn = churnRate(state, p2);
     let out = 0, inn = 0;
     for (let i2 = 0; i2 < p2.occupied; i2++) if (chance(state, churn)) out++;
     p2.occupied -= out;
-    const works4 = p2.works?.kind === "full" ? 0 : p2.works ? 0.6 : 1;
-    const fill = clamp(TYPES[p2.type].fill * demand * priceAppeal(state, p2) * (0.35 + p2.condition / 105) * (0.75 + state.player.reputation / 200) * (state.player.team.manager ? 1.2 : 1) * works4, 0, 0.9);
+    const fill = fillRate(state, p2);
     const free = p2.units - p2.occupied;
     if (!p2.dontRenew) {
       for (let i2 = 0; i2 < free; i2++) if (chance(state, fill)) inn++;
@@ -23317,6 +23309,7 @@ ${final}`);
     }
     return { ...result, mood: talk.mood, ask: talk.ask, patience: talk.patience };
   }
+  var APPROACH = { fee: 400, pause: 12 };
   function approachOwner(state, p2) {
     const pl2 = state.player;
     if (pl2.level < 2) return { ok: false, error: "Eigentümer direkt anfragen geht ab Stufe 2." };
@@ -23324,9 +23317,9 @@ ${final}`);
     if (state.listings.some((l3) => l3.propertyId === p2.id)) return { ok: false, error: "Dieses Objekt ist bereits inseriert." };
     if (state.auctions.some((a2) => a2.propertyId === p2.id && a2.status !== "done")) return { ok: false, error: "Das Objekt kommt demnächst unter den Hammer. Der Eigentümer darf nicht mehr verkaufen." };
     if (p2.works || p2.construction) return { ok: false, error: "Hier wird gerade gebaut. Frag nach der Fertigstellung." };
-    if (state.month - p2.approachedAt < 12) return { ok: false, error: "Hier hast du erst kürzlich angefragt. Lass Gras darüber wachsen." };
+    if (state.month - p2.approachedAt < APPROACH.pause) return { ok: false, error: "Hier hast du erst kürzlich angefragt. Lass Gras darüber wachsen." };
     p2.approachedAt = state.month;
-    book(state, "fee", -400);
+    book(state, "fee", -APPROACH.fee);
     const rival2 = state.rivals.find((r2) => r2.id === p2.owner);
     const yes = chance(state, rival2 ? rival2.stress > 0.6 ? 0.8 : 0.22 + (rival2.regard ?? 0) * 3e-3 : 0.42 + pl2.reputation * 3e-3);
     if (!yes) return { ok: true, status: "refused", text: rival2 ? `${rival2.name}: „Unverkäuflich. Zumindest für Sie.“` : "Der Eigentümer hat höflich abgelehnt." };
@@ -23445,14 +23438,15 @@ ${final}`);
   };
   var isFresh = (state, p2) => p2.type === "condo" && !p2.occupied && !p2.works && p2.condition >= 85 && state.month - Math.max(p2.lastWorks.full ?? -99, p2.lastWorks.bath ?? -99) <= 15;
   var saleValue = (state, p2) => valueOf(state, p2, { known: false }) * (isFresh(state, p2) ? 1.07 : 1);
+  function saleChance(state, p2, ask, value = saleValue(state, p2)) {
+    const demand = state.market.districts[p2.district].demand * (1 + state.market.sentiment * 0.35), size = value > 3e6 ? 0.7 : value > 1e6 ? 0.85 : 1;
+    return clamp(0.62 * demand * size * Math.exp(-Math.max(0, ask / value - 0.97) * 9) + (state.player.team.broker ? 0.18 : 0), 0.01, 0.95);
+  }
   function stepSales(state) {
     for (const p2 of Object.values(state.properties)) {
       if (p2.owner !== "player" || !p2.sale) continue;
       p2.sale.offers = p2.sale.offers.filter((o2) => o2.until >= state.month);
-      const v2 = saleValue(state, p2), ratio2 = p2.sale.ask / v2;
-      const demand = state.market.districts[p2.district].demand * (1 + state.market.sentiment * 0.35);
-      const size = v2 > 3e6 ? 0.7 : v2 > 1e6 ? 0.85 : 1;
-      const prob = clamp(0.62 * demand * size * Math.exp(-Math.max(0, ratio2 - 0.97) * 9) + (state.player.team.broker ? 0.18 : 0), 0.01, 0.95);
+      const v2 = saleValue(state, p2), prob = saleChance(state, p2, p2.sale.ask, v2);
       if (p2.sale.offers.length < 3 && chance(state, prob)) {
         const price = round(Math.min(p2.sale.ask * (chance(state, 0.12 + state.market.sentiment * 0.1) ? range(state, 1, 1.04) : 1), v2 * range(state, 0.93, 1.07) * (1 + state.market.sentiment * 0.03)), 1e3);
         p2.sale.offers.push({ id: `O${++state.serial}`, buyer: pick(state, v2 > 1e6 ? BUYERS.large : BUYERS.small), price, until: state.month + 2 });
@@ -23949,8 +23943,8 @@ ${final}`);
       const p2 = state.properties[l2.propertyId];
       if (l2.private || l2.closed || l2.rival || p2.owner !== "private" || state.deals.some((x2) => x2.propertyId === p2.id) || state.month <= l2.since || !d3.types.includes(p2.type)) continue;
       const limit = Math.round(l2.reserve * range(state, 1.01, 1.03 + d3.limit[1] * 0.06));
-      const pull = p2.district === r2.focus ? 2.2 : d3.likes.includes(p2.district) ? 1 : 0.25;
-      if (r2.cash < limit * (1 - d3.leverage) + 5e4 || !chance(state, appetite * pull * (0.5 + l2.heat))) continue;
+      const pull2 = p2.district === r2.focus ? 2.2 : d3.likes.includes(p2.district) ? 1 : 0.25;
+      if (r2.cash < limit * (1 - d3.leverage) + 5e4 || !chance(state, appetite * pull2 * (0.5 + l2.heat))) continue;
       if (l2.heat < 0.45 && !l2.talk && !state.watch.includes(p2.id)) {
         buy(state, r2, d3, l2, limit);
         break;
@@ -26959,7 +26953,7 @@ ${final}`);
       const w2 = netWorth(s3);
       return [s3.rivals.filter((r2) => w2 > (r2.history.at(-1) ?? 0)).length, s3.rivals.length];
     } },
-    { id: "legend", kind: "milestone", title: "Legende von Marienbruck", text: "Erreiche € 30 Mio. Eigenkapital.", reward: 0, progress: (s3) => [Math.max(0, Math.round(netWorth(s3))), 3e7] }
+    { id: "legend", kind: "milestone", title: "Legende von Marienbruck", text: "Erreiche € 25 Mio. Eigenkapital.", reward: 0, progress: (s3) => [Math.max(0, Math.round(netWorth(s3))), 25e6] }
   ];
   function checkGoals(state) {
     const done = [];
@@ -27351,6 +27345,8 @@ ${final}`);
     saleQuote,
     quickSalePrice,
     saleValue,
+    saleChance,
+    approach: APPROACH,
     isFresh,
     auctionMaxBid,
     auctionStepSize,
@@ -27360,6 +27356,8 @@ ${final}`);
     buyoutQuote,
     traitInfo,
     isCommercial,
+    letting,
+    rentCut,
     rivalProperties,
     rivalWorth,
     describeEvent,
@@ -27583,16 +27581,20 @@ ${final}`);
       const all = series.flatMap((x2) => x2.values), lo0 = Math.min(...all, zero ? 0 : Infinity), hi0 = Math.max(...all, zero ? 0 : -Infinity), span2 = hi0 - lo0 || Math.abs(hi0) || 1, lo2 = lo0 - span2 * 0.06, hi3 = hi0 + span2 * 0.1;
       const X2 = (i2) => pad.l + i2 / (n3 - 1) * (w2 - pad.l - pad.r), Y2 = (v2) => pad.t + (1 - (v2 - lo2) / (hi3 - lo2)) * (height - pad.t - pad.b);
       const svg = s("svg", { width: w2, height, viewBox: `0 0 ${w2} ${height}`, style: "display:block" });
+      const ticks = [];
+      const edge = Math.max(1, Math.ceil(n3 * 0.2)), low = (part) => Math.min(...series.flatMap((x2) => part(x2.values))), right = low((v2) => v2.slice(0, edge)) < low((v2) => v2.slice(-edge));
       for (let k2 = 0; k2 <= 3; k2++) {
         const v2 = lo0 + span2 * k2 / 3;
-        svg.append(s("line", { x1: pad.l, x2: w2 - pad.r, y1: Y2(v2), y2: Y2(v2), stroke: "#dfe6f1" }), s("text", { x: pad.l, y: Y2(v2) - 4, fill: "#6d7a96", "font-size": 12 }, format(v2)));
+        svg.append(s("line", { x1: pad.l, x2: w2 - pad.r, y1: Y2(v2), y2: Y2(v2), stroke: "#dfe6f1" }));
+        ticks.push(s("text", { x: !k2 && right ? w2 - pad.r : pad.l, "text-anchor": !k2 && right ? "end" : "start", y: Y2(v2) - 5, fill: "#4a5876", "font-size": 13, stroke: "#fff", "stroke-width": 4, "stroke-linejoin": "round", "paint-order": "stroke" }, format(v2)));
       }
       for (const x2 of series) {
         const off = n3 - x2.values.length, pts = x2.values.map((v2, i2) => `${X2(i2 + off).toFixed(1)},${Y2(v2).toFixed(1)}`);
         if (area && series.length === 1) svg.append(s("path", { d: `M${pts.join("L")}L${X2(n3 - 1)},${Y2(lo2)}L${X2(off)},${Y2(lo2)}Z`, fill: x2.color, opacity: 0.12 }));
         svg.append(s("path", { d: `M${pts.join("L")}`, fill: "none", stroke: x2.color, "stroke-width": x2.width ?? 2.5, "stroke-linejoin": "round" }));
       }
-      if (labels.length) for (const [i2, a2] of [[0, "start"], [n3 - 1, "end"]]) svg.append(s("text", { x: X2(i2), y: height - 5, "text-anchor": a2, fill: "#6d7a96", "font-size": 12 }, labels[i2] ?? ""));
+      svg.append(...ticks);
+      if (labels.length) for (const [i2, a2] of [[0, "start"], [n3 - 1, "end"]]) svg.append(s("text", { x: X2(i2), y: height - 5, "text-anchor": a2, fill: "#4a5876", "font-size": 13 }, labels[i2] ?? ""));
       const line2 = s("line", { y1: pad.t, y2: height - pad.b, stroke: "#14203a", "stroke-width": 1, opacity: 0 });
       svg.append(line2);
       const tip = h("div", { style: { position: "absolute", top: "4px", background: "#14203a", color: "#fff", borderRadius: "8px", padding: "6px 10px", fontSize: "13px", pointerEvents: "none", opacity: 0, whiteSpace: "nowrap" } });
@@ -27694,7 +27696,9 @@ ${final}`);
     },
     // ── Spielstand ──
     start(options) {
+      app.isNew = true;
       app.attach(newGame(options));
+      app.isNew = false;
       if (app.settings.autosave) app.save("auto");
     },
     attach(state) {
@@ -28232,7 +28236,7 @@ ${final}`);
           Object.assign(fig, { from, to: x2, start: performance.now() });
           running2.add(fig);
           if (Math.abs(change) >= minDelta(from)) {
-            delta.textContent = (change > 0 ? "+" : "") + eurShort(change).replace("€ ", "");
+            delta.textContent = (change > 0 ? "+" : "") + eurShort(change).replace(/€\s/, "");
             delta.className = `fig-delta ${change > 0 ? "good" : "bad"}`;
             if (name.firstChild.offsetWidth + delta.offsetWidth + 18 <= el2.clientWidth) delta.classList.add("on");
           }
@@ -29516,14 +29520,6 @@ ${final}`);
   // src/ui/panels-kit.js
   init_constants();
   init_rng();
-  var { num: num2, dateLabel: dateLabel2, monthsLabel: monthsLabel2 } = format_exports;
-  var solid = (fn) => (...a2) => fn(...a2).replaceAll(" ", " ");
-  var eur2 = solid(eur);
-  var eurShort2 = solid(eurShort);
-  var eurSigned2 = solid(eurSigned);
-  var rentM22 = solid(rentM2);
-  var pct2 = solid(pct);
-  var pctSigned2 = solid(pctSigned);
   addIcons({
     pPin: "M12 21s-6.500-6-6.500-11a6.500 6.500 0 0113 0c0 5-6.500 11-6.500 11zM12 12.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z",
     pFilter: "M4 6h16M7 12h10M10 18h4",
@@ -29542,9 +29538,9 @@ ${final}`);
   var plural2 = (n3, one2, many) => `${n3} ${n3 === 1 ? one2 : many}`;
   var about = (x2) => {
     const a2 = Math.abs(x2), step2 = a2 < 1e3 ? 10 : a2 < 1e5 ? 100 : a2 < 1e6 ? 1e3 : 1e4;
-    return eur2(Math.round(x2 / step2) * step2);
+    return eur(Math.round(x2 / step2) * step2);
   };
-  var sizeLabel = (p2) => p2.type === "plot" ? `${num2(p2.area)} m² Grund` : `${num2(sel.totalArea(p2))} m²`;
+  var sizeLabel = (p2) => p2.type === "plot" ? `${num(p2.area)} m² Grund` : `${num(sel.totalArea(p2))} m²`;
   var seen2 = (p2) => ({ ...p2, defects: p2.defects.filter((d3) => d3.known) });
   var section = (title, ...kids) => h("section.k-sec", h("h3", title), ...kids);
   var fact = (value, label2, { tone: tone2, tip, sub: sub2 } = {}) => h("div.k-fact", { tip }, h(`b${tone2 ? "." + tone2 : ""}`, value), h("span", label2), sub2 ? h("small", sub2) : null);
@@ -29584,7 +29580,7 @@ ${final}`);
   }
   function askInfo(ask, est) {
     const d3 = ask / est.mid - 1, tone2 = ask < est.low ? "good" : ask > est.high ? "bad" : "";
-    return { d: d3, tone: tone2, text: Math.abs(d3) < 0.015 ? "genau auf deiner Schätzung" : `${pct2(Math.abs(d3), 0)} ${d3 > 0 ? "über" : "unter"} deiner Schätzung`, short: Math.abs(d3) < 0.015 ? "wie geschätzt" : `${pct2(Math.abs(d3), 0)} ${d3 > 0 ? "über" : "unter"} Schätzung` };
+    return { d: d3, tone: tone2, text: Math.abs(d3) < 0.015 ? "genau auf deiner Schätzung" : `${pct(Math.abs(d3), 0)} ${d3 > 0 ? "über" : "unter"} deiner Schätzung`, short: Math.abs(d3) < 0.015 ? "wie geschätzt" : `${pct(Math.abs(d3), 0)} ${d3 > 0 ? "über" : "unter"} Schätzung` };
   }
   function priceScale(est, ask, { mini = false, askLabel = "verlangt" } = {}) {
     const lo2 = Math.min(est.low, ask ?? est.low), hi3 = Math.max(est.high, ask ?? est.high), pad = (hi3 - lo2) * (mini ? 0.12 : 0.16) || 1;
@@ -29594,10 +29590,10 @@ ${final}`);
     const x2 = at3(ask ?? lo2), left = at3(est.low), right = at3(est.high), edge = left < 50 ? { left: `${left}%` } : { right: `${100 - right}%` };
     return h(
       "div.k-scale",
-      { role: "img", "aria-label": `Schätzung ${eur2(est.low)} bis ${eur2(est.high)}${ask ? `, ${askLabel} ${eur2(ask)}` : ""}` },
-      ask ? h("span.above", { style: x2 > 60 ? { right: `${100 - x2}%`, transform: "translateX(12px)" } : { left: `${x2}%`, transform: "translateX(-12px)" } }, h("b", eur2(ask)), ` ${askLabel}`) : null,
+      { role: "img", "aria-label": `Schätzung ${eur(est.low)} bis ${eur(est.high)}${ask ? `, ${askLabel} ${eur(ask)}` : ""}` },
+      ask ? h("span.above", { style: x2 > 60 ? { right: `${100 - x2}%`, transform: "translateX(12px)" } : { left: `${x2}%`, transform: "translateX(-12px)" } }, h("b", eur(ask)), ` ${askLabel}`) : null,
       h("div.track", band, h("i.mid", { style: { left: `${at3(est.mid)}%` } }), pin),
-      h("div.below", right - left < 45 ? h("span", { style: edge }, `${eurShort2(est.low)} bis ${eurShort2(est.high)}`) : [h("span", { style: { left: `${left}%` } }, eurShort2(est.low)), h("span", { style: { right: `${100 - right}%` } }, eurShort2(est.high))])
+      h("div.below", right - left < 45 ? h("span", { style: edge }, `${eurShort(est.low)} bis ${eurShort(est.high)}`) : [h("span", { style: { left: `${left}%` } }, eurShort(est.low)), h("span", { style: { right: `${100 - right}%` } }, eurShort(est.high))])
     );
   }
   function purchasePlan(state, p2, price, source) {
@@ -29616,13 +29612,8 @@ ${final}`);
       return { ...q2, up: q2.valueAfter - q2.valueNow, more: q2.rentAfter - q2.rentNow, gain: q2.valueAfter - q2.valueNow - q2.net };
     }).filter((q2) => !q2.blocked.filter((b2) => b2 !== "Objekt ist vermietet").length && (q2.gain > 0 || q2.more > 1)).sort((a2, b2) => b2.gain + b2.more * 60 - (a2.gain + a2.more * 60));
   }
-  function letting(state, p2, level = p2.rentLevel) {
-    const t2 = TYPES[p2.type], pl2 = state.player, shop = sel.isCommercial(p2), over = sel.askingRent(state, { ...p2, rentLevel: level }) / Math.max(0.1, sel.marketRent(state, p2)) - 1;
-    const base2 = t2.fill * state.market.districts[p2.district].demand * (shop ? state.market.commercial : 1) * Math.exp(-over * 5) * (0.75 + pl2.reputation / 200), works4 = p2.works?.kind === "full" ? 0 : p2.works ? 0.6 : 1;
-    const fill = Math.min(0.9, base2 * (0.35 + p2.condition / 105) * (pl2.team.manager ? 1.2 : 1) * works4), churn = (0.011 + Math.max(0, 50 - p2.mood) * 11e-4) * (shop ? 1.6 - 0.6 * state.market.commercial : 1);
-    return { over, applicants: Math.min(4, base2 * 4.6 * (0.45 + p2.condition / 110)), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
-  }
-  var rentCut2 = (p2) => p2.works && !TYPES[p2.type].single ? WORKS[p2.works.kind].rentCut ?? 0 : 0;
+  var letting2 = sel.letting;
+  var rentCut2 = sel.rentCut;
   var rentIn = (state, p2) => sel.monthlyRent(state, p2) * (1 - rentCut2(p2));
   var contender = (state, l2) => l2.rival && (l2.rival.seen || l2.talk || state.watch.includes(l2.propertyId)) ? l2.rival : null;
   function nextStep(app2, p2) {
@@ -29632,7 +29623,7 @@ ${final}`);
     if (p2.applicants.length) return { urgent: true, icon: "people", text: `${plural2(p2.applicants.length, "Bewerbung wartet", "Bewerbungen warten")} auf dich.`, action: "Bewerbungen ansehen", run: scene("applicants") };
     if (job) {
       const left = Math.max(1, job.monthsTotal - job.monthsDone);
-      return { icon: "crane", text: `${job.name}: fertig in rund ${monthsLabel2(left)}. Bis dahin sind noch ${about(job.cost - job.paid)} fällig.` };
+      return { icon: "crane", text: `${job.name}: fertig in rund ${monthsLabel(left)}. Bis dahin sind noch ${about(job.cost - job.paid)} fällig.` };
     }
     if (p2.sale) return { icon: "info", text: `Um ${about(p2.sale.ask)} inseriert. Noch hat niemand geboten.`, action: "Preis anpassen", run: scene("sell") };
     if (p2.type === "plot") return st2.player.level < 4 ? { icon: "info", text: `Bauen darfst du ab Stufe 4. Bis dahin kostet der Grund ${about(sel.monthlyCosts(st2, p2))} im Monat.` } : { urgent: true, icon: "crane", text: "Hier könnte etwas stehen. Leerer Grund bringt keine Miete.", action: "Neubau planen", run: scene("build") };
@@ -29641,12 +29632,12 @@ ${final}`);
     if (single2 && !p2.occupied) {
       if (best && !p2.advertised && p2.condition < 62) return { urgent: true, icon: WORKS[best.kind].icon, text: `Steht leer, also gut für Handwerker: ${best.name} kostet ${about(best.net)} und hebt den Wert um ${about(best.up)}.`, action: "Sanierung planen", run: scene("works", { kind: best.kind }) };
       if (!p2.advertised) return { urgent: true, icon: "key", text: `Steht leer und kostet ${about(sel.monthlyCosts(st2, p2))} im Monat. Miete wären rund ${about(sel.askingRent(st2, p2) * p2.area)}.`, action: "Mieter suchen", run: () => app2.act("advertise", { propertyId: p2.id }) };
-      return { icon: "key", text: letting(st2, p2).over > 0.02 ? "Inseriert, aber noch keine Bewerbung. Eine niedrigere Miete bringt mehr Anfragen." : "Inseriert. Die nächsten Bewerbungen kommen zum Monatswechsel.", action: "Miete anpassen", tab: "tenants" };
+      return { icon: "key", text: letting2(st2, p2).over > 0.02 ? "Inseriert, aber noch keine Bewerbung. Eine niedrigere Miete bringt mehr Anfragen." : "Inseriert. Die nächsten Bewerbungen kommen zum Monatswechsel.", action: "Miete anpassen", tab: "tenants" };
     }
     if (!single2 && p2.dontRenew) return { icon: "info", text: p2.occupied ? `Das Haus läuft leer: noch ${p2.occupied} von ${p2.units} Einheiten bewohnt.` : "Das Haus ist leer und bleibt es, bis du wieder vermietest.", action: "Wieder vermieten", run: () => app2.act("setDontRenew", { propertyId: p2.id, on: false }) };
-    const steep = !single2 && letting(st2, p2).over > 0.02;
+    const steep = !single2 && letting2(st2, p2).over > 0.02;
     if (!single2 && sel.vacancy(p2) > 0.2) return { urgent: true, icon: "pDoor", text: `${p2.units - p2.occupied} von ${p2.units} Einheiten stehen leer. ${steep ? "Eine niedrigere Miete füllt schneller." : p2.condition < 50 ? "Der Zustand schreckt ab." : "Sie füllen sich nach und nach."}`, action: p2.condition < 50 && !steep ? "Sanierung planen" : "Miete anpassen", ...p2.condition < 50 && !steep ? { run: scene("works") } : { tab: "tenants" } };
-    if (p2.tenant && !p2.dontRenew && p2.tenant.until - st2.month <= 12 && p2.rent < sel.askingRent(st2, p2) * 0.85) return { icon: "calendar", text: `Der Vertrag endet im ${dateLabel2(p2.tenant.until)}. Neu vermietet wären ${about((sel.askingRent(st2, p2) - p2.rent) * p2.area)} mehr im Monat drin.`, action: "Vertrag ansehen", tab: "tenants" };
+    if (p2.tenant && !p2.dontRenew && p2.tenant.until - st2.month <= 12 && p2.rent < sel.askingRent(st2, p2) * 0.85) return { icon: "calendar", text: `Der Vertrag endet im ${dateLabel(p2.tenant.until)}. Neu vermietet wären ${about((sel.askingRent(st2, p2) - p2.rent) * p2.area)} mehr im Monat drin.`, action: "Vertrag ansehen", tab: "tenants" };
     if (p2.mood < 40 && p2.occupied) return { urgent: true, icon: "warn", text: "Die Stimmung im Haus ist schlecht. Verärgerte Mieter ziehen aus.", action: "Instandhaltung erhöhen", tab: "tenants" };
     if (best && !best.blocked.length) return { icon: WORKS[best.kind].icon, text: `${best.name} kostet ${about(best.net)}${best.subsidy ? " nach Förderung" : ""}, hebt den Wert um ${about(best.up)}${best.more > 1 ? ` und die mögliche Miete um ${about(best.more)}` : ""}.`, action: "Sanierung planen", run: scene("works", { kind: best.kind }) };
     return { icon: "check", text: "Hier läuft alles. Im Moment ist nichts zu tun." };
@@ -29745,8 +29736,7 @@ ${final}`);
   var stepBanner = (step2, onTab) => h(`div.k-step${step2.urgent ? ".urgent" : ""}`, icon(step2.icon), h("p", h("b", step2.action ? "Nächster Schritt: " : "Stand der Dinge: "), step2.text), step2.action ? button(step2.action, step2.run ?? (() => onTab(step2.tab)), { small: true, kind: step2.urgent ? null : "quiet" }) : null);
 
   // src/ui/panels-property.js
-  var APPROACH_FEE = 400;
-  var APPROACH_PAUSE = 12;
+  var { fee: APPROACH_FEE, pause: APPROACH_PAUSE } = sel.approach;
   var TIPS = {
     estimate: "Was das Objekt nach deinem Wissen wert ist. Nach einer Besichtigung wird die Spanne enger, mit Gutachten sehr eng.",
     regulated: "Haus von vor 1945: Hier gilt das Altbau-Mietrecht. Der Richtwert deckelt die Miete, ein besserer Zustand hebt die Obergrenze.",
@@ -29810,11 +29800,11 @@ ${final}`);
   }
   var estimateBlock = (st2, p2, ask, askLabel) => {
     const est = sel.estimate(st2, p2);
-    return h("div.k-est", { tip: TIPS.estimate }, h("p.k-line", "Deine Schätzung", h("span", `rund ${eurShort2(est.mid)}`)), priceScale(est, ask, { askLabel }));
+    return h("div.k-est", { tip: TIPS.estimate }, h("p.k-line", "Deine Schätzung", h("span", `rund ${eurShort(est.mid)}`)), priceScale(est, ask, { askLabel }));
   };
   var surveyButton = (app2, p2, tip) => {
     const st2 = app2.state, cost = sel.inspectionCost(st2, p2);
-    return button(`Gutachten um ${eur2(cost)}`, () => app2.act("survey", { propertyId: p2.id }), { small: true, kind: "quiet", icon: "doc", reason: st2.player.cash < cost ? `Dafür fehlen dir ${eur2(cost - st2.player.cash)}.` : null, tip });
+    return button(`Gutachten um ${eur(cost)}`, () => app2.act("survey", { propertyId: p2.id }), { small: true, kind: "quiet", icon: "doc", reason: st2.player.cash < cost ? `Dafür fehlen dir ${eur(cost - st2.player.cash)}.` : null, tip });
   };
   function knowledge(app2, p2) {
     if (p2.type === "plot") return null;
@@ -29826,41 +29816,41 @@ ${final}`);
     );
   }
   var visitButton = (app2, p2) => p2.inspected || p2.type === "plot" ? null : button("Besichtigen", () => app2.act("visit", { propertyId: p2.id }, { silent: true, sound: "open" }), { kind: "quiet", icon: "eye", tip: "Gratis. Zeigt Zustand und erste Hinweise auf Mängel." });
-  var defectRows = (st2, list) => rows([...list.map((d3) => [sel.defectName(d3), eur2(d3.cost * st2.market.buildCost)]), list.length > 1 ? ["Behebung zusammen", eur2(list.reduce((a2, d3) => a2 + d3.cost, 0) * st2.market.buildCost), { sum: true, tone: "bad" }] : null]);
+  var defectRows = (st2, list) => rows([...list.map((d3) => [sel.defectName(d3), eur(d3.cost * st2.market.buildCost)]), list.length > 1 ? ["Behebung zusammen", eur(list.reduce((a2, d3) => a2 + d3.cost, 0) * st2.market.buildCost), { sum: true, tone: "bad" }] : null]);
   function potentialRows(st2, p2, title) {
     if (p2.type === "plot") return null;
     const list = potentials(st2, p2).slice(0, 3);
     if (!list.length) return null;
-    return section(title, h("div.k-potential", list.map((q2) => h("div", icon(WORKS[q2.kind].icon), h("div.grow", h("b", q2.name), h("small", q2.blocked.length ? "Geht erst, wenn das Objekt leer ist" : `${monthsLabel(q2.months)} Bauzeit${q2.subsidy ? ", gefördert" : ""}`)), h("dl", h("dt", "kostet"), h("dd", eurShort2(q2.net)), h("dt", "Wert"), h("dd.good", `+${eurShort2(q2.up)}`), q2.more > 1 ? [h("dt", "Miete"), h("dd.good", `+${eur2(q2.more)}`)] : null)))));
+    return section(title, h("div.k-potential", list.map((q2) => h("div", icon(WORKS[q2.kind].icon), h("div.grow", h("b", q2.name), h("small", q2.blocked.length ? "Geht erst, wenn das Objekt leer ist" : `${monthsLabel(q2.months)} Bauzeit${q2.subsidy ? ", gefördert" : ""}`)), h("dl", h("dt", "kostet"), h("dd", eurShort(q2.net)), h("dt", "Wert"), h("dd.good", `+${eurShort(q2.up)}`), q2.more > 1 ? [h("dt", "Miete"), h("dd.good", `+${eur(q2.more)}`)] : null)))));
   }
   function purchaseMath(st2, p2, price, source) {
     const q2 = purchasePlan(st2, p2, price, source), plot2 = p2.type === "plot";
     return section(
       "Wenn du zu diesem Preis kaufst",
       rows([
-        ["Kaufpreis", eur2(price)],
-        ...q2.costs.map((c2) => [c2.name, eur2(c2.amount), { tip: COST_TIPS[c2.key] }]),
-        q2.loan ? ["Gebühr für den Kredit", eur2(q2.loanFee)] : null,
-        q2.loan ? [`Kredit (${BANKS[q2.offer.bankId].short})`, `−${eur2(q2.loan)}`, { tip: `Bis zu ${pct2(q2.offer.ltv, 0)} Beleihung, derzeit ${pct2(q2.offer.rateVar)} Zinsen variabel.` }] : null,
-        ["Eigengeld nötig", eur2(q2.equity), { sum: true, tone: q2.short > 0 ? "bad" : "" }]
+        ["Kaufpreis", eur(price)],
+        ...q2.costs.map((c2) => [c2.name, eur(c2.amount), { tip: COST_TIPS[c2.key] }]),
+        q2.loan ? ["Gebühr für den Kredit", eur(q2.loanFee)] : null,
+        q2.loan ? [`Kredit (${BANKS[q2.offer.bankId].short})`, `−${eur(q2.loan)}`, { tip: `Bis zu ${pct(q2.offer.ltv, 0)} Beleihung, derzeit ${pct(q2.offer.rateVar)} Zinsen variabel.` }] : null,
+        ["Eigengeld nötig", eur(q2.equity), { sum: true, tone: q2.short > 0 ? "bad" : "" }]
       ]),
-      q2.short > 0 ? h("p.bad", `Dafür fehlen dir ${eur2(q2.short)}. Am Konto liegen ${eur2(st2.player.cash)}.`) : null,
-      plot2 ? h("p.muted", `Unbebaut kostet der Grund ${eur2(q2.runningCosts)} im Monat und bringt nichts ein.`) : rows([
-        [p2.occupied ? "Miete derzeit" : "Miete, sobald vermietet", eur2(q2.rent)],
-        ["Laufende Kosten", `−${eur2(q2.runningCosts)}`],
-        q2.loan ? ["Kreditrate", `−${eur2(q2.payment)}`] : null,
+      q2.short > 0 ? h("p.bad", `Dafür fehlen dir ${eur(q2.short)}. Am Konto liegen ${eur(st2.player.cash)}.`) : null,
+      plot2 ? h("p.muted", `Unbebaut kostet der Grund ${eur(q2.runningCosts)} im Monat und bringt nichts ein.`) : rows([
+        [p2.occupied ? "Miete derzeit" : "Miete, sobald vermietet", eur(q2.rent)],
+        ["Laufende Kosten", `−${eur(q2.runningCosts)}`],
+        q2.loan ? ["Kreditrate", `−${eur(q2.payment)}`] : null,
         ["Bleibt pro Monat", signed(q2.monthly), { sum: true }],
-        ["Rendite nach Kosten", `${pct2(q2.netYield)} im Jahr`, { tip: "Jahresmiete minus laufende Kosten, geteilt durch Kaufpreis samt Nebenkosten. Der Kredit ist hier nicht eingerechnet." }]
+        ["Rendite nach Kosten", `${pct(q2.netYield)} im Jahr`, { tip: "Jahresmiete minus laufende Kosten, geteilt durch Kaufpreis samt Nebenkosten. Der Kredit ist hier nicht eingerechnet." }]
       ])
     );
   }
   function listed(body, app2, p2, l2) {
     const st2 = app2.state, est = sel.estimate(st2, p2), ask = l2.talk?.ask ?? l2.ask, info = askInfo(ask, est), months = st2.month - l2.since, m2 = MOTIVES[l2.motive], limit = sel.affordablePrice(st2, p2, l2.private ? "direct" : "listing"), cut = l2.firstAsk - l2.ask, foe = contender(st2, l2);
     body.append(
-      h("div.k-price", h("div", h("b", eur2(ask)), h("span", h(`strong${info.tone ? "." + info.tone : ""}`, info.text), `${eur2(ask / Math.max(1, p2.area))} pro m²`))),
+      h("div.k-price", h("div", h("b", eur(ask)), h("span", h(`strong${info.tone ? "." + info.tone : ""}`, info.text), `${eur(ask / Math.max(1, p2.area))} pro m²`))),
       estimateBlock(st2, p2, ask),
-      h("p.k-limit", icon("coin"), h("span", limit >= ask ? ["Leistbar. Samt Nebenkosten kannst du bis ", h("b", eur2(limit)), " gehen."] : limit > 0 ? ["Derzeit kannst du samt Nebenkosten nur bis ", h("b", eur2(limit)), " gehen."] : "Derzeit kannst du hier nicht mithalten.")),
-      h("div.k-person", avatar(l2.portrait, 56, { role: "seller", name: l2.seller }), h("div.grow", h("b", l2.seller), h("small", `${m2.name}. ${m2.text}`), h("small", [l2.private ? "Auf deine Anfrage gesprächsbereit" : months ? `Seit ${monthsLabel(months)} am Markt` : "Neu am Markt", cut > 0 ? `, Preis schon um ${eur2(cut)} gesenkt` : "", ". ", l2.private ? "" : [h("b", { tip: "Je mehr Anfragen, desto eher kauft jemand vor dir." }, heatWord(l2.heat).replace(/^./, (c2) => c2.toUpperCase())), "."]]))),
+      h("p.k-limit", icon("coin"), h("span", limit >= ask ? ["Leistbar. Samt Nebenkosten kannst du bis ", h("b", eur(limit)), " gehen."] : limit > 0 ? ["Derzeit kannst du samt Nebenkosten nur bis ", h("b", eur(limit)), " gehen."] : "Derzeit kannst du hier nicht mithalten.")),
+      h("div.k-person", avatar(l2.portrait, 56, { role: "seller", name: l2.seller }), h("div.grow", h("b", l2.seller), h("small", `${m2.name}. ${m2.text}`), h("small", [l2.private ? "Auf deine Anfrage gesprächsbereit" : months ? `Seit ${monthsLabel(months)} am Markt` : "Neu am Markt", cut > 0 ? `, Preis schon um ${eur(cut)} gesenkt` : "", ". ", l2.private ? "" : [h("b", { tip: "Je mehr Anfragen, desto eher kauft jemand vor dir." }, heatWord(l2.heat).replace(/^./, (c2) => c2.toUpperCase())), "."]]))),
       ...[foe ? note([h("b", `${foe.name} bietet mit. `), "Nächsten Monat kann das Objekt weg sein."], "sun") : null, knowledge(app2, p2), purchaseMath(st2, p2, ask, l2.private ? "direct" : "listing"), p2.inspected ? potentialRows(st2, p2, "Was würde daraus?") : null].filter(Boolean),
       h("div.k-foot", visitButton(app2, p2), button(l2.talk?.offers.length ? "Weiter verhandeln" : "Verhandeln", () => app2.openScene("negotiate", { listingId: l2.id }), { wide: true, icon: "people", tip: "Du legst dich erst fest, wenn ihr euch einig seid." }))
     );
@@ -29868,12 +29858,12 @@ ${final}`);
   function pending(body, app2, p2, d3) {
     const st2 = app2.state, last = d3.until <= st2.month;
     body.append(
-      h("div.k-price", h("div", h("b", eur2(d3.price)), h("span", "vereinbart")), h("p", `Verkauf durch ${d3.seller}.`)),
+      h("div.k-price", h("div", h("b", eur(d3.price)), h("span", "vereinbart")), h("p", `Verkauf durch ${d3.seller}.`)),
       estimateBlock(st2, p2, d3.price, "vereinbart"),
-      note([h("b", last ? "Letzter Monat. " : `Frist bis Ende ${dateLabel(d3.until)}. `), `Ohne Finanzierung platzt der Kauf${d3.vadium ? `, und das Vadium von ${eur2(d3.vadium)} ist weg` : " und deine Bonität sinkt"}.`, d3.cashOnly ? " Du hast Barzahlung zugesagt, ein Kredit ist hier nicht möglich." : ""], last ? "bad" : "sun"),
+      note([h("b", last ? "Letzter Monat. " : `Frist bis Ende ${dateLabel(d3.until)}. `), `Ohne Finanzierung platzt der Kauf${d3.vadium ? `, und das Vadium von ${eur(d3.vadium)} ist weg` : " und deine Bonität sinkt"}.`, d3.cashOnly ? " Du hast Barzahlung zugesagt, ein Kredit ist hier nicht möglich." : ""], last ? "bad" : "sun"),
       d3.cashOnly ? h("div") : purchaseMath(st2, p2, d3.price, d3.source),
       h("div.k-foot", button("Zurücktreten", async () => {
-        if (await app2.confirm({ title: "Vom Kauf zurücktreten?", text: d3.vadium ? `Das Vadium von ${eur2(d3.vadium)} verfällt, und deine Bonität sinkt um 12 Punkte.` : "Das Objekt ist weg, und deine Bonität sinkt um 4 Punkte.", ok: "Zurücktreten", cancel: "Kauf behalten", tone: "danger" })) app2.act("cancelDeal", { dealId: d3.id });
+        if (await app2.confirm({ title: "Vom Kauf zurücktreten?", text: d3.vadium ? `Das Vadium von ${eur(d3.vadium)} verfällt, und deine Bonität sinkt um 12 Punkte.` : "Das Objekt ist weg, und deine Bonität sinkt um 4 Punkte.", ok: "Zurücktreten", cancel: "Kauf behalten", tone: "danger" })) app2.act("cancelDeal", { dealId: d3.id });
       }, { kind: "quiet" }), button("Finanzierung klären", () => app2.openScene("finance", { dealId: d3.id }), { icon: "bank" }))
     );
   }
@@ -29881,11 +29871,11 @@ ${final}`);
     const st2 = app2.state, max = sel.auctionMaxBid(st2, a2), wait = a2.month - st2.month, live = a2.status === "ready" || a2.status === "live";
     body.append(
       h("div.k-price", h("div", h("b", "Zwangsversteigerung")), h("p", `${a2.reason}. ${live ? "Der Termin ist jetzt." : `Termin im ${dateLabel(a2.month)}, ${wait <= 1 ? "also nächsten Monat" : `in ${monthsLabel(wait)}`}.`}`)),
-      a2.registered && !live ? note(`Du bist angemeldet, ${eur2(a2.vadium)} Vadium sind hinterlegt. Zum Termin wirst du in den Gerichtssaal gerufen.`, "good") : "",
-      rows([["Schätzwert des Gerichts", eur2(a2.appraisal)], ["Geringstes Gebot", eur2(a2.minBid), { tip: "Hier beginnt die Versteigerung: beim halben Schätzwert." }], ["Vadium", eur2(a2.vadium), { tip: TIPS.vadium }], ["Du kannst bieten bis", eur2(max), { tone: max < a2.minBid ? "bad" : "", tip: "Aus Kontostand und möglichem Kredit, Nebenkosten schon abgezogen. Maklerprovision fällt keine an." }]]),
+      a2.registered && !live ? note(`Du bist angemeldet, ${eur(a2.vadium)} Vadium sind hinterlegt. Zum Termin wirst du in den Gerichtssaal gerufen.`, "good") : "",
+      rows([["Schätzwert des Gerichts", eur(a2.appraisal)], ["Geringstes Gebot", eur(a2.minBid), { tip: "Hier beginnt die Versteigerung: beim halben Schätzwert." }], ["Vadium", eur(a2.vadium), { tip: TIPS.vadium }], ["Du kannst bieten bis", eur(max), { tone: max < a2.minBid ? "bad" : "", tip: "Aus Kontostand und möglichem Kredit, Nebenkosten schon abgezogen. Maklerprovision fällt keine an." }]]),
       estimateBlock(st2, p2, a2.minBid, "geringstes Gebot"),
       ...[knowledge(app2, p2), p2.inspected ? potentialRows(st2, p2, "Was würde daraus?") : null].filter(Boolean),
-      a2.registered && !live && p2.inspected ? "" : h("div.k-foot", visitButton(app2, p2), live ? button("In den Gerichtssaal", () => app2.openScene("auction", { auctionId: a2.id }), { wide: true, icon: "gavel" }) : a2.registered ? null : button(`Anmelden, ${eur2(a2.vadium)} Vadium hinterlegen`, () => app2.act("registerAuction", { auctionId: a2.id }), { wide: true, icon: "gavel", reason: st2.player.cash < a2.vadium ? `Für das Vadium fehlen dir ${eur2(a2.vadium - st2.player.cash)}.` : null, tip: TIPS.vadium }))
+      a2.registered && !live && p2.inspected ? "" : h("div.k-foot", visitButton(app2, p2), live ? button("In den Gerichtssaal", () => app2.openScene("auction", { auctionId: a2.id }), { wide: true, icon: "gavel" }) : a2.registered ? null : button(`Anmelden, ${eur(a2.vadium)} Vadium hinterlegen`, () => app2.act("registerAuction", { auctionId: a2.id }), { wide: true, icon: "gavel", reason: st2.player.cash < a2.vadium ? `Für das Vadium fehlen dir ${eur(a2.vadium - st2.player.cash)}.` : null, tip: TIPS.vadium }))
     );
   }
   function closed(body, app2, p2) {
@@ -29897,9 +29887,9 @@ ${final}`);
       ...[
         p2.type === "plot" ? null : rows([["Übliche Miete, voll vermietet", `rund ${about(rent)}`]]),
         knowledge(app2, p2),
-        section("Eigentümer anfragen", reason ? h("p", reason) : null, wait > 0 && reason ? null : h("p.muted", r2 ? stressed ? "Die Chancen stehen gut: Dort wird gerade Geld gebraucht." : "Konkurrenten sagen meist ab. Wenn nicht, wird es teuer." : "Etwa jeder Zweite lässt mit sich reden. Wer nicht verkaufen wollte, verlangt aber meist 20 bis 45 % mehr als üblich. Dafür entfällt die Maklerprovision.", ` Die Anfrage kostet ${eur2(APPROACH_FEE)}.`))
+        section("Eigentümer anfragen", reason ? h("p", reason) : null, wait > 0 && reason ? null : h("p.muted", r2 ? stressed ? "Die Chancen stehen gut: Dort wird gerade Geld gebraucht." : "Konkurrenten sagen meist ab. Wenn nicht, wird es teuer." : "Etwa jeder Zweite lässt mit sich reden. Wer nicht verkaufen wollte, verlangt aber meist 20 bis 45 % mehr als üblich. Dafür entfällt die Maklerprovision.", ` Die Anfrage kostet ${eur(APPROACH_FEE)}.`))
       ].filter(Boolean),
-      h("div.k-foot", visitButton(app2, p2), button("Eigentümer anfragen", () => app2.act("approach", { propertyId: p2.id }), { wide: true, icon: "phone", reason, tip: `Kostet ${eur2(APPROACH_FEE)} für Grundbuchauszug und Schreiben. Danach ist hier ein Jahr Ruhe.` }))
+      h("div.k-foot", visitButton(app2, p2), button("Eigentümer anfragen", () => app2.act("approach", { propertyId: p2.id }), { wide: true, icon: "phone", reason, tip: `Kostet ${eur(APPROACH_FEE)} für Grundbuchauszug und Schreiben. Danach ist hier ein Jahr Ruhe.` }))
     );
   }
   var service = (st2, p2) => sel.loanOf(st2, p2.id).reduce((a2, l2) => a2 + l2.payment, 0);
@@ -29912,7 +29902,7 @@ ${final}`);
     const waiting2 = p2.applicants.length, offers = p2.sale?.offers.length ?? 0;
     if (p2.type === "plot" && tab === "tenants") tab = "overview";
     body.append(
-      facts(fact(signed(net), "bleibt pro Monat", { tip: "Miete minus laufende Kosten und Kreditraten. Baukosten sind nicht enthalten." }), fact(eurShort2(value), "ist es wert", { tip: "Verkehrswert heute. Beim Verkauf gehen davon Gebühren und offene Kredite ab." }), fact(signed(Math.round(gain2 / 100) * 100), "seit dem Kauf", { tip: "Wert minus alles, was du hineingesteckt hast: Kaufpreis, Nebenkosten und Bauarbeiten. Laufende Sanierungen zählen zu ihren Kosten." })),
+      facts(fact(signed(net), "bleibt pro Monat", { tip: "Miete minus laufende Kosten und Kreditraten. Baukosten sind nicht enthalten." }), fact(eurShort(value), "ist es wert", { tip: "Verkehrswert heute. Beim Verkauf gehen davon Gebühren und offene Kredite ab." }), fact(signed(Math.round(gain2 / 100) * 100), "seit dem Kauf", { tip: "Wert minus alles, was du hineingesteckt hast: Kaufpreis, Nebenkosten und Bauarbeiten. Laufende Sanierungen zählen zu ihren Kosten." })),
       stepBanner(nextStep(app2, p2), go2),
       tabs([["overview", "Überblick"], p2.type === "plot" ? null : ["tenants", waiting2 ? `Mieter (${waiting2})` : "Mieter"], ["works", "Bauen"], ["money", offers ? `Verkauf (${offers})` : "Kredit & Verkauf"]].filter(Boolean), tab, go2, "Bereiche"),
       h("div.k-tab", { overview, tenants, works, money }[tab](app2, p2, redraw2))
@@ -29922,21 +29912,21 @@ ${final}`);
     const st2 = app2.state, value = sel.valueOf(st2, p2), full2 = sel.monthlyRent(st2, p2), rent = rentIn(st2, p2), costs = sel.monthlyCosts(st2, p2), rate = service(st2, p2), debt = debtOf(st2, p2), pot = sel.potentialRent(st2, p2), plot2 = p2.type === "plot";
     return [
       section("Monat für Monat", rows([
-        plot2 ? null : ["Miete", eur2(full2), { tip: pot > full2 + 5 ? `Voll vermietet zur üblichen Miete wären es ${eur2(pot)}.` : null }],
-        rentCut2(p2) ? ["Mietminderung wegen der Bauarbeiten", `−${eur2(full2 - rent)}`] : null,
-        ["Laufende Kosten", `−${eur2(costs)}`, { tip: "Instandhaltung, Verwaltung und Betriebskosten für leere Flächen." }],
-        rate ? ["Kreditrate", `−${eur2(rate)}`] : null,
+        plot2 ? null : ["Miete", eur(full2), { tip: pot > full2 + 5 ? `Voll vermietet zur üblichen Miete wären es ${eur(pot)}.` : null }],
+        rentCut2(p2) ? ["Mietminderung wegen der Bauarbeiten", `−${eur(full2 - rent)}`] : null,
+        ["Laufende Kosten", `−${eur(costs)}`, { tip: "Instandhaltung, Verwaltung und Betriebskosten für leere Flächen." }],
+        rate ? ["Kreditrate", `−${eur(rate)}`] : null,
         ["Bleibt", signed(rent - costs - rate), { sum: true }]
       ])),
       section("Was drinsteckt", rows([
-        ["Wert heute", eur2(value)],
-        debt ? ["Kredit offen", `−${eur2(debt)}`] : null,
-        debt ? ["Davon gehört dir", eur2(value - debt), { sum: true, tone: value < debt ? "bad" : "" }] : null,
-        ["Dein Einsatz", eur2(p2.basis), { tip: "Kaufpreis samt Nebenkosten, dazu alles, was du verbaut hast." }],
-        plot2 ? null : ["Rendite auf deinen Einsatz", `${pct2((rent - costs) * 12 / Math.max(1, p2.basis))} im Jahr`, { tip: "Miete minus laufende Kosten im Jahr, geteilt durch alles, was du hineingesteckt hast." }],
+        ["Wert heute", eur(value)],
+        debt ? ["Kredit offen", `−${eur(debt)}`] : null,
+        debt ? ["Davon gehört dir", eur(value - debt), { sum: true, tone: value < debt ? "bad" : "" }] : null,
+        ["Dein Einsatz", eur(p2.basis), { tip: "Kaufpreis samt Nebenkosten, dazu alles, was du verbaut hast." }],
+        plot2 ? null : ["Rendite auf deinen Einsatz", `${pct((rent - costs) * 12 / Math.max(1, p2.basis))} im Jahr`, { tip: "Miete minus laufende Kosten im Jahr, geteilt durch alles, was du hineingesteckt hast." }],
         p2.purchase ? ["Gekauft", p2.purchase.month || p2.purchase.costs ? dateLabel(p2.purchase.month) : "von Anfang an deins"] : null
       ])),
-      p2.regulated ? note([h("b", "Altbau-Mietrecht. "), `Mehr als ${rentM22(sel.rentCap(st2, p2))} pro m² darfst du hier nicht verlangen. `, p2.condition < 60 ? `Ab Zustand ${p2.condition < 40 ? 40 : 60} steigt die Obergrenze.` : "Das ist bereits die beste Kategorie."]) : null,
+      p2.regulated ? note([h("b", "Altbau-Mietrecht. "), `Mehr als ${rentM2(sel.rentCap(st2, p2))} pro m² darfst du hier nicht verlangen. `, p2.condition < 60 ? `Ab Zustand ${p2.condition < 40 ? 40 : 60} steigt die Obergrenze.` : "Das ist bereits die beste Kategorie."]) : null,
       p2.protected ? note([h("b", "Denkmalschutz. "), "Dämmung, Photovoltaik und Abriss sind nicht erlaubt. Die Fassade kostet um die Hälfte mehr."]) : null
     ];
   }
@@ -29956,18 +29946,18 @@ ${final}`);
       "Dein Mieter",
       h("div.k-person", avatar(t2.portrait, 64, { mood: p2.mood, name: t2.name, trait: t2.trait }), h("div.grow", h("b", t2.name), h("small", `${info.name}${t2.job && t2.job !== "gewerblich" ? `, ${t2.job}` : ""}`), h("div.k-mood", { tip: "Zustand, Miete, Instandhaltung und offene Mängel bestimmen die Stimmung." }, meter(p2.mood / 100, moodTone(p2.mood)), h("span", moodWord(p2.mood))))),
       rows([
-        ["Miete", `${eur2(p2.rent * p2.area)} (${rentM22(p2.rent)} pro m²)`],
-        ["Übliche Miete", `${eur2(usual * p2.area)} (${rentM22(usual)} pro m²)`, { tone: usual > p2.rent * 1.12 ? "good" : "", tip: "Bestehende Verträge steigen nur einmal im Jahr mit der Inflation. Mehr ist erst bei einer Verlängerung oder Neuvermietung drin." }],
+        ["Miete", `${eur(p2.rent * p2.area)} (${rentM2(p2.rent)} pro m²)`],
+        ["Übliche Miete", `${eur(usual * p2.area)} (${rentM2(usual)} pro m²)`, { tone: usual > p2.rent * 1.12 ? "good" : "", tip: "Bestehende Verträge steigen nur einmal im Jahr mit der Inflation. Mehr ist erst bei einer Verlängerung oder Neuvermietung drin." }],
         ["Vertrag bis", `${dateLabel(t2.until)}${left <= 6 ? `, noch ${monthsLabel(Math.max(1, left))}` : ""}`],
-        t2.arrears ? ["Rückstand", `${plural2(t2.arrears, "Monatsmiete", "Monatsmieten")}, ${eur2(t2.arrears * p2.rent * p2.area)}`, { tone: "bad" }] : null
+        t2.arrears ? ["Rückstand", `${plural2(t2.arrears, "Monatsmiete", "Monatsmieten")}, ${eur(t2.arrears * p2.rent * p2.area)}`, { tone: "bad" }] : null
       ])
     );
   }
   function emptyCard(app2, p2, busy) {
-    const st2 = app2.state, n3 = p2.applicants.length, l2 = letting(st2, p2);
+    const st2 = app2.state, n3 = p2.applicants.length, l2 = letting2(st2, p2);
     return section(
       "Steht leer",
-      h("p.muted", n3 ? `${plural2(n3, "Person bewirbt", "Leute bewerben")} sich. Bewerbungen gelten zwei Monate, dann suchen sie woanders.` : busy ? "Vermieten kannst du, sobald die Handwerker fertig sind." : p2.advertised ? `Das Inserat läuft. Zu dieser Miete melden sich im Schnitt ${l2.applicants < 0.8 ? "weniger als einer" : `rund ${num(l2.applicants)}`} im Monat.` : `Leerstand kostet dich ${eur2(sel.monthlyCosts(st2, p2))} im Monat. Ein Inserat ist gratis.`),
+      h("p.muted", n3 ? `${plural2(n3, "Person bewirbt", "Leute bewerben")} sich. Bewerbungen gelten zwei Monate, dann suchen sie woanders.` : busy ? "Vermieten kannst du, sobald die Handwerker fertig sind." : p2.advertised ? `Das Inserat läuft. Zu dieser Miete melden sich im Schnitt ${l2.applicants < 0.8 ? "weniger als einer" : `rund ${num(l2.applicants)}`} im Monat.` : `Leerstand kostet dich ${eur(sel.monthlyCosts(st2, p2))} im Monat. Ein Inserat ist gratis.`),
       h(
         "div.row.wrap",
         n3 ? button("Bewerbungen ansehen", () => app2.openScene("applicants", { propertyId: p2.id }), { icon: "people" }) : null,
@@ -29981,23 +29971,23 @@ ${final}`);
       `${p2.occupied} von ${p2.units} Einheiten vermietet`,
       h("div.k-units", { role: "img", "aria-label": `${p2.occupied} vermietet, ${free} frei` }, p2.units <= 60 ? Array.from({ length: p2.units }, (_2, i2) => h(i2 < p2.occupied ? "i.on" : "i")) : meter(p2.occupied / p2.units)),
       h("div.k-mood", { tip: "Schlechte Stimmung vertreibt Mieter und drückt deinen Ruf." }, meter(p2.mood / 100, moodTone(p2.mood)), h("span", `Stimmung: ${moodWord(p2.mood)}`)),
-      rows([["Durchschnittliche Miete", p2.occupied ? `${rentM22(p2.rent)} pro m²` : "keine"], free ? ["Leerstand kostet", `${eur2(free * (p2.occupied ? out : sel.askingRent(app2.state, p2) * (p2.area / p2.units)))} Miete im Monat`, { tone: "bad" }] : null]),
+      rows([["Durchschnittliche Miete", p2.occupied ? `${rentM2(p2.rent)} pro m²` : "keine"], free ? ["Leerstand kostet", `${eur(free * (p2.occupied ? out : sel.askingRent(app2.state, p2) * (p2.area / p2.units)))} Miete im Monat`, { tone: "bad" }] : null]),
       h("p.muted", free ? "Freie Einheiten werden laufend vergeben, sobald sich jemand Passender meldet." : "Alles vergeben.")
     );
   }
   function rentControl(app2, p2) {
     const st2 = app2.state, single2 = TYPES[p2.type].single, market3 = sel.marketRent(st2, p2), cap3 = sel.rentCap(st2, p2), out = h("div");
     const show = (level) => {
-      const wish = market3 * level, ask = Math.min(wish, cap3), gap = ask / market3 - 1, l2 = letting(st2, p2, level), size = single2 ? p2.area : p2.area / p2.units;
+      const wish = market3 * level, ask = Math.min(wish, cap3), gap = ask / market3 - 1, l2 = letting2(st2, p2, level), size = single2 ? p2.area : p2.area / p2.units;
       out.replaceChildren(rows([
-        ["Forderung", `${rentM22(ask)} pro m², ${eur2(ask * size)} ${single2 ? "im Monat" : "je Einheit"}`],
-        ["Gegenüber dem Markt", Math.abs(gap) < 5e-3 ? "wie üblich" : `${pct2(Math.abs(gap), 0)} ${gap > 0 ? "darüber" : "darunter"}`],
+        ["Forderung", `${rentM2(ask)} pro m², ${eur(ask * size)} ${single2 ? "im Monat" : "je Einheit"}`],
+        ["Gegenüber dem Markt", Math.abs(gap) < 5e-3 ? "wie üblich" : `${pct(Math.abs(gap), 0)} ${gap > 0 ? "darüber" : "darunter"}`],
         single2 ? ["Bewerbungen im Monat", l2.applicants < 0.5 ? "kaum eine" : `rund ${num(Math.max(1, l2.applicants))}`, { tone: l2.applicants < 0.8 ? "bad" : "" }] : ["Eine freie Einheit steht leer", `rund ${monthsLabel(Math.round(l2.months))}`, { tone: l2.months > 7 ? "bad" : "" }],
-        single2 ? null : ["Leerstand auf Dauer", `etwa ${pct2(l2.vacancy, 0)}`]
-      ]), wish > cap3 * 1.005 ? h("p.k-cap", icon("pLaw"), h("span", `Der Richtwert deckelt auf ${rentM22(cap3)} pro m². Weiter rechts am Regler ändert sich nichts mehr.${cap3 < market3 * 0.95 ? " Dafür ist das Objekt für diesen Preis begehrt." : ""}`)) : "");
+        single2 ? null : ["Leerstand auf Dauer", `etwa ${pct(l2.vacancy, 0)}`]
+      ]), wish > cap3 * 1.005 ? h("p.k-cap", icon("pLaw"), h("span", `Der Richtwert deckelt auf ${rentM2(cap3)} pro m². Weiter rechts am Regler ändert sich nichts mehr.${cap3 < market3 * 0.95 ? " Dafür ist das Objekt für diesen Preis begehrt." : ""}`)) : "");
     };
     const title = p2.occupied && single2 ? "Miete beim nächsten Vertrag" : "Miete für neue Verträge";
-    if (cap3 <= market3 * 0.8) return section(title, rows([["Forderung", `${rentM22(cap3)} pro m², ${eur2(cap3 * (single2 ? p2.area : p2.area / p2.units))} ${single2 ? "im Monat" : "je Einheit"}`], ["Am freien Markt wären es", `${rentM22(market3)} pro m²`]]), h("p.k-cap", icon("pLaw"), h("span", `Du verlangst immer das erlaubte Maximum, denn der Richtwert liegt weit unter dem Markt.${p2.condition < 60 ? ` Mehr wird erst ab Zustand ${p2.condition < 40 ? 40 : 60} erlaubt.` : ""}`)));
+    if (cap3 <= market3 * 0.8) return section(title, rows([["Forderung", `${rentM2(cap3)} pro m², ${eur(cap3 * (single2 ? p2.area : p2.area / p2.units))} ${single2 ? "im Monat" : "je Einheit"}`], ["Am freien Markt wären es", `${rentM2(market3)} pro m²`]]), h("p.k-cap", icon("pLaw"), h("span", `Du verlangst immer das erlaubte Maximum, denn der Richtwert liegt weit unter dem Markt.${p2.condition < 60 ? ` Mehr wird erst ab Zustand ${p2.condition < 40 ? 40 : 60} erlaubt.` : ""}`)));
     const el2 = slider({ min: 0.8, max: 1.3, step: 0.01, value: p2.rentLevel, label: "Mietniveau", oninput: show });
     let mouse = false;
     el2.addEventListener("pointerdown", () => {
@@ -30018,22 +30008,22 @@ ${final}`);
     return section(
       "Instandhaltung",
       segmented([["low", "Sparsam"], ["normal", "Normal"], ["high", "Sorgfältig"]], p2.upkeep, (upkeep) => app2.act("setUpkeep", { propertyId: p2.id, upkeep }), "Instandhaltung"),
-      rows([["Laufende Kosten damit", `${eur2(cost(p2.upkeep))} im Monat`], ...["low", "normal", "high"].filter((u2) => u2 !== p2.upkeep).map((u2) => [{ low: "Sparsam wären es", normal: "Normal wären es", high: "Sorgfältig wären es" }[u2], `${eur2(cost(u2))} (${eurSigned2(cost(u2) - cost(p2.upkeep))})`])]),
+      rows([["Laufende Kosten damit", `${eur(cost(p2.upkeep))} im Monat`], ...["low", "normal", "high"].filter((u2) => u2 !== p2.upkeep).map((u2) => [{ low: "Sparsam wären es", normal: "Normal wären es", high: "Sorgfältig wären es" }[u2], `${eur(cost(u2))} (${eurSigned(cost(u2) - cost(p2.upkeep))})`])]),
       h("p.muted", `${facts3[0]}: rund ${String(facts3[1]).replace(".", ",")} Punkte im Jahr.`)
     );
   }
   function leaving(app2, p2) {
     const st2 = app2.state, single2 = TYPES[p2.type].single, q2 = sel.buyoutQuote(st2, p2, 1), empty = sel.valueOf(st2, { ...p2, occupied: 0, tenant: null }) - sel.valueOf(st2, p2), lost = sel.monthlyRent(st2, p2);
     const ask = async () => {
-      const ok = await app2.confirm({ title: single2 ? "Ablöse anbieten?" : "Allen Mietern Ablöse anbieten?", text: `Du zahlst ${eur2(q2.cost)}, dafür ${single2 ? "zieht der Mieter" : `ziehen ${plural2(q2.units, "Partei", "Parteien")}`} sofort aus. Bis zur Neuvermietung fehlen dir ${eur2(lost)} Miete im Monat. Dein Ruf leidet${single2 ? " ein wenig" : " deutlich"}.`, ok: "Ablöse zahlen", tone: "danger" });
+      const ok = await app2.confirm({ title: single2 ? "Ablöse anbieten?" : "Allen Mietern Ablöse anbieten?", text: `Du zahlst ${eur(q2.cost)}, dafür ${single2 ? "zieht der Mieter" : `ziehen ${plural2(q2.units, "Partei", "Parteien")}`} sofort aus. Bis zur Neuvermietung fehlen dir ${eur(lost)} Miete im Monat. Dein Ruf leidet${single2 ? " ein wenig" : " deutlich"}.`, ok: "Ablöse zahlen", tone: "danger" });
       if (ok) app2.act("buyout", { propertyId: p2.id, share: 1 });
     };
     return fold(`leave-${p2.id}`, single2 ? "Wieder frei bekommen" : "Haus leer bekommen", null, () => [
       toggle(single2 ? "Vertrag nicht verlängern" : "Keine neuen Mieter aufnehmen", p2.dontRenew, (on2) => app2.act("setDontRenew", { propertyId: p2.id, on: on2 }), single2 ? `Kostet nichts. ${p2.tenant ? `Leer ab ${dateLabel(p2.tenant.until)}.` : ""}` : "Wer auszieht, wird nicht ersetzt. Dauert, kostet aber nur die Miete. Nach einer Ablöse bleibt das Haus leer, bis du das wieder ausschaltest."),
-      h("p", `Schneller geht es mit einer Ablöse: ${eur2(q2.cost)} für ${plural2(q2.units, "Partei", "Parteien")}.`),
-      rows([["Kostet jetzt", eur2(q2.cost), { tone: "bad" }], ["Miete fällt weg", `−${eur2(lost)} im Monat`, { tone: "bad" }], ["Wert in leerem Zustand", signed(empty)]]),
+      h("p", `Schneller geht es mit einer Ablöse: ${eur(q2.cost)} für ${plural2(q2.units, "Partei", "Parteien")}.`),
+      rows([["Kostet jetzt", eur(q2.cost), { tone: "bad" }], ["Miete fällt weg", `−${eur(lost)} im Monat`, { tone: "bad" }], ["Wert in leerem Zustand", signed(empty)]]),
       p2.regulated ? h("p.muted", "Im Altbau ist die Ablöse höher, weil die Mieter mehr Rechte haben.") : null,
-      button("Ablöse anbieten", ask, { small: true, kind: "danger", reason: st2.player.cash < q2.cost ? `Dafür fehlen dir ${eur2(q2.cost - st2.player.cash)}.` : null })
+      button("Ablöse anbieten", ask, { small: true, kind: "danger", reason: st2.player.cash < q2.cost ? `Dafür fehlen dir ${eur(q2.cost - st2.player.cash)}.` : null })
     ]);
   }
   function works(app2, p2) {
@@ -30044,7 +30034,7 @@ ${final}`);
         `Baustelle: ${job.name}`,
         meter(job.monthsDone / job.monthsTotal),
         h("p.k-line", `Monat ${job.monthsDone} von ${job.monthsTotal}`, h("span", job.delayed ? `${plural2(job.delayed, "Monat", "Monate")} Verzug` : "im Zeitplan")),
-        rows([["Bezahlt", eur2(job.paid)], ["Kommt noch", eur2(rest)], ["Rate im Monat", eur2(rest / left), { sum: true }]]),
+        rows([["Bezahlt", eur(job.paid)], ["Kommt noch", eur(rest)], ["Rate im Monat", eur(rest / left), { sum: true }]]),
         h("p.muted", "Die Raten werden automatisch abgebucht. Achte darauf, dass genug am Konto liegt.")
       ));
     }
@@ -30061,10 +30051,10 @@ ${final}`);
     if (!["condo", "shop"].includes(p2.type)) {
       const have = [p2.features.lift && "Lift", p2.features.solar && "Photovoltaik", p2.atticArea && `Dachgeschoß mit ${num(p2.atticArea)} m²`].filter(Boolean), d3 = sel.demolishQuote(st2, p2);
       out.push(rows([["Schon vorhanden", have.length ? have.join(", ") : "weder Lift noch Photovoltaik"]]), fold(`demolish-${p2.id}`, "Abreißen und neu bauen", null, () => [
-        rows([["Abriss kostet", eur2(d3.cost), { tone: "bad" }], ["Haus ist wert", eur2(sel.valueOf(st2, p2))], ["Grund danach wert", eur2(d3.plotValue)]]),
+        rows([["Abriss kostet", eur(d3.cost), { tone: "bad" }], ["Haus ist wert", eur(sel.valueOf(st2, p2))], ["Grund danach wert", eur(d3.plotValue)]]),
         h("p.muted", "Dein Ruf sinkt um 6 Punkte. Zurück gibt es keines mehr."),
         button("Haus abreißen", async () => {
-          if (await app2.confirm({ title: "Wirklich abreißen?", text: `${p2.address} verschwindet für immer. Kosten: ${eur2(d3.cost)}. Übrig bleibt Baugrund um ${eur2(d3.plotValue)}.`, ok: "Abreißen", tone: "danger" })) app2.act("demolish", { propertyId: p2.id });
+          if (await app2.confirm({ title: "Wirklich abreißen?", text: `${p2.address} verschwindet für immer. Kosten: ${eur(d3.cost)}. Übrig bleibt Baugrund um ${eur(d3.plotValue)}.`, ok: "Abreißen", tone: "danger" })) app2.act("demolish", { propertyId: p2.id });
         }, { small: true, kind: "danger", reason: d3.blocked[0] ?? (st2.player.cash < d3.cost ? "Für den Abriss fehlt dir das Geld." : null) }),
         d3.blocked.length ? h("p.k-reason", `Geht nicht: ${d3.blocked.join(", ")}.`) : null
       ]));
@@ -30077,29 +30067,29 @@ ${final}`);
     return [
       p2.sale ? section(
         "Zum Verkauf",
-        h("p.k-line", `Inseriert um ${eur2(p2.sale.ask)}`, h("span", `seit ${dateLabel(p2.sale.since)}`)),
-        p2.sale.offers.length ? h("div.k-offers", [...p2.sale.offers].sort((a2, b2) => b2.price - a2.price).map((o2) => h("div", avatar(o2.buyer, 44), h("div.grow", h("b", o2.buyer), h("small", `${eur2(o2.price)}, ${askInfo(o2.price, { mid: value, low: value * 0.98, high: value * 1.02 }).text.replace("deiner Schätzung", "dem Wert")}`)), button("Annehmen", async () => {
+        h("p.k-line", `Inseriert um ${eur(p2.sale.ask)}`, h("span", `seit ${dateLabel(p2.sale.since)}`)),
+        p2.sale.offers.length ? h("div.k-offers", [...p2.sale.offers].sort((a2, b2) => b2.price - a2.price).map((o2) => h("div", avatar(o2.buyer, 44), h("div.grow", h("b", o2.buyer), h("small", `${eur(o2.price)}, ${askInfo(o2.price, { mid: value, low: value * 0.98, high: value * 1.02 }).text.replace("deiner Schätzung", "dem Wert")}`)), button("Annehmen", async () => {
           const r2 = sel.saleQuote(st2, p2, o2.price);
-          if (await app2.confirm({ title: `Um ${eur2(o2.price)} verkaufen?`, text: `Nach Gebühr und Kredit bleiben dir ${eur2(r2.payout)}. ${r2.gain >= 0 ? `Das sind ${eur2(r2.gain)} Gewinn` : `Das sind ${eur2(-r2.gain)} Verlust`} gegenüber deinem Einsatz.`, ok: "Verkaufen" })) app2.act("acceptBuyer", { propertyId: p2.id, offerId: o2.id }, { sound: "cash" });
+          if (await app2.confirm({ title: `Um ${eur(o2.price)} verkaufen?`, text: `Nach Gebühr und Kredit bleiben dir ${eur(r2.payout)}. ${r2.gain >= 0 ? `Das sind ${eur(r2.gain)} Gewinn` : `Das sind ${eur(-r2.gain)} Verlust`} gegenüber deinem Einsatz.`, ok: "Verkaufen" })) app2.act("acceptBuyer", { propertyId: p2.id, offerId: o2.id }, { sound: "cash" });
         }, { small: true })))) : h("p.muted", "Noch kein Angebot. Je näher am Wert, desto schneller meldet sich jemand."),
         h("div.row.wrap", button("Preis ändern", sell2, { small: true, kind: "quiet" }), button("Inserat zurücknehmen", () => app2.act("unlist", { propertyId: p2.id }), { small: true, kind: "quiet" }))
       ) : section("Wenn du heute verkaufst", rows([
-        ["Verkauf zum Wert", eur2(q2.price)],
-        ["Verkaufsgebühr", `−${eur2(q2.fee)}`],
-        q2.debt ? ["Kredit zurückzahlen", `−${eur2(q2.debt)}`] : null,
-        q2.penalty ? ["Vorfälligkeit", `−${eur2(q2.penalty)}`, { tip: "Wer einen Fixzinskredit früher zurückzahlt, zahlt der Bank 1 %." }] : null,
-        ["Bleibt am Konto", eur2(q2.payout), { sum: true, tone: q2.payout < 0 ? "bad" : "" }],
-        ["Gewinn gegenüber Einsatz", signed(q2.gain), { tip: q2.taxGain > 0 ? `Am Jahresende kommt der Gewinn in die Steuer, samt bisheriger Abschreibung: ${eur2(q2.taxGain)}.` : "Ein Verlust mindert am Jahresende die Steuer." }]
-      ]), h("p.muted", `Wenn es sofort sein muss, bekommst du rund ${eur2(quick)}.`), button("Verkauf vorbereiten", sell2, { icon: "coin", reason: noSale })),
+        ["Verkauf zum Wert", eur(q2.price)],
+        ["Verkaufsgebühr", `−${eur(q2.fee)}`],
+        q2.debt ? ["Kredit zurückzahlen", `−${eur(q2.debt)}`] : null,
+        q2.penalty ? ["Vorfälligkeit", `−${eur(q2.penalty)}`, { tip: "Wer einen Fixzinskredit früher zurückzahlt, zahlt der Bank 1 %." }] : null,
+        ["Bleibt am Konto", eur(q2.payout), { sum: true, tone: q2.payout < 0 ? "bad" : "" }],
+        ["Gewinn gegenüber Einsatz", signed(q2.gain), { tip: q2.taxGain > 0 ? `Am Jahresende kommt der Gewinn in die Steuer, samt bisheriger Abschreibung: ${eur(q2.taxGain)}.` : "Ein Verlust mindert am Jahresende die Steuer." }]
+      ]), h("p.muted", `Wenn es sofort sein muss, bekommst du rund ${eur(quick)}.`), button("Verkauf vorbereiten", sell2, { icon: "coin", reason: noSale })),
       section(
         loans2.length ? "Kredit auf diesem Objekt" : "Kein Kredit auf diesem Objekt",
         loans2.map((l2) => rows([
-          [BANKS[l2.bankId].short, eur2(l2.balance), { tip: `Aufgenommen: ${eur2(l2.amount)} im ${dateLabel(l2.start)}` }],
-          ["Zinsen", `${pct2(sel.loanRate(st2, l2))} ${l2.kind === "fix" && st2.month < l2.fixUntil ? `fix bis ${dateLabel(l2.fixUntil)}` : "variabel"}`],
-          ["Rate", `${eur2(l2.payment)} im Monat${l2.type === "bullet" ? ", nur Zinsen" : ""}`],
+          [BANKS[l2.bankId].short, eur(l2.balance), { tip: `Aufgenommen: ${eur(l2.amount)} im ${dateLabel(l2.start)}` }],
+          ["Zinsen", `${pct(sel.loanRate(st2, l2))} ${l2.kind === "fix" && st2.month < l2.fixUntil ? `fix bis ${dateLabel(l2.fixUntil)}` : "variabel"}`],
+          ["Rate", `${eur(l2.payment)} im Monat${l2.type === "bullet" ? ", nur Zinsen" : ""}`],
           ["Restlaufzeit", monthsLabel(l2.left)]
         ])),
-        debt ? h("p.k-line", "Beliehen", h("span", pct2(debt / value, 0) + " vom Wert")) : h("p.muted", "Du kannst das Objekt beleihen und mit dem Geld das nächste kaufen."),
+        debt ? h("p.k-line", "Beliehen", h("span", pct(debt / value, 0) + " vom Wert")) : h("p.muted", "Du kannst das Objekt beleihen und mit dem Geld das nächste kaufen."),
         button(debt ? "Tilgen oder aufstocken" : "Objekt beleihen", () => app2.openScene("loan", { propertyId: p2.id }), { kind: "quiet", icon: "bank", reason: p2.construction ? "Während des Neubaus läuft die Finanzierung über den Bauplan." : null })
       )
     ];
@@ -30175,11 +30165,11 @@ ${final}`);
       app2,
       p2,
       h("span.l-head", sign(p2.address, true), p2.inspected ? h("span.l-mark", { tip: p2.inspected === 2 ? "Gutachten liegt vor" : "Besichtigt" }, icon(p2.inspected === 2 ? "doc" : "eye")) : null, st2.watch.includes(p2.id) ? h("span.l-mark", { tip: "Beobachtet" }, icon("star")) : null, l2.since === st2.month && st2.month ? tag("neu", "sun") : null),
-      h(`b.l-price${can ? "" : ".dim"}`, { tip: can ? null : "Derzeit nicht leistbar" }, eur2(ask)),
+      h(`b.l-price${can ? "" : ".dim"}`, { tip: can ? null : "Derzeit nicht leistbar" }, eur(ask)),
       h("span.l-sub", `${TYPES[p2.type].short}, ${sizeLabel(p2)}, ${DISTRICTS[p2.district].name}`),
       h("span.l-est", priceScale(est, ask, { mini: true }), h(`span${info.tone ? "." + info.tone : ""}`, info.short)),
       h("span.l-sub", `${MOTIVES[l2.motive].name}, `, foe ? h("b.bad", `${foe.name.split(" ")[0]} bietet mit`) : l2.private ? "auf Anfrage" : heatWord(l2.heat)),
-      h("span.l-sub.end", p2.type === "plot" ? "unbebaut" : `${pct2(y2)} Rendite`)
+      h("span.l-sub.end", p2.type === "plot" ? "unbebaut" : `${pct(y2)} Rendite`)
     );
   }
   var objects = { sort: "net", dir: -1 };
@@ -30195,7 +30185,7 @@ ${final}`);
       const homes = list.filter((x2) => x2.p.type !== "plot" && !x2.p.construction), units = homes.reduce((a2, x2) => a2 + x2.p.units, 0), full2 = homes.reduce((a2, x2) => a2 + x2.p.occupied, 0), worth = list.reduce((a2, x2) => a2 + x2.value, 0), debt = sel.totalDebt(st2), todo = list.filter((x2) => x2.step.urgent).length;
       const flow = sel.cashflow(st2);
       return [
-        facts(fact(signed(list.reduce((a2, x2) => a2 + x2.net, 0)), "bleibt pro Monat", { tip: `Mieten ${eur2(flow.rent)}, laufende Kosten ${eur2(flow.costs)}, Kreditraten ${eur2(flow.service)}. Team und Gehalt sind nicht dabei.` }), fact(eurShort2(worth), `wert, ${debt ? `davon ${pct2(debt / worth, 0)} Kredit` : "ohne Schulden"}`), fact(units ? `${full2} von ${units}` : "keine", units === 1 ? "Einheit vermietet" : "Einheiten vermietet")),
+        facts(fact(signed(list.reduce((a2, x2) => a2 + x2.net, 0)), "bringen die Objekte im Monat", { tip: `Mieten ${eur(flow.rent)}, laufende Kosten ${eur(flow.costs)}, Kreditraten ${eur(flow.service)}. Team, Gehalt und Baustellen sind nicht dabei, die stecken im Überschuss oben.` }), fact(eurShort(worth), `wert, ${debt ? `davon ${pct(debt / worth, 0)} Kredit` : "ohne Schulden"}`), fact(units ? `${full2} von ${units}` : "keine", units === 1 ? "Einheit vermietet" : "Einheiten vermietet")),
         h("p.k-line.l-count", plural2(list.length, "Objekt", "Objekte"), h("span", todo ? `${todo} ${todo === 1 ? "braucht" : "brauchen"} dich` : "alles läuft")),
         h(
           "div.l-table",
@@ -30214,7 +30204,7 @@ ${final}`);
     const use = p2.construction ? "im Bau" : p2.type === "plot" ? "Baugrund" : p2.works && !p2.occupied ? "Umbau" : TYPES[p2.type].single ? p2.occupied ? "ja" : "leer" : `${p2.occupied}/${p2.units}`;
     return h(
       "div.l-obj",
-      houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.num", signed(net)), h("b.num", eurShort2(value)), h(`span.num${sel.vacancy(p2) > 0.2 && !p2.works ? ".bad" : ""}`, use), h("span.l-sub", `${TYPES[p2.type].name}, ${DISTRICTS[p2.district].name}`)),
+      houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.num", signed(net)), h("b.num", eurShort(value)), h(`span.num${sel.vacancy(p2) > 0.2 && !p2.works ? ".bad" : ""}`, use), h("span.l-sub", `${TYPES[p2.type].name}, ${DISTRICTS[p2.district].name}`)),
       h(`p.l-step${step2.urgent ? ".urgent" : ""}`, icon(step2.icon), h("span", step2.text), step2.urgent && step2.action ? button(step2.action, step2.run ?? (() => app2.select(p2.id, { focus: true })), { small: true, kind: "quiet" }) : null)
     );
   }
@@ -30224,12 +30214,12 @@ ${final}`);
       const open = st2.auctions.filter((a2) => a2.status !== "done").sort((a2, b2) => a2.month - b2.month), done = st2.auctions.filter((a2) => a2.status === "done").sort((a2, b2) => b2.month - a2.month), locked = st2.player.level < 2;
       return [
         h("p.muted", "Das Bezirksgericht versteigert Häuser säumiger Schuldner. Geboten wird ab dem halben Schätzwert, eine Maklerprovision fällt nicht an. Wer mitbieten will, hinterlegt vorher das Vadium."),
-        locked && !open.length ? note([h("b", `Ab Stufe 2 (${LEVELS[1].name}). `), `Dafür brauchst du ${eur2(LEVELS[1].worth)} Eigenkapital. Dir fehlen noch ${eur2(Math.max(0, LEVELS[1].worth - sel.netWorth(st2)))}.`]) : null,
+        locked && !open.length ? note([h("b", `Ab Stufe 2 (${LEVELS[1].name}). `), `Dafür brauchst du ${eur(LEVELS[1].worth)} Eigenkapital. Dir fehlen noch ${eur(Math.max(0, LEVELS[1].worth - sel.netWorth(st2)))}.`]) : null,
         !locked && !open.length ? h("p.empty", "Derzeit ist kein Termin angesetzt. In der Krise wird öfter versteigert.") : null,
         open.map((a2) => auctionCard(app2, a2)),
         done.length ? section("Zuletzt zugeschlagen", h("div.l-list", done.map((a2) => {
-          const p2 = st2.properties[a2.propertyId], est = eur2(a2.appraisal);
-          return houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.l-price", a2.result?.winner ? eur2(a2.result.price) : "kein Gebot"), h("span.l-sub", a2.result?.winner === "player" ? "Ersteigert von dir" : a2.result?.winner ? `Ersteigert von ${a2.result.winner}` : "Nicht verkauft"), h("span.l-sub.end", `Schätzwert ${est}`));
+          const p2 = st2.properties[a2.propertyId], est = eur(a2.appraisal);
+          return houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.l-price", a2.result?.winner ? eur(a2.result.price) : "kein Gebot"), h("span.l-sub", a2.result?.winner === "player" ? "Ersteigert von dir" : a2.result?.winner ? `Ersteigert von ${a2.result.winner}` : "Nicht verkauft"), h("span.l-sub.end", `Schätzwert ${est}`));
         }))) : null
       ];
     });
@@ -30240,8 +30230,8 @@ ${final}`);
     return h(
       "section.l-card",
       houseRow(app2, p2, h("span.l-head", sign(p2.address, true), a2.registered && !live ? tag("angemeldet", "good", "check") : null), h("b.l-price", live ? "Jetzt" : dateLabel(a2.month)), h("span.l-sub", `${TYPES[p2.type].short}, ${sizeLabel(p2)}, ${DISTRICTS[p2.district].name}`), h("span.l-sub.end", live ? "Du wirst erwartet" : wait <= 1 ? "nächsten Monat" : `in ${monthsLabel(wait)}`)),
-      rows([["Geringstes Gebot", eur2(a2.minBid)], ["Schätzwert des Gerichts", eur2(a2.appraisal)], ["Deine Schätzung", `${eurShort2(est.low)} bis ${eurShort2(est.high)}`], ["Du kannst bieten bis", eur2(max), { tone: max < a2.minBid ? "bad" : "", tip: "Aus Kontostand und möglichem Kredit, Nebenkosten schon abgezogen." }]]),
-      live ? button("In den Gerichtssaal gehen", () => app2.openScene("auction", { auctionId: a2.id }), { icon: "gavel", wide: true }) : a2.registered ? h("p.muted", `${eur2(a2.vadium)} Vadium sind hinterlegt. Ohne Zuschlag bekommst du alles zurück.`) : button(`Anmelden, ${eur2(a2.vadium)} Vadium hinterlegen`, () => app2.act("registerAuction", { auctionId: a2.id }), { icon: "gavel", wide: true, reason: st2.player.cash < a2.vadium ? `Für das Vadium fehlen dir ${eur2(a2.vadium - st2.player.cash)}.` : null })
+      rows([["Geringstes Gebot", eur(a2.minBid)], ["Schätzwert des Gerichts", eur(a2.appraisal)], ["Deine Schätzung", `${eurShort(est.low)} bis ${eurShort(est.high)}`], ["Du kannst bieten bis", eur(max), { tone: max < a2.minBid ? "bad" : "", tip: "Aus Kontostand und möglichem Kredit, Nebenkosten schon abgezogen." }]]),
+      live ? button("In den Gerichtssaal gehen", () => app2.openScene("auction", { auctionId: a2.id }), { icon: "gavel", wide: true }) : a2.registered ? h("p.muted", `${eur(a2.vadium)} Vadium sind hinterlegt. Ohne Zuschlag bekommst du alles zurück.`) : button(`Anmelden, ${eur(a2.vadium)} Vadium hinterlegen`, () => app2.act("registerAuction", { auctionId: a2.id }), { icon: "gavel", wide: true, reason: st2.player.cash < a2.vadium ? `Für das Vadium fehlen dir ${eur(a2.vadium - st2.player.cash)}.` : null })
     );
   }
 
@@ -30255,7 +30245,7 @@ ${final}`);
     }
     const st2 = app2.state, n3 = st2.player.loans.length;
     painter(body, (redraw2) => [
-      facts(fact(eur2(st2.player.cash), "am Konto", { tone: st2.player.cash < 0 ? "bad" : "" }), fact(eurShort2(sel.totalDebt(st2)), "Schulden"), fact(eur2(sel.monthlyDebtService(st2)), "Raten pro Monat")),
+      facts(fact(eur(st2.player.cash), "am Konto", { tone: st2.player.cash < 0 ? "bad" : "" }), fact(eurShort(sel.totalDebt(st2)), "Schulden"), fact(eur(sel.monthlyDebtService(st2)), "Raten pro Monat")),
       tabs([["credit", "Bonität"], ["loans", n3 ? `Kredite (${n3})` : "Kredite"], ["banks", "Banken"], ["tax", "Steuer"]], bankTab, (t2) => {
         bankTab = t2;
         redraw2();
@@ -30280,15 +30270,15 @@ ${final}`);
       ),
       section("Was sie gerade bewegt", h(
         "ul.l-marks",
-        pl2.loans.length ? mark(ltv < 0.5 ? true : ltv > 0.7 ? false : null, `Beliehen zu ${pct2(ltv, 0)}`, ltv < 0.5 ? "Unter der Hälfte des Werts, das gefällt." : ltv > 0.8 ? "Über 80 % sind den Banken viel zu viel." : ltv > 0.7 ? "Ab 70 % werden die Banken vorsichtig." : "Unter 50 % würde sie steigen.") : mark(null, "Noch kein Kredit", "Ohne Kreditgeschichte ist bei 58 Schluss."),
+        pl2.loans.length ? mark(ltv < 0.5 ? true : ltv > 0.7 ? false : null, `Beliehen zu ${pct(ltv, 0)}`, ltv < 0.5 ? "Unter der Hälfte des Werts, das gefällt." : ltv > 0.8 ? "Über 80 % sind den Banken viel zu viel." : ltv > 0.7 ? "Ab 70 % werden die Banken vorsichtig." : "Unter 50 % würde sie steigen.") : mark(null, "Noch kein Kredit", "Ohne Kreditgeschichte ist bei 58 Schluss."),
         pl2.cash < 0 ? mark(false, "Konto im Minus", "Das kostet am meisten Vertrauen.") : service2 ? mark(pl2.cash > service2 * 6 ? true : pl2.cash < service2 ? false : null, `Polster für ${pl2.cash / service2 > 24 ? "über 24" : num(Math.floor(pl2.cash / service2))} Raten`, pl2.cash > service2 * 6 ? "Mehr als sechs Monatsraten auf der Seite." : "Ab sechs Monatsraten am Konto steigt sie.") : null,
         mark(pl2.level > 1 ? true : null, `Stufe ${pl2.level}`, "Jede Stufe bringt dauerhaft mehr Vertrauen."),
         pl2.missed ? mark(false, "Kontorahmen überschritten", `Noch ${plural2(3 - pl2.missed, "Monat", "Monate")}, dann verkauft die Bank Objekte.`) : null
       )),
       section(
         "Kontorahmen",
-        h("p.muted", `Ins Minus darfst du bis ${eur2(limit)}. Das kostet ${pct2(OVERDRAFT_RATE)} Zinsen, also nur für Notfälle. Wer drei Monate darüber liegt, verliert Objekte.`),
-        pl2.cash < 0 ? [meter(-pl2.cash / limit, "bad"), h("p.k-line", `${eur2(-pl2.cash)} ausgeschöpft`, h("span", `noch ${eur2(Math.max(0, limit + pl2.cash))}`))] : null
+        h("p.muted", `Ins Minus darfst du bis ${eur(limit)}. Das kostet ${pct(OVERDRAFT_RATE)} Zinsen, also nur für Notfälle. Wer drei Monate darüber liegt, verliert Objekte.`),
+        pl2.cash < 0 ? [meter(-pl2.cash / limit, "bad"), h("p.k-line", `${eur(-pl2.cash)} ausgeschöpft`, h("span", `noch ${eur(Math.max(0, limit + pl2.cash))}`))] : null
       )
     ];
   }
@@ -30297,25 +30287,25 @@ ${final}`);
     if (!list.length) return h("p.empty", "Keine Kredite. Schulden machst du beim Kauf oder indem du ein eigenes Objekt beleihst.");
     const interest = sel.monthlyInterest(st2), variable = list.filter((l2) => !(l2.kind === "fix" && st2.month < l2.fixUntil)).reduce((a2, l2) => a2 + l2.balance, 0);
     return [
-      variable ? note(`${eurShort2(variable)} hängen am variablen Zins. Steigt er um einen Prozentpunkt, zahlst du rund ${about(variable * 0.01 / 12)} mehr im Monat.`) : note("Alle Zinsen sind fix. Steigende Leitzinsen treffen dich derzeit nicht.", "good"),
-      h("p.k-line", { style: { marginTop: "12px" } }, "Davon reine Zinsen", h("span", `${eur2(interest)} im Monat`)),
+      variable ? note(`${eurShort(variable)} hängen am variablen Zins. Steigt er um einen Prozentpunkt, zahlst du rund ${about(variable * 0.01 / 12)} mehr im Monat.`) : note("Alle Zinsen sind fix. Steigende Leitzinsen treffen dich derzeit nicht.", "good"),
+      h("p.k-line", { style: { marginTop: "12px" } }, "Davon reine Zinsen", h("span", `${eur(interest)} im Monat`)),
       list.map((l2) => {
         const p2 = st2.properties[l2.propertyId], fixed = l2.kind === "fix" && st2.month < l2.fixUntil, penalty = fixed ? Math.round(l2.balance * 0.01) : 0, need = l2.balance + penalty - st2.player.cash;
         return h(
           "section.l-card",
-          houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.l-price", eur2(l2.balance)), h("span.l-sub", BANKS[l2.bankId].name), h("span.l-sub.end", `von ${eurShort2(l2.amount)}, noch ${monthsLabel(l2.left)}`)),
-          h("div", { tip: `${pct2(1 - l2.balance / l2.amount, 0)} schon getilgt` }, meter(1 - l2.balance / l2.amount, "good")),
+          houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.l-price", eur(l2.balance)), h("span.l-sub", BANKS[l2.bankId].name), h("span.l-sub.end", `von ${eurShort(l2.amount)}, noch ${monthsLabel(l2.left)}`)),
+          h("div", { tip: `${pct(1 - l2.balance / l2.amount, 0)} schon getilgt` }, meter(1 - l2.balance / l2.amount, "good")),
           rows([
-            ["Rate", `${eur2(l2.payment)} im Monat${l2.type === "bullet" ? ", nur Zinsen" : ""}`],
-            ["Zinssatz", `${pct2(sel.loanRate(st2, l2))} ${fixed ? `fix bis ${dateLabel(l2.fixUntil)}` : "variabel"}`],
-            l2.type === "bullet" ? ["Am Ende fällig", eur2(l2.balance), { tone: "bad", tip: "Endfällig: Bis dahin zahlst du nur Zinsen, dann die ganze Summe auf einmal." }] : null
+            ["Rate", `${eur(l2.payment)} im Monat${l2.type === "bullet" ? ", nur Zinsen" : ""}`],
+            ["Zinssatz", `${pct(sel.loanRate(st2, l2))} ${fixed ? `fix bis ${dateLabel(l2.fixUntil)}` : "variabel"}`],
+            l2.type === "bullet" ? ["Am Ende fällig", eur(l2.balance), { tone: "bad", tip: "Endfällig: Bis dahin zahlst du nur Zinsen, dann die ganze Summe auf einmal." }] : null
           ]),
           h(
             "div.row.wrap",
             button("Tilgen oder aufstocken", () => app2.openScene("loan", { propertyId: p2.id }), { small: true, kind: "quiet" }),
             button("Ganz zurückzahlen", async () => {
-              if (await app2.confirm({ title: "Kredit ganz zurückzahlen?", text: `${eur2(l2.balance)} gehen vom Konto${penalty ? `, dazu ${eur2(penalty)} Vorfälligkeit (1 % beim Fixzins)` : ""}. Danach sparst du ${eur2(l2.payment)} Rate im Monat.`, ok: "Zurückzahlen" })) app2.act("repay", { loanId: l2.id, amount: l2.balance }, { sound: "cash" });
-            }, { small: true, kind: "quiet", reason: need > 0 ? `Dafür fehlen dir ${eur2(need)}.` : null })
+              if (await app2.confirm({ title: "Kredit ganz zurückzahlen?", text: `${eur(l2.balance)} gehen vom Konto${penalty ? `, dazu ${eur(penalty)} Vorfälligkeit (1 % beim Fixzins)` : ""}. Danach sparst du ${eur(l2.payment)} Rate im Monat.`, ok: "Zurückzahlen" })) app2.act("repay", { loanId: l2.id, amount: l2.balance }, { sound: "cash" });
+            }, { small: true, kind: "quiet", reason: need > 0 ? `Dafür fehlen dir ${eur(need)}.` : null })
           )
         );
       })
@@ -30325,7 +30315,7 @@ ${final}`);
     const st2 = app2.state, p2 = st2.properties[app2.selected], l2 = p2 && sel.listingFor(st2, p2.id), d3 = p2 && sel.dealFor(st2, p2.id);
     if (p2 && p2.owner !== "player" && (l2 || d3)) {
       const price = d3?.price ?? l2.talk?.ask ?? l2.ask;
-      return { text: ["Für ", h("b", p2.address), ` um ${eur2(price)}:`], offers: sel.loanOffers(st2, { propertyId: p2.id, price }), what: "würde bis zu" };
+      return { text: ["Für ", h("b", p2.address), ` um ${eur(price)}:`], offers: sel.loanOffers(st2, { propertyId: p2.id, price }), what: "würde bis zu" };
     }
     const free = (q2) => sel.valueOf(st2, q2) - sel.loanOf(st2, q2.id).reduce((a2, x2) => a2 + x2.balance, 0), own2 = sel.playerProperties(st2).filter((q2) => !q2.construction).sort((a2, b2) => free(b2) - free(a2)).slice(0, 8);
     if (!own2.length) return { text: ["Ohne eigenes Objekt gibt es keine Sicherheit. Wähle ein Inserat in der Stadt, dann rechnen die Banken es durch."], offers: sel.loanOffers(st2, { propertyId: Object.keys(st2.properties)[0], purpose: "topup" }).map((o2) => ({ ...o2, unknown: true })) };
@@ -30336,17 +30326,17 @@ ${final}`);
   function banks(app2) {
     const st2 = app2.state, { text: text3, offers } = lending(app2);
     return [
-      h("p.k-line", { style: { marginTop: "16px" } }, "Leitzins derzeit", h("span", pct2(st2.market.rate))),
+      h("p.k-line", { style: { marginTop: "16px" } }, "Leitzins derzeit", h("span", pct(st2.market.rate))),
       h("p.muted", { style: { marginTop: "8px" } }, text3),
       offers.map((o2) => {
         const b2 = BANKS[o2.bankId];
         return h(
           "section.l-card",
           h("div.k-person", avatar(b2.person, 60), h("div.grow", h("b", b2.name), h("small", `${b2.person}. ${b2.text}`))),
-          o2.approved && !o2.unknown ? h("p.l-lend", h("span", "Gibt dir bis zu"), h("b", eur2(o2.max)), o2.address ? h("small", `auf ${o2.address}`) : null) : h("p.l-lend.no", icon(o2.reasons.length ? "lock" : "info"), h("span", o2.reasons[0] ?? "Braucht ein Objekt als Sicherheit")),
+          o2.approved && !o2.unknown ? h("p.l-lend", h("span", "Gibt dir bis zu"), h("b", eur(o2.max)), o2.address ? h("small", `auf ${o2.address}`) : null) : h("p.l-lend.no", icon(o2.reasons.length ? "lock" : "info"), h("span", o2.reasons[0] ?? "Braucht ein Objekt als Sicherheit")),
           rows([
-            ["Zinsen", `${pct2(o2.rateVar)} variabel, ${pct2(o2.rateFix)} fix`],
-            ["Beleiht bis", `${pct2(o2.ltv, 0)} vom Wert`, { tip: "So viel vom Wert finanziert die Bank. Den Rest und die Nebenkosten bringst du selbst auf." }],
+            ["Zinsen", `${pct(o2.rateVar)} variabel, ${pct(o2.rateFix)} fix`],
+            ["Beleiht bis", `${pct(o2.ltv, 0)} vom Wert`, { tip: "So viel vom Wert finanziert die Bank. Den Rest und die Nebenkosten bringst du selbst auf." }],
             ["Laufzeit", `${b2.years[0]} bis ${b2.years[1]} Jahre${b2.kind === "bullet" ? ", endfällig" : ""}`]
           ]),
           o2.approved && o2.id ? button("Objekt beleihen", () => app2.openScene("loan", { propertyId: o2.id }), { small: true, kind: "quiet" }) : null
@@ -30359,10 +30349,10 @@ ${final}`);
     return [
       section(
         "Steuer für heuer",
-        h("div.l-big", h("b", eur2(due)), h("span", due ? "Stand heute. Abgebucht wird im Jänner." : "Stand heute fällt nichts an.")),
-        rows([line2("Mieten", y2.rent), line2("Laufende Kosten", y2.costs), line2("Kreditzinsen", y2.interest), line2("Team", y2.team), line2("Gewinn aus Verkäufen", st2.player.yearGain), line2("Abschreibung und Sonstiges", profit - named), ["Gewinn heuer", signed(profit), { sum: true }], loss ? ["Verlust aus Vorjahren", `−${eur2(loss)}`, { tip: "Wird mit künftigen Gewinnen verrechnet, bevor Steuer anfällt." }] : null])
+        h("div.l-big", h("b", eur(due)), h("span", due ? "Stand heute. Abgebucht wird im Jänner." : "Stand heute fällt nichts an.")),
+        rows([line2("Mieten", y2.rent), line2("Laufende Kosten", y2.costs), line2("Kreditzinsen", y2.interest), line2("Team", y2.team), line2("Gewinn aus Verkäufen", st2.player.yearGain), line2("Abschreibung und Sonstiges", profit - named), ["Gewinn heuer", signed(profit), { sum: true }], loss ? ["Verlust aus Vorjahren", `−${eur(loss)}`, { tip: "Wird mit künftigen Gewinnen verrechnet, bevor Steuer anfällt." }] : null])
       ),
-      h("p.muted", { style: { marginTop: "12px" } }, `Körperschaftsteuer: ${pct2(TAX_RATE, 0)} vom Gewinn deiner GmbH. Zinsen, laufende Kosten und die Abschreibung der Gebäude mindern ihn, Tilgung und Umbauten nicht.`),
+      h("p.muted", { style: { marginTop: "12px" } }, `Körperschaftsteuer: ${pct(TAX_RATE, 0)} vom Gewinn deiner GmbH. Zinsen, laufende Kosten und die Abschreibung der Gebäude mindern ihn, Tilgung und Umbauten nicht.`),
       team ? note("Deine Steuerberatung drückt die Last um ein Fünftel.", "good") : due > 13200 * st2.market.cpi / 0.2 ? note([`Eine Steuerberatung würde dir heuer rund ${about(due * 0.2)} sparen. `, h("button.link", { type: "button", onclick: () => app2.openPanel("team") }, "Zum Team")], "sun") : null
     ];
   }
@@ -30375,7 +30365,7 @@ ${final}`);
       const hist = pl2.history.slice(-stats.span - 1), [name, color, text3] = METRICS[stats.metric], first = hist[0], last = hist.at(-1), change = last[stats.metric] - first[stats.metric];
       const flows = Object.keys(FLOWS).map((k2) => [k2, (pl2.lastFlow[k2] ?? 0) + (pl2.lastActions[k2] ?? 0)]).filter(([, v2]) => Math.abs(v2) >= 1).sort((a2, b2) => b2[1] - a2[1]), top = Math.max(1, ...flows.map(([, v2]) => Math.abs(v2))), sum2 = flows.reduce((a2, [, v2]) => a2 + v2, 0), s3 = pl2.stats, cf = sel.cashflow(st2);
       return [
-        facts(fact(eurShort2(sel.netWorth(st2)), "Eigenkapital"), fact(eurShort2(sel.totalDebt(st2)), "Schulden"), fact(signed(Math.round(cf.total)), "Überschuss pro Monat", { tip: `Mieten ${eur2(cf.rent)}, Kosten ${eur2(cf.costs)}, Raten ${eur2(cf.service)}, Team ${eur2(cf.team)}, Gehalt ${eur2(cf.salary)}. Baustellen und Käufe kommen extra.` })),
+        facts(fact(eurShort(sel.netWorth(st2)), "Eigenkapital"), fact(eurShort(sel.totalDebt(st2)), "Schulden"), fact(signed(Math.round(cf.withSites)), "Überschuss pro Monat", { tip: `Mieten ${eur(cf.rent)}, Kosten ${eur(cf.costs)}, Raten ${eur(cf.service)}, Team ${eur(cf.team)}, Gehalt ${eur(cf.salary)}, offene Baustellen ${eur(cf.sites)}. Käufe kommen extra.` })),
         h("div.l-tools", { style: { marginTop: "16px" } }, segmented(Object.entries(METRICS).map(([k2, m2]) => [k2, m2[0]]), stats.metric, (v2) => {
           stats.metric = v2;
           redraw2();
@@ -30384,16 +30374,16 @@ ${final}`);
         h("div.k-line", { style: { alignItems: "center" } }, segmented([[12, "1 Jahr"], [60, "5 Jahre"], [600, "Alles"]], stats.span, (v2) => {
           stats.span = v2;
           redraw2();
-        }, "Zeitraum"), hist.length > 1 ? h("span", eurSigned2(change)) : null),
+        }, "Zeitraum"), hist.length > 1 ? h("span", eurSigned(change)) : null),
         h("p.muted", { style: { marginTop: "6px" } }, text3),
         section(st2.month ? `Monatsabschluss ${dateLabel(st2.month)}` : "Monatsabschluss", flows.length ? h("div.l-flows", flows.map(([k2, v2]) => h("div", h("span", FLOWS[k2]), h("i", h(`em${v2 < 0 ? ".neg" : ""}`, { style: { width: `${Math.max(1.5, Math.abs(v2) / top * 100)}%` } })), h("b", signed(v2)))), h("div.sum", h("span", "Veränderung am Konto"), h("i"), h("b", signed(sum2)))) : h("p.muted", "Nach dem ersten Monat siehst du hier, woher das Geld kommt und wohin es geht.")),
-        pl2.years.length ? section("Jahr für Jahr", h("div.l-years", h("div.head", ["Jahr", "Gewinn", "Steuer", "Eigenkapital", "Zuwachs"].map((x2) => h("span", x2))), [...pl2.years].reverse().slice(0, 12).map((y2) => h("div", h("b", y2.year), h("span", eurShort2(y2.profit)), h("span", eurShort2(y2.tax)), h("span", eurShort2(y2.netWorth)), h(`span.${y2.growth >= 0 ? "good" : "bad"}`, eurShort2(y2.growth)))))) : null,
+        pl2.years.length ? section("Jahr für Jahr", h("div.l-years", h("div.head", ["Jahr", "Gewinn", "Steuer", "Eigenkapital", "Zuwachs"].map((x2) => h("span", x2))), [...pl2.years].reverse().slice(0, 12).map((y2) => h("div", h("b", y2.year), h("span", eurShort(y2.profit)), h("span", eurShort(y2.tax)), h("span", eurShort(y2.netWorth)), h(`span.${y2.growth >= 0 ? "good" : "bad"}`, eurShort(y2.growth)))))) : null,
         section("Bisher geschafft", rows([
           ["Gekauft und verkauft", `${s3.bought} und ${s3.sold}`],
           ["Mietverträge", num(s3.leases)],
           ["Sanierungen und Neubauten", `${s3.works} und ${s3.built}`],
-          ["In Umbauten gesteckt", eur2(s3.invested)],
-          s3.bestDeal > 0 ? ["Bester Kauf", `${eur2(s3.bestDeal)} unter Wert`] : null,
+          ["In Umbauten gesteckt", eur(s3.invested)],
+          s3.bestDeal > 0 ? ["Bester Kauf", `${eur(s3.bestDeal)} unter Wert`] : null,
           s3.bestFlip > 0 ? ["Bester Verkauf", signed(s3.bestFlip)] : null,
           s3.sold ? ["Verkaufsgewinne gesamt", signed(s3.saleGain)] : null,
           s3.auctions ? ["Ersteigert", num(s3.auctions)] : null,
@@ -30413,10 +30403,10 @@ ${final}`);
       const spent = -Math.min(pl2.year.works ?? 0, last.works ?? 0);
       return `Rechnet sich ab rund ${about(year2 / 0.1)} Bauvolumen im Jahr.${spent > 1 ? ` Zuletzt hast du ${about(spent)} verbaut, das wären ${about(spent * 0.1)} Ersparnis.` : ""}`;
     }
-    if (role === "broker") return `Spart beim Kauf 3,6 % Provision und beim Verkauf ${pct2(SELL_FEE - 8e-3)}. Rechnet sich ab rund ${about(year2 / SELL_FEE)} Umsatz im Jahr. Dazu kommen drei Inserate mehr am Markt.`;
+    if (role === "broker") return `Spart beim Kauf 3,6 % Provision und beim Verkauf ${pct(SELL_FEE - 8e-3)}. Rechnet sich ab rund ${about(year2 / SELL_FEE)} Umsatz im Jahr. Dazu kommen drei Inserate mehr am Markt.`;
     if (role === "tax") {
       const due = sel.taxDue(st2);
-      return `Rechnet sich ab rund ${about(year2 / (TAX_RATE * 0.2))} Gewinn im Jahr. ${due ? `Stand heute zahlst du heuer ${eur2(due)} Steuer.` : "Derzeit fällt keine Steuer an."}`;
+      return `Rechnet sich ab rund ${about(year2 / (TAX_RATE * 0.2))} Gewinn im Jahr. ${due ? `Stand heute zahlst du heuer ${eur(due)} Steuer.` : "Derzeit fällt keine Steuer an."}`;
     }
     if (role === "lawyer") return "Nimmt vielen Ereignissen die Spitze: Mietstreit, Bescheide und Verträge enden billiger.";
     return "Zeigt im Fenster „Stadt“ die nächste Marktphase, die Zinsrichtung und die Chancen der Stadtprojekte.";
@@ -30424,11 +30414,11 @@ ${final}`);
   function renderTeam(body, app2) {
     const st2 = app2.state, hired = Object.keys(st2.player.team), cost = hired.reduce((a2, k2) => a2 + sel.teamCost(st2, k2), 0);
     painter(body, () => [
-      h("p.k-line", hired.length ? `${plural2(hired.length, "Person arbeitet", "Leute arbeiten")} für dich` : "Noch machst du alles selbst", h("span", hired.length ? `${eur2(cost)} im Monat` : "")),
+      h("p.k-line", hired.length ? `${plural2(hired.length, "Person arbeitet", "Leute arbeiten")} für dich` : "Noch machst du alles selbst", h("span", hired.length ? `${eur(cost)} im Monat` : "")),
       Object.entries(TEAM).sort((a2, b2) => a2[1].level - b2[1].level).map(([role, t2]) => {
         const on2 = st2.player.team[role], price = sel.teamCost(st2, role), locked = st2.player.level < t2.level;
         const fire = async () => {
-          if (await app2.confirm({ title: `Von ${t2.person} trennen?`, text: `Die Abfertigung kostet zwei Monatsgehälter, also ${eur2(price * 2)}. Danach sparst du ${eur2(price)} im Monat.`, ok: "Trennen", tone: "danger" })) app2.act("fire", { role });
+          if (await app2.confirm({ title: `Von ${t2.person} trennen?`, text: `Die Abfertigung kostet zwei Monatsgehälter, also ${eur(price * 2)}. Danach sparst du ${eur(price)} im Monat.`, ok: "Trennen", tone: "danger" })) app2.act("fire", { role });
         };
         return h(
           `section.l-card.l-hire${on2 ? ".on" : ""}`,
@@ -30436,7 +30426,7 @@ ${final}`);
           h("p.muted", benefit(st2, role)),
           h(
             "div.row.between",
-            h("span", h("b", eur2(price)), h("small", ` im Monat${on2 ? `, seit ${dateLabel(on2.since)}` : locked ? `, ab Stufe ${t2.level} (${LEVELS[t2.level - 1].name})` : ""}`)),
+            h("span", h("b", eur(price)), h("small", ` im Monat${on2 ? `, seit ${dateLabel(on2.since)}` : locked ? `, ab Stufe ${t2.level} (${LEVELS[t2.level - 1].name})` : ""}`)),
             on2 ? button("Trennen", fire, { small: true, kind: "quiet" }) : button("Einstellen", () => app2.act("hire", { role }), { small: true, icon: locked ? "lock" : null, reason: locked ? `Ab Stufe ${t2.level} (${LEVELS[t2.level - 1].name}). Du bist auf Stufe ${st2.player.level}.` : null })
           )
         );
@@ -30473,22 +30463,22 @@ ${final}`);
             redraw2();
           } },
           h("span.l-head", h("i.l-swatch", { style: { background: d3.color } }), h("b", d3.name)),
-          h("b.l-price", `${eur2(price)}`, h("small", " pro m²")),
+          h("b.l-price", `${eur(price)}`, h("small", " pro m²")),
           h("span.l-sub", demandWord(m2.demand).replace(/^./, (c2) => c2.toUpperCase())),
-          young ? null : h("span.l-est", sparkline(m2.history, { width: 70, height: 20 }), h(`span${change > 5e-3 ? ".good" : change < -5e-3 ? ".bad" : ""}`, pctSigned2(change)))
+          young ? null : h("span.l-est", sparkline(m2.history, { width: 70, height: 20 }), h(`span${change > 5e-3 ? ".good" : change < -5e-3 ? ".bad" : ""}`, pctSigned(change)))
         ),
         on2 ? h(
           "div.l-open",
           h("p", d3.text),
-          young ? null : h("div.l-chart", lineChart({ series: [{ name: d3.name, color: "#1f4fa3", values: m2.history.map((x2) => x2 * d3.price) }], labels: m2.history.map((_2, i2) => dateLabel(st2.month - m2.history.length + 1 + i2)), height: 150, format: (v2) => eur2(v2) })),
-          rows([["Übliche Miete in gutem Zustand", `${rentM22(d3.rent * m2.rent)} pro m²`], ["Obergrenze im Altbau", `${rentM22(d3.regCap * st2.market.capIndex)} pro m²`, { tip: "Gesetzlicher Richtwert samt Lagezuschlag, für Häuser von vor 1945 in gutem Zustand." }], ["Leerstand", pct2(empty / Math.max(1, units), 0)], young ? null : [m2.history.length > 12 ? "Preise in den letzten 12 Monaten" : "Preise seit Spielbeginn", signedPct(change)], own2 ? ["Deine Objekte hier", num(own2)] : null]),
-          pr3.length ? note(pr3.map((x2) => `${x2.name}: ${x2.stage === "rumor" ? "wird gerade beraten" : `im Bau, ${pct2(x2.progress, 0)} fertig`}.`).join(" ")) : null,
+          young ? null : h("div.l-chart", lineChart({ series: [{ name: d3.name, color: "#1f4fa3", values: m2.history.map((x2) => x2 * d3.price) }], labels: m2.history.map((_2, i2) => dateLabel(st2.month - m2.history.length + 1 + i2)), height: 150, format: (v2) => eur(v2) })),
+          rows([["Übliche Miete in gutem Zustand", `${rentM2(d3.rent * m2.rent)} pro m²`], ["Obergrenze im Altbau", `${rentM2(d3.regCap * st2.market.capIndex)} pro m²`, { tip: "Gesetzlicher Richtwert samt Lagezuschlag, für Häuser von vor 1945 in gutem Zustand." }], ["Leerstand", pct(empty / Math.max(1, units), 0)], young ? null : [m2.history.length > 12 ? "Preise in den letzten 12 Monaten" : "Preise seit Spielbeginn", signedPct(change)], own2 ? ["Deine Objekte hier", num(own2)] : null]),
+          pr3.length ? note(pr3.map((x2) => `${x2.name}: ${x2.stage === "rumor" ? "wird gerade beraten" : `im Bau, ${pct(x2.progress, 0)} fertig`}.`).join(" ")) : null,
           h("div.row.wrap", button(offers ? `${plural2(offers, "Angebot", "Angebote")} ansehen` : "Kein Angebot", () => app2.openPanel("market", { district: key }), { small: true, kind: "quiet", icon: "market", reason: offers ? null : "Hier steht gerade nichts zum Verkauf." }), button("Zeigen", () => app2.world?.focusDistrict(key), { small: true, kind: "quiet", icon: "pPin" }))
         ) : null
       );
     }));
   }
-  var signedPct = (x2) => h(`span.${x2 >= 0 ? "good" : "bad"}`, pctSigned2(x2));
+  var signedPct = (x2) => h(`span.${x2 >= 0 ? "good" : "bad"}`, pctSigned(x2));
   var STAGE = { rumor: ["wird beraten", "sun"], building: ["im Bau", ""], done: ["fertig", "good"], rejected: ["abgelehnt", "bad"] };
   function projects(app2) {
     const st2 = app2.state, list = sel.projects(st2).sort((a2, b2) => Object.keys(STAGE).indexOf(a2.stage) - Object.keys(STAGE).indexOf(b2.stage)), analyst = !!st2.player.team.analyst, cost = 6e4 * st2.market.cpi;
@@ -30499,13 +30489,13 @@ ${final}`);
       return h(
         "section.l-card",
         h("div.row.between", h("h4", x2.name), tag(...STAGE[x2.stage])),
-        h("p", x2.stage === "rejected" ? `${where2} muss ohne auskommen.` : `${good ? "Hebt" : "Drückt"} die Preise ${IN_DISTRICT[x2.district]}${side.length ? `, etwas auch in: ${side.join(", ")}` : ""}.${analyst && x2.stage !== "done" ? ` Jonas Riedl rechnet mit ${pctSigned2(x2.boost, 0)} bis zur Fertigstellung.` : ""}`),
-        x2.stage === "building" ? [meter(x2.progress), h("p.k-line", `${pct2(x2.progress, 0)} fertig`, h("span", `noch rund ${monthsLabel(Math.max(1, Math.round((1 - x2.progress) * x2.months)))}`))] : null,
+        h("p", x2.stage === "rejected" ? `${where2} muss ohne auskommen.` : `${good ? "Hebt" : "Drückt"} die Preise ${IN_DISTRICT[x2.district]}${side.length ? `, etwas auch in: ${side.join(", ")}` : ""}.${analyst && x2.stage !== "done" ? ` Jonas Riedl rechnet mit ${pctSigned(x2.boost, 0)} bis zur Fertigstellung.` : ""}`),
+        x2.stage === "building" ? [meter(x2.progress), h("p.k-line", `${pct(x2.progress, 0)} fertig`, h("span", `noch rund ${monthsLabel(Math.max(1, Math.round((1 - x2.progress) * x2.months)))}`))] : null,
         x2.stage === "rumor" ? [
-          h("p.k-line", "Entscheidung", h("span", analyst ? `${dateLabel(x2.decide)}, Chance ${pct2(Math.min(0.97, Math.max(0.05, x2.chance + x2.support)), 0)}` : "in den nächsten Monaten")),
-          x2.support ? h("p.k-line", "Dein Einfluss", h("span", `${pctSigned2(x2.support, 0)}-Punkte`)) : null,
-          h("div.row.wrap", button("Dafür werben", () => lobby(false), { small: true, kind: "quiet", reason, tip: `Kostet ${eur2(cost)} und hebt die Chance um 15 Prozentpunkte.` }), button("Dagegen werben", () => lobby(true), { small: true, kind: "quiet", reason, tip: `Kostet ${eur2(cost)} und senkt die Chance um 15 Prozentpunkte.` })),
-          h("small", reason ?? `Jede Kampagne kostet ${eur2(cost)} und verschiebt die Chance um 15 Prozentpunkte.`)
+          h("p.k-line", "Entscheidung", h("span", analyst ? `${dateLabel(x2.decide)}, Chance ${pct(Math.min(0.97, Math.max(0.05, x2.chance + x2.support)), 0)}` : "in den nächsten Monaten")),
+          x2.support ? h("p.k-line", "Dein Einfluss", h("span", `${pctSigned(x2.support, 0)}-Punkte`)) : null,
+          h("div.row.wrap", button("Dafür werben", () => lobby(false), { small: true, kind: "quiet", reason, tip: `Kostet ${eur(cost)} und hebt die Chance um 15 Prozentpunkte.` }), button("Dagegen werben", () => lobby(true), { small: true, kind: "quiet", reason, tip: `Kostet ${eur(cost)} und senkt die Chance um 15 Prozentpunkte.` })),
+          h("small", reason ?? `Jede Kampagne kostet ${eur(cost)} und verschiebt die Chance um 15 Prozentpunkte.`)
         ] : null
       );
     });
@@ -30521,10 +30511,10 @@ ${final}`);
     const st2 = app2.state, m2 = st2.market, h0 = m2.history, analyst = !!st2.player.team.analyst, f2 = analyst ? sel.forecast(st2) : null, labels = h0.map((x2) => dateLabel(x2.m));
     return [
       section(PHASES[m2.phase].name, h("p", PHASE_TEXT[m2.phase])),
-      f2 ? h("div.k-person", avatar(TEAM.analyst.person, 56), h("div.grow", h("b", `${TEAM.analyst.person} erwartet`), h("p", `${PHASES[f2.next].name} in rund ${monthsLabel(f2.months)}. Der Leitzins steuert auf ${pct2(f2.rateTarget)} zu.`))) : note([st2.player.level < TEAM.analyst.level ? `Ab Stufe ${TEAM.analyst.level} kann dir eine Marktanalyse sagen, was als Nächstes kommt.` : ["Eine Marktanalyse sagt dir, was als Nächstes kommt. ", h("button.link", { type: "button", onclick: () => app2.openPanel("team") }, "Zum Team")]]),
-      section("Leitzins", h("div.l-chart", lineChart({ series: [{ name: "Leitzins", color: "#1f4fa3", values: h0.map((x2) => x2.rate) }], labels, height: 140, format: (v2) => pct2(v2, 2) })), h("p.muted", "Deine variablen Kredite folgen dem Leitzins, samt Aufschlag der Bank.")),
+      f2 ? h("div.k-person", avatar(TEAM.analyst.person, 56), h("div.grow", h("b", `${TEAM.analyst.person} erwartet`), h("p", `${PHASES[f2.next].name} in rund ${monthsLabel(f2.months)}. Der Leitzins steuert auf ${pct(f2.rateTarget)} zu.`))) : note([st2.player.level < TEAM.analyst.level ? `Ab Stufe ${TEAM.analyst.level} kann dir eine Marktanalyse sagen, was als Nächstes kommt.` : ["Eine Marktanalyse sagt dir, was als Nächstes kommt. ", h("button.link", { type: "button", onclick: () => app2.openPanel("team") }, "Zum Team")]]),
+      section("Leitzins", h("div.l-chart", lineChart({ series: [{ name: "Leitzins", color: "#1f4fa3", values: h0.map((x2) => x2.rate) }], labels, height: 140, format: (v2) => pct(v2, 2) })), h("p.muted", "Deine variablen Kredite folgen dem Leitzins, samt Aufschlag der Bank.")),
       section("Preise in ganz Marienbruck", h("div.l-chart", lineChart({ series: [{ name: "Index", color: "#1f4fa3", values: h0.map((x2) => x2.index * 100) }], labels, height: 140, format: (v2) => num(v2) })), h("p.muted", "Spielbeginn = 100.")),
-      section("Sonst noch", rows([["Leitzins", pct2(m2.rate)], ["Inflation", pct2(m2.inflation), { tip: "Bestehende Mieten steigen einmal im Jahr mit der Inflation. Über 3 % zählt nur die Hälfte." }], ["Baupreise seit Beginn", signedPct(m2.buildCost - 1)], ["Nachfrage nach Büros und Lokalen", demandWord(m2.commercial)]]))
+      section("Sonst noch", rows([["Leitzins", pct(m2.rate)], ["Inflation", pct(m2.inflation), { tip: "Bestehende Mieten steigen einmal im Jahr mit der Inflation. Über 3 % zählt nur die Hälfte." }], ["Baupreise seit Beginn", signedPct(m2.buildCost - 1)], ["Nachfrage nach Büros und Lokalen", demandWord(m2.commercial)]]))
     ];
   }
   var stressWord = (x2) => x2 > 0.75 ? ["kämpft ums Überleben", "bad"] : x2 > 0.6 ? ["steht unter Druck", "bad"] : x2 > 0.35 ? ["ist angespannt", "sun"] : ["steht stabil da", "good"];
@@ -30549,7 +30539,7 @@ ${final}`);
             h("b.place", `${i2 + 1}.`),
             me2 ? h("span.k-avatar.me", icon("home")) : avatar(r2.person, 48, { mood: r2.bankrupt ? 10 : 80 - r2.stress * 70 }),
             h("span.grow", h("b", r2.name), h("small", r2.bankrupt ? st2.rivals.find((x2) => x2.id === r2.id).taken ? "gehört dir" : "insolvent" : me2 ? `Du, ${plural2(r2.count, "Objekt", "Objekte")}` : `${r2.person}, ${plural2(r2.count, "Objekt", "Objekte")}`), h("span.bar", h("i", { style: { width: `${Math.max(1, Math.max(0, r2.worth) / top * 100)}%` } }))),
-            h("b.l-price", r2.bankrupt ? "" : eurShort2(r2.worth))
+            h("b.l-price", r2.bankrupt ? "" : eurShort(r2.worth))
           ),
           on2 && !r2.bankrupt ? rivalDetail(app2, r2, d3, word, tone2) : null
         );
@@ -30558,9 +30548,9 @@ ${final}`);
   }
   function rivalDetail(app2, r2, d3, word, tone2) {
     const st2 = app2.state, q2 = sel.takeoverQuote(st2, r2.id), plans = sel.rivalPlans(st2, st2.rivals.find((x2) => x2.id === r2.id)), list = sel.rivalProperties(st2, r2).map((p2) => ({ p: p2, est: sel.estimate(st2, p2) })).sort((a2, b2) => b2.est.mid - a2.est.mid);
-    const reason = st2.player.level < 6 ? "Konkurrenten übernehmen kannst du ab Stufe 6." : st2.player.cash < q2.price ? `Dafür fehlen dir ${eurShort2(q2.price - st2.player.cash)}.` : null;
+    const reason = st2.player.level < 6 ? "Konkurrenten übernehmen kannst du ab Stufe 6." : st2.player.cash < q2.price ? `Dafür fehlen dir ${eurShort(q2.price - st2.player.cash)}.` : null;
     const take = async () => {
-      if (await app2.confirm({ title: `${r2.name} übernehmen?`, text: `Du zahlst ${eur2(q2.price)} und bekommst ${plural2(q2.count, "Objekt", "Objekte")} im Wert von ${eurShort2(q2.assets)}, ${eurShort2(q2.cash)} aus der Kassa und ${eurShort2(q2.debt)} Schulden.`, ok: "Firma kaufen" })) app2.act("takeover", { rivalId: r2.id }, { sound: "cash" });
+      if (await app2.confirm({ title: `${r2.name} übernehmen?`, text: `Du zahlst ${eur(q2.price)} und bekommst ${plural2(q2.count, "Objekt", "Objekte")} im Wert von ${eurShort(q2.assets)}, ${eurShort(q2.cash)} aus der Kassa und ${eurShort(q2.debt)} Schulden.`, ok: "Firma kaufen" })) app2.act("takeover", { rivalId: r2.id }, { sound: "cash" });
     };
     return h(
       "div.l-open",
@@ -30569,8 +30559,8 @@ ${final}`);
       h("p", plans.text, plans.sites ? ` ${plural2(plans.sites, "Baustelle läuft", "Baustellen laufen")}.` : ""),
       r2.stress > 0.6 ? h("p.muted", "Unter Druck wird verkauft. Eine Anfrage bei einem ihrer Häuser hat jetzt gute Chancen.") : null,
       h("p.muted", `Kauft am liebsten: ${d3.likes.map((k2) => DISTRICTS[k2].name).join(", ")}.`),
-      rows([["Immobilien", eurShort2(q2.assets)], ["Kassa", eurShort2(q2.cash)], ["Schulden", `−${eurShort2(q2.debt)}`], ["Übernahme kostet", eurShort2(q2.price), { sum: true, tip: "Eigenkapital der Firma mit Aufschlag. Schulden und Kassa gehen mit über." }]]),
-      h("div.l-list", list.slice(0, 5).map(({ p: p2, est }) => houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.l-price", `rund ${eurShort2(est.mid)}`), h("span.l-sub", `${TYPES[p2.type].name}, ${DISTRICTS[p2.district].name}`)))),
+      rows([["Immobilien", eurShort(q2.assets)], ["Kassa", eurShort(q2.cash)], ["Schulden", `−${eurShort(q2.debt)}`], ["Übernahme kostet", eurShort(q2.price), { sum: true, tip: "Eigenkapital der Firma mit Aufschlag. Schulden und Kassa gehen mit über." }]]),
+      h("div.l-list", list.slice(0, 5).map(({ p: p2, est }) => houseRow(app2, p2, h("span.l-head", sign(p2.address, true)), h("b.l-price", `rund ${eurShort(est.mid)}`), h("span.l-sub", `${TYPES[p2.type].name}, ${DISTRICTS[p2.district].name}`)))),
       list.length > 5 ? h("p.muted", `und ${list.length - 5} weitere`) : null,
       button("Firma übernehmen", take, { small: true, reason }),
       reason ? h("small", reason) : null
@@ -30596,7 +30586,7 @@ ${final}`);
     }
     return h(
       "article.paper",
-      h("header", h("h3", "Marienbrucker Bote"), h("p", h("span", dateLabel(st2.month)), h("span", `Nr. ${st2.month + 1}`), h("span", `Leitzins ${pct2(st2.market.rate)}`))),
+      h("header", h("h3", "Marienbrucker Bote"), h("p", h("span", dateLabel(st2.month)), h("span", `Nr. ${st2.month + 1}`), h("span", `Leitzins ${pct(st2.market.rate)}`))),
       lead ? h(`${lead.district ? "button" : "div"}.lead`, go2(lead), engraving(lead), h("h4", lead.headline), h("p", lead.body), lead.month < st2.month ? h("small", dateLabel(lead.month)) : null) : h("p.empty", "Heute keine Ausgabe."),
       byMonth.map((g2) => [h("h5", dateLabel(g2.month)), h(`div${g2.list.length > 1 ? ".cols" : ""}`, g2.list.map((n3) => h(`${n3.district ? "button" : "div"}.item`, go2(n3), h("b", n3.headline), h("p", n3.body))))])
     );
@@ -30631,21 +30621,21 @@ ${final}`);
     line2(`M0 ${base2}h${W4}`, 2.4);
     return svg;
   }
-  var money2 = (g2, x2) => g2.value[1] >= 1e3 ? eurShort2(x2) : num(x2);
+  var money2 = (g2, x2) => g2.value[1] >= 1e3 ? eurShort(x2) : num(x2);
   function renderGoals(body, app2) {
-    const st2 = app2.state, done = st2.goals.done, worth = sel.netWorth(st2), level = st2.player.level, next = sel.nextLevel(st2), prize = st2.scenario === "sandbox" ? () => null : (g2) => h("small", g2.reward ? `Prämie ${eur2(g2.reward)}` : "");
+    const st2 = app2.state, done = st2.goals.done, worth = sel.netWorth(st2), level = st2.player.level, next = sel.nextLevel(st2), prize = st2.scenario === "sandbox" ? () => null : (g2) => h("small", g2.reward ? `Prämie ${eur(g2.reward)}` : "");
     const guide = GOALS.filter((g2) => g2.kind === "guide"), current = guide.find((g2) => done[g2.id] === void 0), milestones = GOALS.filter((g2) => g2.kind === "milestone").map((g2) => ({ ...g2, value: g2.progress(st2) })).sort((a2, b2) => (done[a2.id] === void 0 ? 0 : 1) - (done[b2.id] === void 0 ? 0 : 1) || b2.value[0] / b2.value[1] - a2.value[0] / a2.value[1]);
     painter(body, () => [
-      h("div.l-level", h("b.sign-no", level), h("div.grow", h("h3", LEVELS[level - 1].name), next ? [meter(Math.max(0, worth - LEVELS[level - 1].worth) / (next.worth - LEVELS[level - 1].worth), "sun"), h("p.k-line", `${eurShort2(worth)} Eigenkapital`, h("span", `${next.name} ab ${eurShort2(next.worth)}`))] : h("p", "Du hast alles erreicht, was Marienbruck zu bieten hat."))),
+      h("div.l-level", h("b.sign-no", level), h("div.grow", h("h3", LEVELS[level - 1].name), next ? [meter(Math.max(0, worth - LEVELS[level - 1].worth) / (next.worth - LEVELS[level - 1].worth), "sun"), h("p.k-line", `${eurShort(worth)} Eigenkapital`, h("span", `${next.name} ab ${eurShort(next.worth)}`))] : h("p", "Du hast alles erreicht, was Marienbruck zu bieten hat."))),
       current ? section("Erste Schritte", h("ol.l-goals", guide.map((g2) => {
         const ok = done[g2.id] !== void 0, [a2, b2] = g2.progress(st2);
-        return h(`li${ok ? ".done" : g2 === current ? ".now" : ""}`, icon(ok ? "check" : g2 === current ? "right" : "pOpen"), h("div.grow", h("b", g2.title), g2 === current ? [h("p", g2.text), b2 > 1 ? [meter(a2 / b2), h("small", `${eur2(a2)} von ${eur2(b2)}`)] : null] : null), ok ? null : prize(g2));
+        return h(`li${ok ? ".done" : g2 === current ? ".now" : ""}`, icon(ok ? "check" : g2 === current ? "right" : "pOpen"), h("div.grow", h("b", g2.title), g2 === current ? [h("p", g2.text), b2 > 1 ? [meter(a2 / b2), h("small", `${eur(a2)} von ${eur(b2)}`)] : null] : null), ok ? null : prize(g2));
       }))) : null,
       section("Meilensteine", h("ol.l-goals", milestones.map((g2) => {
         const ok = done[g2.id] !== void 0, [a2, b2] = g2.value;
         return h(`li${ok ? ".done" : ""}`, icon(ok ? "check" : "goals"), h("div.grow", h("b", g2.title), ok ? h("small", `Geschafft im ${dateLabel(done[g2.id])}`) : [h("p", g2.text), b2 > 1 ? [meter(a2 / b2), h("small", `${money2(g2, Math.min(a2, b2))} von ${money2(g2, b2)}`)] : null]), ok ? null : prize(g2));
       }))),
-      section("Stufen", h("ol.l-ladder", LEVELS.map((l2) => h(`li${l2.n < level ? ".done" : l2.n === level ? ".now" : ""}`, h("b.sign-no", l2.n), h("div.grow", h("b", l2.name), h("small", l2.unlock)), h("span", l2.worth ? eurShort2(l2.worth) : "Start")))))
+      section("Stufen", h("ol.l-ladder", LEVELS.map((l2) => h(`li${l2.n < level ? ".done" : l2.n === level ? ".now" : ""}`, h("b.sign-no", l2.n), h("div.grow", h("b", l2.name), h("small", l2.unlock)), h("span", l2.worth ? eurShort(l2.worth) : "Start")))))
     ]);
   }
 
@@ -30653,13 +30643,13 @@ ${final}`);
   var PANELS = [
     ["market", "Markt", "Markt", "market", "m", renderMarket],
     ["objects", "Meine Objekte", "Objekte", "home", "o", renderObjects],
-    ["auctions", "Versteigerungen", "Gericht", "gavel", "a", renderAuctions],
+    ["auctions", "Versteigerungen", "Gericht", "gavel", "r", renderAuctions],
     ["bank", "Bank", "Bank", "bank", "b", renderBank],
     ["team", "Team", "Team", "team", "t", renderTeam],
     ["city", "Stadt", "Stadt", "pCity", "v", renderCity],
     ["rivals", "Konkurrenz", "Rivalen", "rivals", "k", renderRivals],
     ["news", "Zeitung", "Zeitung", "news", "z", renderNews],
-    ["stats", "Zahlen", "Zahlen", "chart", "s", renderStats],
+    ["stats", "Zahlen", "Zahlen", "chart", "l", renderStats],
     ["goals", "Ziele", "Ziele", "goals", "g", renderGoals]
   ];
   function registerBusinessPanels() {
@@ -31884,10 +31874,6 @@ ${final}`);
   init_constants();
   init_rng();
   var marketValue = (app2, p2) => app2.sel.valueOf(app2.state, p2, { known: false });
-  function offerChance(state, p2, ask, value) {
-    const ratio2 = ask / value, demand = state.market.districts[p2.district].demand * (1 + state.market.sentiment * 0.35), size = value > 3e6 ? 0.7 : value > 1e6 ? 0.85 : 1;
-    return clamp(0.62 * demand * size * Math.exp(-Math.max(0, ratio2 - 0.97) * 9) + (state.player.team.broker ? 0.18 : 0), 0.01, 0.95);
-  }
   var chanceWord = (c2) => c2 > 0.6 ? ["sehr gut", "good"] : c2 > 0.4 ? ["gut", "good"] : c2 > 0.22 ? ["mittel", null] : c2 > 0.09 ? ["gering", "bad"] : ["fast keine", "bad"];
   var waitWord = (c2) => {
     const n3 = 1 / c2;
@@ -31915,7 +31901,7 @@ ${final}`);
       const debtGap = (q2) => state.player.cash + q2.payout < 0 ? "Der Erlös deckt den Kredit nicht. Zahl zuerst einen Teil zurück." : null;
       const taxOf = (q2) => (q2.taxGain ?? q2.gain) * TAX_RATE, taxLine = (q2) => taxOf(q2) > 0 ? ["Steuer auf den Gewinn", `bis zu ${eur(taxOf(q2))}`, { tip: `${TERMS.tax} Fällig mit dem Jahresabschluss im Jänner.` }] : ["Steuer", taxOf(q2) < 0 ? "Verlust senkt sie" : "keine", { tip: TERMS.tax }];
       function draw() {
-        const q2 = sel2.saleQuote(state, p2, ask), c2 = offerChance(state, p2, ask, value), [word, tone2] = chanceWord(c2);
+        const q2 = sel2.saleQuote(state, p2, ask), c2 = sel2.saleChance(state, p2, ask, value), [word, tone2] = chanceWord(c2);
         redraw(
           feel,
           figure("Aussicht auf Käufer", word, `Erstes Angebot ${waitWord(c2)}`, { tone: tone2, tip: "Hängt vom Preis, von der Nachfrage im Bezirk und von der Marktlage ab. Ein eigener Hausmakler hilft." }),
@@ -32963,9 +32949,10 @@ ${final}`);
       stop?.();
       stop = null;
       if (!untouched(state)) return;
+      const isNew = app2.isNew;
       await Promise.resolve();
       if (app2.state !== state || app2.mode !== "play") return;
-      const seen3 = await app2.openScene("intro");
+      const seen3 = isNew ? await app2.openScene("intro") : { done: true };
       if (seen3?.done && app2.state === state) stop = startTutorial(app2);
     });
   }
@@ -34105,7 +34092,13 @@ ${final}`);
     });
     return {
       play(name) {
-        if (rig2 && !broken && level.sound && rig2.ctx.state !== "closed" && !document.hidden) playEffect(rig2, name, rig2.ctx.currentTime, { tonic: band.tonic });
+        if (rig2 && !broken && level.sound && rig2.ctx.state !== "closed" && !document.hidden) {
+          try {
+            playEffect(rig2, name, rig2.ctx.currentTime, { tonic: band.tonic });
+          } catch (e2) {
+            console.warn("Klang übersprungen", name, e2);
+          }
+        }
       },
       setMusic(v2) {
         level.music = loudness(v2);
@@ -34181,6 +34174,17 @@ ${final}`);
     addEventListener("beforeunload", () => {
       if (app.mode === "play" && app.settings.autosave) app.save("auto");
     });
+    const setMood = () => {
+      const phase2 = app.state?.market.phase;
+      app.audio.setMood?.(app.mode === "menu" ? "menu" : { boom: "boom", crisis: "crisis" }[phase2] ?? "calm");
+    };
+    for (const type of ["game", "month", "menu"]) app.on(type, () => {
+      if (!app.sceneStack.some((x2) => x2.name === "auction")) setMood();
+    });
+    setInterval(() => {
+      const env = app.world.env;
+      if (env) app.audio.setAmbience?.({ night: env.night ?? 0, snow: env.snow ?? 0 });
+    }, 2e3);
     let last = performance.now();
     const frame2 = (now) => {
       const dt2 = Math.min(0.1, (now - last) / 1e3);

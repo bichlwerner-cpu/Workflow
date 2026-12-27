@@ -342,9 +342,10 @@ export function registerStoryScenes(app) {
   app.on('game', async (state) => {
     stop?.(); stop = null;
     if (!untouched(state)) return;
+    const isNew = app.isNew; // ein geladener, noch unberührter Spielstand bekommt nur die Tipps
     await Promise.resolve(); // erst wenn alle Fenster das neue Spiel kennen
     if (app.state !== state || app.mode !== 'play') return;
-    const seen = await app.openScene('intro');
+    const seen = isNew ? await app.openScene('intro') : { done: true };
     if (seen?.done && app.state === state) stop = startTutorial(app);
   });
 }

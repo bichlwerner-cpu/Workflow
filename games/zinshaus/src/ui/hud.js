@@ -65,7 +65,7 @@ export function mountHud(app) {
         if (!change || calm.matches) { running.delete(fig); value.textContent = format(x); return; }
         Object.assign(fig, { from, to: x, start: performance.now() }); running.add(fig);
         if (Math.abs(change) >= minDelta(from)) {
-          delta.textContent = (change > 0 ? '+' : '') + eurShort(change).replace('€ ', ''); delta.className = `fig-delta ${change > 0 ? 'good' : 'bad'}`;
+          delta.textContent = (change > 0 ? '+' : '') + eurShort(change).replace(/€\s/, ''); delta.className = `fig-delta ${change > 0 ? 'good' : 'bad'}`;
           if (name.firstChild.offsetWidth + delta.offsetWidth + 18 <= el.clientWidth) delta.classList.add('on'); // nur, wenn neben der Beschriftung Platz ist
         }
       },

@@ -32,7 +32,7 @@ export const app = {
   emit(type, data) { for (const fn of listeners[type] ?? []) { try { fn(data); } catch (e) { console.error(`Fehler in ${type}`, e); } } },
 
   // ── Spielstand ──
-  start(options) { app.attach(newGame(options)); if (app.settings.autosave) app.save('auto'); },
+  start(options) { app.isNew = true; app.attach(newGame(options)); app.isNew = false; if (app.settings.autosave) app.save('auto'); },
   attach(state) {
     app.state = state; app.mode = 'play'; app.progress = 0; app.selected = null; app.panel = null; app.overlay = null; app.speed = 0;
     app.closeAllScenes(); app.syncWorld(true); app.world?.setMode('play');

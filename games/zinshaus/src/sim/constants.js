@@ -81,7 +81,7 @@ export const WORKS = {
   paint:      { name: 'Pinselsanierung', icon: 'brush', again: 60, cost: 85, dCond: 9, maxCond: 62, months: 1, mood: 2, text: 'Ausmalen, Böden schleifen, Armaturen tauschen. Billig, hilft nur bis zu einem gewissen Punkt.' },
   bath:       { name: 'Bad & Küche erneuern', icon: 'bath', again: 144, rentCut: 0.06, cost: 370, dCond: 24, maxCond: 88, months: 3, vacant: true, mood: -4, text: 'Der sicherste Weg zu höherer Miete.' },
   full:       { name: 'Kernsanierung', icon: 'hammer', again: 180, rentCut: 0.35, cost: 1000, dCond: 100, maxCond: 97, dEnergy: 2, months: 7, vacant: true, mood: -14, fixesDefects: true, text: 'Alles neu bis auf die Mauern. Behebt jeden Mangel.' },
-  defects:    { name: 'Mängel beheben', icon: 'wrench', cost: 0, dCond: 6, maxCond: 90, months: 2, mood: 6, fixesDefects: true, text: 'Behebt alle bekannten Mängel.' },
+  defects:    { name: 'Mängel beheben', icon: 'wrench', cost: 0, dCond: 3, maxCond: 90, months: 2, mood: 6, fixesDefects: true, text: 'Behebt alle bekannten Mängel.' },
   facade:     { name: 'Fassade & Stiegenhaus', icon: 'facade', again: 144, cost: 105, dCond: 11, maxCond: 92, months: 3, whole: true, mood: 3, text: 'Neuer Putz, neue Farbe. Sieht man bis zum Dom.' },
   insulation: { name: 'Thermische Sanierung', icon: 'insulation', again: 240, rentCut: 0.04, cost: 185, dCond: 7, maxCond: 94, dEnergy: 2, months: 4, whole: true, mood: 2, noProtected: true, subsidy: 0.2, text: 'Dämmung und neue Fenster. Zwei Energieklassen besser.' },
   heating:    { name: 'Heizungstausch', icon: 'heat', again: 180, rentCut: 0.03, cost: 98, dCond: 3, maxCond: 96, dEnergy: 1, months: 2, mood: 4, subsidy: 0.35, text: 'Raus aus Gas, rein in Fernwärme oder Wärmepumpe. Wird gefördert.' },
@@ -118,11 +118,11 @@ export const TEAM = {
 export const LEVELS = [
   { n: 1, name: 'Kleinanleger', worth: 0, unlock: 'Wohnungen kaufen, sanieren, vermieten' },
   { n: 2, name: 'Vermieter', worth: 220_000, unlock: 'Donau-Hypo, Team, Auktionen, Eigentümer direkt anfragen' },
-  { n: 3, name: 'Hausherr', worth: 500_000, unlock: 'Dachgeschoßausbau, Hausmakler, Rechtsabteilung' },
+  { n: 3, name: 'Hausherr', worth: 450_000, unlock: 'Dachgeschoßausbau, Hausmakler, Rechtsabteilung' },
   { n: 4, name: 'Bauträger', worth: 1_500_000, unlock: 'Neubau, Abriss, Privatbank Adler & Söhne' },
   { n: 5, name: 'Investor', worth: 3_000_000, unlock: 'Bürohäuser, Hotels, Einfluss auf Stadtprojekte' },
   { n: 6, name: 'Magnat', worth: 9_000_000, unlock: 'Wohntürme, Konkurrenten übernehmen' },
-  { n: 7, name: 'Legende von Marienbruck', worth: 30_000_000, unlock: 'Dein Name steht im Goldenen Buch der Stadt' },
+  { n: 7, name: 'Legende von Marienbruck', worth: 25_000_000, unlock: 'Dein Name steht im Goldenen Buch der Stadt' },
 ];
 
 export const MOTIVES = {

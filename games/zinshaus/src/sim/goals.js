@@ -23,7 +23,7 @@ export const GOALS = [
   { id: 'districts', kind: 'milestone', title: 'In jedem Bezirk zu Hause', text: 'Besitze in allen sieben Bezirken ein Objekt.', reward: 100_000, progress: (s) => [new Set(own(s).map((p) => p.district)).size, 7] },
   { id: 'cash-cow', kind: 'milestone', title: '€ 50.000 im Monat', text: 'Monatlicher Überschuss nach Kosten und Raten.', reward: 100_000, progress: (s) => [Math.max(0, Math.round(portfolioNetRent(s) - monthlyDebtService(s))), 50_000] },
   { id: 'number-one', kind: 'milestone', title: 'Nummer eins', text: 'Überhole alle Konkurrenten beim Eigenkapital.', reward: 250_000, progress: (s) => { const w = netWorth(s); return [s.rivals.filter((r) => w > (r.history.at(-1) ?? 0)).length, s.rivals.length]; } },
-  { id: 'legend', kind: 'milestone', title: 'Legende von Marienbruck', text: 'Erreiche € 30 Mio. Eigenkapital.', reward: 0, progress: (s) => [Math.max(0, Math.round(netWorth(s))), 30_000_000] },
+  { id: 'legend', kind: 'milestone', title: 'Legende von Marienbruck', text: 'Erreiche € 25 Mio. Eigenkapital.', reward: 0, progress: (s) => [Math.max(0, Math.round(netWorth(s))), 25_000_000] },
 ];
 
 export function checkGoals(state) {

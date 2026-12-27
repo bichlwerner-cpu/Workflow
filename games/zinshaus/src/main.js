@@ -43,6 +43,10 @@ async function boot() {
   app.world.setDaytime(app.settings.daytime);
   addEventListener('resize', () => app.world.resize());
   addEventListener('beforeunload', () => { if (app.mode === 'play' && app.settings.autosave) app.save('auto'); });
+  // Musik folgt der Konjunktur, Stadtgeräusche folgen Tageszeit und Schnee
+  const setMood = () => { const phase = app.state?.market.phase; app.audio.setMood?.(app.mode === 'menu' ? 'menu' : { boom: 'boom', crisis: 'crisis' }[phase] ?? 'calm'); };
+  for (const type of ['game', 'month', 'menu']) app.on(type, () => { if (!app.sceneStack.some((x) => x.name === 'auction')) setMood(); });
+  setInterval(() => { const env = app.world.env; if (env) app.audio.setAmbience?.({ night: env.night ?? 0, snow: env.snow ?? 0 }); }, 2000);
   let last = performance.now();
   const frame = (now) => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;

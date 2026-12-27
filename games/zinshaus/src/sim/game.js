@@ -275,9 +275,9 @@ export const sel = {
   /** Verkehrswert nach heutigem Wissensstand; versteckte Mängel verrät diese Abfrage nicht. */
   valueOf: (state, p, opts) => prop.valueOf(state, p, { known: false, ...opts }),
   loanOffers: bank.loanOffers, loanOf: bank.loanOf, loanRate: bank.loanRate, netWorth: bank.netWorth, assetValue: bank.assetValue, totalDebt: bank.totalDebt, overdraftLimit: bank.overdraftLimit, taxDue: bank.taxDue, taxableProfit: bank.taxableProfit, annuity: bank.annuity, monthlyDebtService: bank.monthlyDebtService, monthlyInterest: bank.monthlyInterest, portfolioNetRent: bank.portfolioNetRent, buyingCosts: bank.buyingCosts, playerProperties: bank.playerProperties,
-  dealQuote: deals.dealQuote, affordablePrice: deals.affordablePrice, saleQuote: deals.saleQuote, quickSalePrice: deals.quickSalePrice, saleValue: deals.saleValue, isFresh: deals.isFresh, auctionMaxBid: deals.auctionMaxBid, auctionStepSize: deals.auctionStepSize,
+  dealQuote: deals.dealQuote, affordablePrice: deals.affordablePrice, saleQuote: deals.saleQuote, quickSalePrice: deals.quickSalePrice, saleValue: deals.saleValue, saleChance: deals.saleChance, approach: deals.APPROACH, isFresh: deals.isFresh, auctionMaxBid: deals.auctionMaxBid, auctionStepSize: deals.auctionStepSize,
   worksQuote: works.worksQuote, buildQuote: works.buildQuote, demolishQuote: works.demolishQuote,
-  buyoutQuote: tenants.buyoutQuote, traitInfo: tenants.traitInfo, isCommercial: tenants.isCommercial,
+  buyoutQuote: tenants.buyoutQuote, traitInfo: tenants.traitInfo, isCommercial: tenants.isCommercial, letting: tenants.letting, rentCut: tenants.rentCut,
   rivalProperties: rivals.rivalProperties, rivalWorth: rivals.rivalWorth,
   describeEvent: events.describeEvent, currentGoals: goals.currentGoals, teamCost,
   listingFor: (state, id) => state.listings.find((l) => l.propertyId === id && !l.closed) ?? null,

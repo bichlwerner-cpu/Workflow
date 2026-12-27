@@ -879,7 +879,7 @@ export function createAudio(settings = {}) {
   document.addEventListener('visibilitychange', () => { if (rig) (document.hidden ? rig.ctx.suspend() : rig.ctx.resume()).catch(() => {}); });
 
   return {
-    play(name) { if (rig && !broken && level.sound && rig.ctx.state !== 'closed' && !document.hidden) playEffect(rig, name, rig.ctx.currentTime, { tonic: band.tonic }); },
+    play(name) { if (rig && !broken && level.sound && rig.ctx.state !== 'closed' && !document.hidden) { try { playEffect(rig, name, rig.ctx.currentTime, { tonic: band.tonic }); } catch (e) { console.warn('Klang übersprungen', name, e); } } },
     setMusic(v) { level.music = loudness(v); if (rig) applyLevels(); },
     setVolume(v) { level.sound = loudness(v); if (rig) applyLevels(); },
     setMood(name) { if (!MOODS[name]) return; mood = name; band?.setMood(name); },

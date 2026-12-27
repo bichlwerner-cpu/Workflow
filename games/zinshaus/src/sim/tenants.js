@@ -14,7 +14,7 @@ export const TRAITS = {
   student: { name: 'WG mit drei Studierenden', pay: 0.95, wear: 1.6, stay: 0.8, offer: [0.99, 1.05], text: 'Jung, freundlich, viele Fahrräder.' },
   family:  { name: 'Familie mit zwei Kindern', pay: 0.985, wear: 1.3, stay: 1.7, offer: [0.94, 1], text: 'Suchen etwas für lange.' },
   expat:   { name: 'Firmenmieter', pay: 1, wear: 0.9, stay: 0.55, offer: [1.02, 1.09], text: 'Die Firma zahlt. In zwei Jahren geht es weiter.' },
-  senior:  { name: 'Pensionistin', pay: 1, wear: 0.7, stay: 2, offer: [0.88, 0.96], text: 'Zahlt immer am Ersten, ruft aber oft an.' },
+  senior:  { name: 'In Pension', pay: 1, wear: 0.7, stay: 2, offer: [0.88, 0.96], text: 'Zahlt immer am Ersten, ruft aber oft an.' },
 };
 const COMMERCIAL = {
   bakery:  { name: 'Bäckerei', pay: 0.97, wear: 1.2, stay: 1.5, offer: [0.94, 1], text: 'Lockt Kundschaft in die ganze Gasse.' },
@@ -23,9 +23,10 @@ const COMMERCIAL = {
   betting: { name: 'Wettlokal', pay: 0.99, wear: 1.5, stay: 1, offer: [1.1, 1.2], text: 'Zahlt am meisten. Dein Ruf leidet.', rep: -6 },
   doctor:  { name: 'Ordination', pay: 1, wear: 0.8, stay: 1.8, offer: [0.96, 1.02], text: 'Bleibt meist bis zur Pension.' },
 };
-const FIRST = ['Anna', 'Mehmet', 'Sophie', 'Lukas', 'Ivana', 'Franz', 'Leyla', 'Georg', 'Katharina', 'Dragan', 'Emma', 'Tobias', 'Amira', 'Helmut', 'Zeynep', 'David', 'Magdalena', 'Andrei', 'Rosa', 'Felix', 'Nina', 'Marko'];
+const FIRST = { f: ['Anna', 'Sophie', 'Ivana', 'Leyla', 'Katharina', 'Emma', 'Amira', 'Zeynep', 'Magdalena', 'Rosa', 'Nina', 'Petra', 'Selin'], m: ['Mehmet', 'Lukas', 'Franz', 'Georg', 'Dragan', 'Tobias', 'Helmut', 'David', 'Andrei', 'Felix', 'Marko', 'Karim', 'Paul'] };
 const LAST = ['Hofer', 'Yılmaz', 'Bauer', 'Kovač', 'Leitner', 'Schmid', 'Popescu', 'Eder', 'Fuchs', 'Demir', 'Wimmer', 'Nagy', 'Brunner', 'Petrović', 'Auer', 'Reiter', 'Haider', 'Kern', 'Lechner', 'Toth'];
-const JOBS = ['Volksschullehrerin', 'Krankenpfleger', 'Softwareentwicklerin', 'Straßenbahnfahrer', 'Köchin', 'Buchhalter', 'Geigerin', 'Elektriker', 'Apothekerin', 'Tischler', 'Grafiker', 'Zahnärztin', 'Kellner', 'Beamtin'];
+/** Beruf je Geschlecht: [weiblich, männlich] */
+const JOBS = [['Volksschullehrerin', 'Volksschullehrer'], ['Krankenpflegerin', 'Krankenpfleger'], ['Softwareentwicklerin', 'Softwareentwickler'], ['Straßenbahnfahrerin', 'Straßenbahnfahrer'], ['Köchin', 'Koch'], ['Buchhalterin', 'Buchhalter'], ['Geigerin', 'Geiger'], ['Elektrikerin', 'Elektriker'], ['Apothekerin', 'Apotheker'], ['Tischlerin', 'Tischler'], ['Grafikerin', 'Grafiker'], ['Zahnärztin', 'Zahnarzt'], ['Kellnerin', 'Kellner'], ['Beamtin', 'Beamter']];
 
 export const traitInfo = (key) => TRAITS[key] ?? COMMERCIAL[key] ?? TRAITS.quiet;
 export const isCommercial = (p) => ['shop', 'hall', 'office', 'hotel'].includes(p.type);
@@ -36,10 +37,10 @@ function drawParty(state, p) {
   const key = com
     ? weighted(state, p.type === 'shop' ? [['bakery', 3], ['startup', 2], ['chain', 2.5], ['betting', 1.6], ['doctor', 2]] : [['startup', 2], ['chain', 5]])
     : weighted(state, p.area > 75 ? [['family', 5], ['expat', 2], ['student', 3], ['quiet', 3], ['party', 1.5], ['late', 1.6], ['handy', 1.6]] : [['quiet', 3], ['student', 1.2], ['senior', 2.2], ['party', 2], ['late', 2], ['handy', 1.8], ['expat', 1.6]]);
-  const last = pick(state, LAST);
+  const last = pick(state, LAST), who = chance(state, 0.5) ? 'f' : 'm';
   return {
-    trait: key, name: com ? `${{ bakery: 'Bäckerei', startup: 'Start-up', chain: 'Filiale', betting: 'Wettbüro', doctor: 'Ordination Dr.' }[key]} ${last}` : key === 'family' ? `Familie ${last}` : key === 'student' ? `WG ${last}` : `${pick(state, FIRST)} ${last}`,
-    job: com ? 'gewerblich' : key === 'student' ? 'Studium' : key === 'senior' ? 'in Pension' : pick(state, JOBS), portrait: Math.floor(rand(state) * 1e6),
+    trait: key, name: com ? `${{ bakery: 'Bäckerei', startup: 'Start-up', chain: 'Filiale', betting: 'Wettbüro', doctor: 'Ordination Dr.' }[key]} ${last}` : key === 'family' ? `Familie ${last}` : key === 'student' ? `WG ${last}` : `${pick(state, FIRST[who])} ${last}`,
+    job: com ? 'gewerblich' : key === 'student' ? 'Studium' : key === 'senior' ? 'in Pension' : pick(state, JOBS)[who === 'f' ? 0 : 1], portrait: Math.floor(rand(state) * 1e6),
   };
 }
 /** Mietpartei, die beim Kauf schon im Haus wohnt. */
@@ -74,13 +75,21 @@ export function advertise(state, p, on = true) {
 }
 
 /** Nachfrage nach Preis: Wer über Markt verlangt, wartet. Gedeckelte Altbaumieten sind entsprechend begehrt. */
-const priceAppeal = (state, p) => Math.exp((1 - askingRent(state, p) / Math.max(0.1, marketRent(state, p))) * 5);
-
-function applicantCount(state, p) {
-  const t = TYPES[p.type], demand = state.market.districts[p.district].demand * (isCommercial(p) ? state.market.commercial : 1);
-  const mean = t.fill * 4.6 * demand * priceAppeal(state, p) * (0.45 + p.condition / 110) * (0.75 + state.player.reputation / 200);
-  return clamp(Math.floor(mean + rand(state)), 0, 4);
+const overMarket = (state, p) => askingRent(state, p) / Math.max(0.1, marketRent(state, p)) - 1;
+const pull = (state, p) => TYPES[p.type].fill * state.market.districts[p.district].demand * (isCommercial(p) ? state.market.commercial : 1) * Math.exp(-overMarket(state, p) * 5) * (0.75 + state.player.reputation / 200);
+/** Erwartete Bewerbungen pro Monat (Einzelobjekt). */
+const applicantMean = (state, p) => pull(state, p) * 4.6 * (0.45 + p.condition / 110);
+/** Chance je freier Einheit und Monat, dass jemand einzieht (ganzes Haus). */
+const fillRate = (state, p) => clamp(pull(state, p) * (0.35 + p.condition / 105) * (state.player.team.manager ? 1.2 : 1) * (p.works?.kind === 'full' ? 0 : p.works ? 0.6 : 1), 0, 0.9);
+/** Chance je vermieteter Einheit und Monat, dass jemand auszieht. */
+const churnRate = (state, p) => (0.011 + Math.max(0, 50 - p.mood) * 0.0011) * (isCommercial(p) ? 1.6 - 0.6 * state.market.commercial : 1);
+/** Vorschau für die Oberfläche beim gewählten Mietniveau. */
+export function letting(state, p, level = p.rentLevel) {
+  const q = { ...p, rentLevel: level }, fill = fillRate(state, q), churn = churnRate(state, q);
+  return { over: overMarket(state, q), applicants: Math.min(4, applicantMean(state, q)), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
 }
+
+const applicantCount = (state, p) => clamp(Math.floor(applicantMean(state, p) + rand(state)), 0, 4);
 
 export function acceptTenant(state, p, applicantId) {
   const a = p.applicants.find((x) => x.id === applicantId);
@@ -126,7 +135,7 @@ export function stepTenants(state) {
       const market = marketRent(state, p), pressure = p.occupied ? p.rent / Math.min(market, rentCeiling(state, p)) - 1 : 0;
       const target = clamp(34 + p.condition * 0.42 - Math.max(0, pressure) * 120 + { low: -10, normal: 0, high: 8 }[p.upkeep] + (pl.team.manager ? 8 : 0) + (p.works ? -10 : 0) - p.defects.filter((d) => d.known).length * 5, 0, 100);
       p.mood = clamp(p.mood + (target - p.mood) * 0.12, 0, 100);
-      if (t.single) stepSingle(state, p, commercial); else stepMulti(state, p, commercial);
+      if (t.single) stepSingle(state, p, commercial); else stepMulti(state, p);
     }
     const rent = p.type === 'plot' || p.construction ? 0 : monthlyRent(state, p) * (1 - rentCut(p));
     let received = rent;
@@ -171,14 +180,12 @@ export function moveOut(state, p, reason) {
   notify(state, 'bad', `${reason}: ${p.address} steht leer.`, p.id);
 }
 
-function stepMulti(state, p, commercial) {
-  const demand = state.market.districts[p.district].demand * (commercial ? state.market.commercial : 1);
-  const churn = (0.011 + Math.max(0, 50 - p.mood) * 0.0011) * (commercial ? 1.6 - 0.6 * state.market.commercial : 1);
+function stepMulti(state, p) {
+  const churn = churnRate(state, p);
   let out = 0, inn = 0;
   for (let i = 0; i < p.occupied; i++) if (chance(state, churn)) out++;
   p.occupied -= out;
-  const works = p.works?.kind === 'full' ? 0 : p.works ? 0.6 : 1;
-  const fill = clamp(TYPES[p.type].fill * demand * priceAppeal(state, p) * (0.35 + p.condition / 105) * (0.75 + state.player.reputation / 200) * (state.player.team.manager ? 1.2 : 1) * works, 0, 0.9);
+  const fill = fillRate(state, p);
   const free = p.units - p.occupied;
   if (!p.dontRenew) for (let i = 0; i < free; i++) if (chance(state, fill)) inn++;
   if (inn) {

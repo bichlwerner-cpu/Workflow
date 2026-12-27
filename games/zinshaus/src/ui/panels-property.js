@@ -7,7 +7,7 @@ import { TYPES, MOTIVES, RIVALS, WORKS, BANKS, ZONING } from '../sim/constants.j
 import { num, dateLabel, monthsLabel } from '../sim/format.js';
 import { eur, eurShort, pct, eurSigned, rentM2, section, fact, facts, tabs, toggle, fold, avatar, keepFocus, facade, priceScale, askInfo, purchasePlan, potentials, letting, nextStep, stepBanner, rentIn, rentCut, contender, sizeLabel, about, heatWord, moodWord, moodTone, outsideWord, plural, IN_DISTRICT } from './panels-kit.js';
 
-const APPROACH_FEE = 400, APPROACH_PAUSE = 12; // wie approachOwner im Spielkern
+const { fee: APPROACH_FEE, pause: APPROACH_PAUSE } = sel.approach;
 const TIPS = {
   estimate: 'Was das Objekt nach deinem Wissen wert ist. Nach einer Besichtigung wird die Spanne enger, mit Gutachten sehr eng.',
   regulated: 'Haus von vor 1945: Hier gilt das Altbau-Mietrecht. Der Richtwert deckelt die Miete, ein besserer Zustand hebt die Obergrenze.',

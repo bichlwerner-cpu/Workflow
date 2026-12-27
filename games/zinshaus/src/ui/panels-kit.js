@@ -5,12 +5,9 @@ import { portrait, portraitFor } from './portrait.js';
 import { sel } from '../sim/game.js';
 import { WORKS, TYPES } from '../sim/constants.js';
 import { hash01 } from '../sim/rng.js';
-import * as format from '../sim/format.js';
+import { num, dateLabel, monthsLabel, eur, eurShort, pct } from '../sim/format.js';
 
-const { num, dateLabel, monthsLabel } = format;
-/** Beträge und Prozente mit geschütztem Leerzeichen, damit sie im Fließtext nicht zerreißen. Alle Fenster nehmen diese statt format.js. */
-const solid = (fn) => (...a) => fn(...a).replaceAll(' ', '\u00a0');
-export const eur = solid(format.eur), eurShort = solid(format.eurShort), eurSigned = solid(format.eurSigned), rentM2 = solid(format.rentM2), pct = solid(format.pct), pctSigned = solid(format.pctSigned);
+export { eur, eurShort, eurSigned, rentM2, pct, pctSigned } from '../sim/format.js';
 
 addIcons({
   pPin: 'M12 21s-6.500-6-6.500-11a6.500 6.500 0 0113 0c0 5-6.500 11-6.500 11zM12 12.500a2.500 2.500 0 100-5 2.500 2.500 0 000 5z',
@@ -109,15 +106,10 @@ export function potentials(state, p) {
   return Object.keys(WORKS).map((kind) => { const q = sel.worksQuote(state, view, kind); return { ...q, up: q.valueAfter - q.valueNow, more: q.rentAfter - q.rentNow, gain: q.valueAfter - q.valueNow - q.net }; })
     .filter((q) => !q.blocked.filter((b) => b !== 'Objekt ist vermietet').length && (q.gain > 0 || q.more > 1)).sort((a, b) => b.gain + b.more * 60 - (a.gain + a.more * 60));
 }
-/** Vermietungschance beim gewählten Mietniveau (gleiche Formeln wie tenants.js im Spielkern). over = Forderung über dem Markt. */
-export function letting(state, p, level = p.rentLevel) {
-  const t = TYPES[p.type], pl = state.player, shop = sel.isCommercial(p), over = sel.askingRent(state, { ...p, rentLevel: level }) / Math.max(0.1, sel.marketRent(state, p)) - 1;
-  const base = t.fill * state.market.districts[p.district].demand * (shop ? state.market.commercial : 1) * Math.exp(-over * 5) * (0.75 + pl.reputation / 200), works = p.works?.kind === 'full' ? 0 : p.works ? 0.6 : 1;
-  const fill = Math.min(0.9, base * (0.35 + p.condition / 105) * (pl.team.manager ? 1.2 : 1) * works), churn = (0.011 + Math.max(0, 50 - p.mood) * 0.0011) * (shop ? 1.6 - 0.6 * state.market.commercial : 1);
-  return { over, applicants: Math.min(4, base * 4.6 * (0.45 + p.condition / 110)), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
-}
+/** Vermietungschance beim gewählten Mietniveau. over = Forderung über dem Markt. */
+export const letting = sel.letting;
 /** Miete, die heute wirklich hereinkommt: Während Bauarbeiten im bewohnten Haus mindern die Mieter. */
-export const rentCut = (p) => (p.works && !TYPES[p.type].single ? WORKS[p.works.kind].rentCut ?? 0 : 0);
+export const rentCut = sel.rentCut;
 export const rentIn = (state, p) => sel.monthlyRent(state, p) * (1 - rentCut(p));
 /** Konkurrent, der erkennbar um dieses Inserat mitbietet. */
 export const contender = (state, l) => (l.rival && (l.rival.seen || l.talk || state.watch.includes(l.propertyId)) ? l.rival : null);

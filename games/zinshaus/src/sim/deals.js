@@ -122,6 +122,8 @@ function finishRound(state, listing, talk, result) {
 }
 
 /** Eigentümer eines nicht inserierten Hauses anfragen. */
+/** Eigentümer direkt anfragen: Kosten und Wartezeit in Monaten. */
+export const APPROACH = { fee: 400, pause: 12 };
 export function approachOwner(state, p) {
   const pl = state.player;
   if (pl.level < 2) return { ok: false, error: 'Eigentümer direkt anfragen geht ab Stufe 2.' };
@@ -129,9 +131,9 @@ export function approachOwner(state, p) {
   if (state.listings.some((l) => l.propertyId === p.id)) return { ok: false, error: 'Dieses Objekt ist bereits inseriert.' };
   if (state.auctions.some((a) => a.propertyId === p.id && a.status !== 'done')) return { ok: false, error: 'Das Objekt kommt demnächst unter den Hammer. Der Eigentümer darf nicht mehr verkaufen.' };
   if (p.works || p.construction) return { ok: false, error: 'Hier wird gerade gebaut. Frag nach der Fertigstellung.' };
-  if (state.month - p.approachedAt < 12) return { ok: false, error: 'Hier hast du erst kürzlich angefragt. Lass Gras darüber wachsen.' };
+  if (state.month - p.approachedAt < APPROACH.pause) return { ok: false, error: 'Hier hast du erst kürzlich angefragt. Lass Gras darüber wachsen.' };
   p.approachedAt = state.month;
-  book(state, 'fee', -400);
+  book(state, 'fee', -APPROACH.fee);
   const rival = state.rivals.find((r) => r.id === p.owner);
   const yes = chance(state, rival ? (rival.stress > 0.6 ? 0.8 : 0.22 + (rival.regard ?? 0) * 0.003) : 0.42 + pl.reputation * 0.003);
   if (!yes) return { ok: true, status: 'refused', text: rival ? `${rival.name}: „Unverkäuflich. Zumindest für Sie.“` : 'Der Eigentümer hat höflich abgelehnt.' };
@@ -253,14 +255,16 @@ const BUYERS = {
 export const isFresh = (state, p) => p.type === 'condo' && !p.occupied && !p.works && p.condition >= 85 && state.month - Math.max(p.lastWorks.full ?? -99, p.lastWorks.bath ?? -99) <= 15;
 /** Was Käufer derzeit im Schnitt bieten. */
 export const saleValue = (state, p) => valueOf(state, p, { known: false }) * (isFresh(state, p) ? 1.07 : 1);
+/** Chance pro Monat, dass zu diesem Preis jemand bietet. */
+export function saleChance(state, p, ask, value = saleValue(state, p)) {
+  const demand = state.market.districts[p.district].demand * (1 + state.market.sentiment * 0.35), size = value > 3e6 ? 0.7 : value > 1e6 ? 0.85 : 1;
+  return clamp(0.62 * demand * size * Math.exp(-Math.max(0, ask / value - 0.97) * 9) + (state.player.team.broker ? 0.18 : 0), 0.01, 0.95);
+}
 export function stepSales(state) {
   for (const p of Object.values(state.properties)) {
     if (p.owner !== 'player' || !p.sale) continue;
     p.sale.offers = p.sale.offers.filter((o) => o.until >= state.month);
-    const v = saleValue(state, p), ratio = p.sale.ask / v;
-    const demand = state.market.districts[p.district].demand * (1 + state.market.sentiment * 0.35);
-    const size = v > 3e6 ? 0.7 : v > 1e6 ? 0.85 : 1;
-    const prob = clamp(0.62 * demand * size * Math.exp(-Math.max(0, ratio - 0.97) * 9) + (state.player.team.broker ? 0.18 : 0), 0.01, 0.95);
+    const v = saleValue(state, p), prob = saleChance(state, p, p.sale.ask, v);
     if (p.sale.offers.length < 3 && chance(state, prob)) {
       const price = round(Math.min(p.sale.ask * (chance(state, 0.12 + state.market.sentiment * 0.1) ? range(state, 1, 1.04) : 1), v * range(state, 0.93, 1.07) * (1 + state.market.sentiment * 0.03)), 1000);
       p.sale.offers.push({ id: `O${++state.serial}`, buyer: pick(state, v > 1e6 ? BUYERS.large : BUYERS.small), price, until: state.month + 2 });

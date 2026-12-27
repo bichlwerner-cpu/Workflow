@@ -10,11 +10,6 @@ import { TERMS, facts, field, figure, firstChoice, gone, head, keyed, lines, liv
 /** Marktwert, wie ihn Käufer sehen: ohne Mängel, von denen noch niemand weiß. */
 const marketValue = (app, p) => app.sel.valueOf(app.state, p, { known: false });
 
-/** Wahrscheinlichkeit für ein Angebot pro Monat; gleiche Formel wie stepSales im Spielkern. */
-function offerChance(state, p, ask, value) {
-  const ratio = ask / value, demand = state.market.districts[p.district].demand * (1 + state.market.sentiment * 0.35), size = value > 3e6 ? 0.7 : value > 1e6 ? 0.85 : 1;
-  return clamp(0.62 * demand * size * Math.exp(-Math.max(0, ratio - 0.97) * 9) + (state.player.team.broker ? 0.18 : 0), 0.01, 0.95);
-}
 const chanceWord = (c) => (c > 0.6 ? ['sehr gut', 'good'] : c > 0.4 ? ['gut', 'good'] : c > 0.22 ? ['mittel', null] : c > 0.09 ? ['gering', 'bad'] : ['fast keine', 'bad']);
 const waitWord = (c) => { const n = 1 / c; return n < 1.6 ? 'meist im ersten Monat' : n < 2.6 ? 'in etwa zwei Monaten' : n < 12 ? `in etwa ${Math.round(n)} Monaten` : 'in über einem Jahr, wenn überhaupt'; };
 
@@ -37,7 +32,7 @@ export const sell = {
     const taxOf = (q) => (q.taxGain ?? q.gain) * TAX_RATE, taxLine = (q) => (taxOf(q) > 0 ? ['Steuer auf den Gewinn', `bis zu ${eur(taxOf(q))}`, { tip: `${TERMS.tax} Fällig mit dem Jahresabschluss im Jänner.` }] : ['Steuer', taxOf(q) < 0 ? 'Verlust senkt sie' : 'keine', { tip: TERMS.tax }]);
 
     function draw() {
-      const q = sel.saleQuote(state, p, ask), c = offerChance(state, p, ask, value), [word, tone] = chanceWord(c);
+      const q = sel.saleQuote(state, p, ask), c = sel.saleChance(state, p, ask, value), [word, tone] = chanceWord(c);
       redraw(feel, figure('Aussicht auf Käufer', word, `Erstes Angebot ${waitWord(c)}`, { tone, tip: 'Hängt vom Preis, von der Nachfrage im Bezirk und von der Marktlage ab. Ein eigener Hausmakler hilft.' }), figure('Gegen den Marktwert', pctSigned(ask / value - 1), `Marktwert rund ${eurShort(value)}`),
         figure('Realistische Angebote', eurShort(Math.min(ask, value * 0.94)), ask > value * 0.94 ? `bis ${eurShort(Math.min(ask, value * 1.06))}` : 'mehr verlangst du nicht', { tip: 'Käufer rechnen selbst. Sie bieten rund um den Marktwert, selten mehr als deinen Preis.' }));
       redraw(left, h('h3', `Wenn du ${eur(ask)} bekommst`), lines([
