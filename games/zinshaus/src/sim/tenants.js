@@ -1,7 +1,7 @@
 /** Vermietung: Bewerber, Verträge, Fluktuation, Stimmung. */
 import { TYPES, WORKS, RENT_BRAKE } from './constants.js';
 import { rand, range, int, pick, chance, weighted, clamp } from './rng.js';
-import { askingRent, marketRent, rentCap, rentCeiling, monthlyRent, monthlyCosts } from './property.js';
+import { askingRent, valueOf, marketRent, rentCap, rentCeiling, monthlyRent, monthlyCosts } from './property.js';
 import { book, playerProperties } from './bank.js';
 import { notify } from './news.js';
 
@@ -22,25 +22,48 @@ const COMMERCIAL = {
   chain:   { name: 'Handelskette', pay: 1, wear: 0.9, stay: 1.4, offer: [0.9, 0.98], text: 'Zahlt sicher, verhandelt hart.' },
   betting: { name: 'Wettlokal', pay: 0.99, wear: 1.5, stay: 1, offer: [1.1, 1.2], text: 'Zahlt am meisten. Dein Ruf leidet.', rep: -6 },
   doctor:  { name: 'Ordination', pay: 1, wear: 0.8, stay: 1.8, offer: [0.96, 1.02], text: 'Bleibt meist bis zur Pension.' },
+  hotelgroup:  { name: 'Hotelkette', pay: 1, wear: 1, stay: 1.4, offer: [0.9, 0.98], text: 'In jedem Zimmer dasselbe Bild. Die Pacht kommt am Ersten.' },
+  hotelfamily: { name: 'Familienbetrieb', pay: 0.98, wear: 0.7, stay: 1.8, offer: [0.94, 1], text: 'Vierte Generation. Die Oma kontrolliert die Polster.' },
+  hostel:      { name: 'Hostel', pay: 0.95, wear: 1.7, stay: 0.9, offer: [1.02, 1.1], text: 'Volle Zimmer, volle Bar, müde Teppiche.' },
+  spa:         { name: 'Kurhotel', pay: 0.96, wear: 1.2, stay: 1.2, offer: [0.98, 1.05], text: 'Verspricht Ruhe und braucht sehr viel Warmwasser.' },
+  lawfirm:     { name: 'Kanzlei', pay: 1, wear: 0.6, stay: 1.5, offer: [0.95, 1], text: 'Liest den Mietvertrag wirklich. Zweimal.' },
+  agency:      { name: 'Werbeagentur', pay: 0.94, wear: 1.1, stay: 0.8, offer: [1.01, 1.08], text: 'Drei Tischtennistische, ein Auftrag.' },
+  freight:     { name: 'Spedition', pay: 0.98, wear: 1.4, stay: 1.2, offer: [0.96, 1.02], text: 'Pünktlich bei der Miete, laut ab fünf Uhr früh.' },
+  wholesale:   { name: 'Großhandel', pay: 0.99, wear: 1, stay: 1.5, offer: [0.93, 0.99], text: 'Lagert Fliesen, Servietten und Gleichmut.' },
+  brewery:     { name: 'Brauerei', pay: 0.95, wear: 1.3, stay: 1.3, offer: [0.98, 1.05], text: 'Riecht nach Malz. Die Nachbarschaft ist gespalten.' },
+  climbing:    { name: 'Kletterhalle', pay: 0.93, wear: 1.1, stay: 1.1, offer: [1.02, 1.1], text: 'Nutzt als einzige Pächterin die ganze Raumhöhe.' },
 };
-const FIRST = { f: ['Anna', 'Sophie', 'Ivana', 'Leyla', 'Katharina', 'Emma', 'Amira', 'Zeynep', 'Magdalena', 'Rosa', 'Nina', 'Petra', 'Selin'], m: ['Mehmet', 'Lukas', 'Franz', 'Georg', 'Dragan', 'Tobias', 'Helmut', 'David', 'Andrei', 'Felix', 'Marko', 'Karim', 'Paul'] };
-const LAST = ['Hofer', 'Yılmaz', 'Bauer', 'Kovač', 'Leitner', 'Schmid', 'Popescu', 'Eder', 'Fuchs', 'Demir', 'Wimmer', 'Nagy', 'Brunner', 'Petrović', 'Auer', 'Reiter', 'Haider', 'Kern', 'Lechner', 'Toth'];
+/** Wer sich für welches Gewerbeobjekt meldet: [Eigenschaft, Gewicht]. */
+const BUSINESS = {
+  shop: [['bakery', 3], ['startup', 2], ['chain', 2.5], ['betting', 1.6], ['doctor', 2]],
+  hotel: [['hotelgroup', 4], ['hotelfamily', 3], ['hostel', 1.6], ['spa', 1.6]],
+  office: [['lawfirm', 3], ['agency', 2], ['startup', 2], ['doctor', 1.5]],
+  hall: [['freight', 3], ['wholesale', 4], ['brewery', 1.5], ['climbing', 1.2], ['startup', 1]],
+};
+/** Name am Firmenschild: vor und nach dem Familiennamen. */
+const FIRM_NAMES = { bakery: ['Bäckerei'], startup: ['Start-up'], chain: ['Filiale'], betting: ['Wettbüro'], doctor: ['Ordination Dr.'], hotelgroup: ['Hotelgruppe'], hotelfamily: ['Familie', ', Hoteliers'], hostel: ['Hostel'], spa: ['Kurhotel'], lawfirm: ['Kanzlei'], agency: ['Agentur', ' & Laut'], freight: ['Spedition'], wholesale: ['Großhandel'], brewery: ['Brauerei'], climbing: ['Kletterhalle'] };
+const FIRST = { f: ['Anna', 'Sophie', 'Ivana', 'Leyla', 'Katharina', 'Emma', 'Amira', 'Zeynep', 'Magdalena', 'Rosa', 'Nina', 'Petra', 'Selin', 'Theresa', 'Milica', 'Johanna', 'Fatima', 'Eva', 'Gerlinde', 'Aylin', 'Barbara'], m: ['Mehmet', 'Lukas', 'Franz', 'Georg', 'Dragan', 'Tobias', 'Helmut', 'David', 'Andrei', 'Felix', 'Marko', 'Karim', 'Paul', 'Stefan', 'Emre', 'Johannes', 'Goran', 'Matthias', 'Rainer', 'Ahmed', 'Jakob'] };
+const LAST = ['Hofer', 'Yılmaz', 'Bauer', 'Kovač', 'Leitner', 'Schmid', 'Popescu', 'Eder', 'Fuchs', 'Demir', 'Wimmer', 'Nagy', 'Brunner', 'Petrović', 'Auer', 'Reiter', 'Haider', 'Kern', 'Lechner', 'Toth',
+  'Gruber', 'Şahin', 'Mayrhofer', 'Jovanović', 'Steiner', 'Horvath', 'Pichler', 'Kaya', 'Moser', 'Nowak', 'Winkler', 'Marinković', 'Schwarz', 'Dvořák', 'Fellner', 'Aydın', 'Wallner', 'Ibrahimović', 'Zauner', 'Kratochwil'];
 /** Beruf je Geschlecht: [weiblich, männlich] */
-const JOBS = [['Volksschullehrerin', 'Volksschullehrer'], ['Krankenpflegerin', 'Krankenpfleger'], ['Softwareentwicklerin', 'Softwareentwickler'], ['Straßenbahnfahrerin', 'Straßenbahnfahrer'], ['Köchin', 'Koch'], ['Buchhalterin', 'Buchhalter'], ['Geigerin', 'Geiger'], ['Elektrikerin', 'Elektriker'], ['Apothekerin', 'Apotheker'], ['Tischlerin', 'Tischler'], ['Grafikerin', 'Grafiker'], ['Zahnärztin', 'Zahnarzt'], ['Kellnerin', 'Kellner'], ['Beamtin', 'Beamter']];
+const JOBS = [['Volksschullehrerin', 'Volksschullehrer'], ['Krankenpflegerin', 'Krankenpfleger'], ['Softwareentwicklerin', 'Softwareentwickler'], ['Straßenbahnfahrerin', 'Straßenbahnfahrer'], ['Köchin', 'Koch'], ['Buchhalterin', 'Buchhalter'], ['Geigerin', 'Geiger'], ['Elektrikerin', 'Elektriker'], ['Apothekerin', 'Apotheker'], ['Tischlerin', 'Tischler'], ['Grafikerin', 'Grafiker'], ['Zahnärztin', 'Zahnarzt'], ['Kellnerin', 'Kellner'], ['Beamtin', 'Beamter'], ['Gärtnerin', 'Gärtner'], ['Hebamme', 'Rettungssanitäter'], ['Optikerin', 'Optiker'], ['Bibliothekarin', 'Bibliothekar'], ['Lokführerin', 'Lokführer'], ['Konditorin', 'Konditor']];
+/** Was drei Leute in einer WG eben studieren. */
+const STUDIES = ['Medizin, Jus und noch offen', 'Architektur, Philosophie, Tontechnik', 'Informatik und zweimal Kunstgeschichte', 'Lehramt, Lehramt und Meteorologie', 'Wirtschaft, Geige und Bodenkultur'];
 
 export const traitInfo = (key) => TRAITS[key] ?? COMMERCIAL[key] ?? TRAITS.quiet;
 export const isCommercial = (p) => ['shop', 'hall', 'office', 'hotel'].includes(p.type);
 
-/** Zieht Art und Namen einer Mietpartei, passend zur Größe. */
-function drawParty(state, p) {
-  const com = isCommercial(p);
+/** Zieht Art und Namen einer Mietpartei, passend zur Größe. others: Wer sich schon beworben hat; Art und Familienname sollen sich in einer Runde nicht wiederholen. */
+function drawParty(state, p, others = []) {
+  const com = isCommercial(p), traits = new Set(others.map((x) => x.trait));
+  const draw = (list) => { const left = list.filter(([k]) => !traits.has(k)); return weighted(state, left.length ? left : list); };
   const key = com
-    ? weighted(state, p.type === 'shop' ? [['bakery', 3], ['startup', 2], ['chain', 2.5], ['betting', 1.6], ['doctor', 2]] : [['startup', 2], ['chain', 5]])
-    : weighted(state, p.area > 75 ? [['family', 5], ['expat', 2], ['student', 3], ['quiet', 3], ['party', 1.5], ['late', 1.6], ['handy', 1.6]] : [['quiet', 3], ['student', 1.2], ['senior', 2.2], ['party', 2], ['late', 2], ['handy', 1.8], ['expat', 1.6]]);
-  const last = pick(state, LAST), who = chance(state, 0.5) ? 'f' : 'm';
+    ? draw(BUSINESS[p.type])
+    : draw(p.area > 75 ? [['family', 5], ['expat', 2], ['student', 3], ['quiet', 3], ['party', 1.5], ['late', 1.6], ['handy', 1.6]] : [['quiet', 3], ['student', 1.2], ['senior', 2.2], ['party', 2], ['late', 2], ['handy', 1.8], ['expat', 1.6]]);
+  const last = pick(state, LAST.filter((n) => !others.some((x) => x.name.includes(n)))), who = chance(state, 0.5) ? 'f' : 'm', job = pick(state, JOBS)[who === 'f' ? 0 : 1];
   return {
-    trait: key, name: com ? `${{ bakery: 'Bäckerei', startup: 'Start-up', chain: 'Filiale', betting: 'Wettbüro', doctor: 'Ordination Dr.' }[key]} ${last}` : key === 'family' ? `Familie ${last}` : key === 'student' ? `WG ${last}` : `${pick(state, FIRST[who])} ${last}`,
-    job: com ? 'gewerblich' : key === 'student' ? 'Studium' : key === 'senior' ? 'in Pension' : pick(state, JOBS)[who === 'f' ? 0 : 1], portrait: Math.floor(rand(state) * 1e6),
+    trait: key, name: com ? `${FIRM_NAMES[key][0]} ${last}${FIRM_NAMES[key][1] ?? ''}` : key === 'family' ? `Familie ${last}` : key === 'student' ? `WG ${last}` : `${pick(state, FIRST[who])} ${last}`,
+    job: com ? 'gewerblich' : key === 'student' ? pick(state, STUDIES) : key === 'senior' ? `früher ${job}` : job, portrait: Math.floor(rand(state) * 1e6),
   };
 }
 /** Mietpartei, die beim Kauf schon im Haus wohnt. */
@@ -50,7 +73,7 @@ export function sittingTenant(state, p) {
 }
 
 function createApplicant(state, p) {
-  const who = drawParty(state, p), t = traitInfo(who.trait);
+  const who = drawParty(state, p, p.applicants), t = traitInfo(who.trait);
   const rent = Math.min(askingRent(state, p) * range(state, ...t.offer), rentCap(state, p));
   return {
     id: `T${++state.serial}`, ...who, rent: +rent.toFixed(2),
@@ -107,11 +130,15 @@ export function acceptTenant(state, p, applicantId) {
   return { ok: true, text: `${a.name} zieht ein.` };
 }
 
+/** Anteil am Wertsprung durch den Leerstand, den die Mieter bei einer Ablöse verlangen. */
+const BUYOUT_SHARE = 0.4;
 /** Freiwilliger Auszug gegen Ablöse. Einzelobjekt: sofort leer; Haus: share der Mieter. */
 export function buyoutQuote(state, p, share = 1) {
   const units = TYPES[p.type].single ? p.occupied : Math.ceil(p.occupied * clamp(Number(share) || 1, 0.05, 1));
   const per = p.rent * (p.area / p.units) * (p.regulated ? 26 : 13) * (0.85 + p.mood / 250); // wer sich wohlfühlt, geht teurer
-  return { units, cost: Math.round((units * per) / 100) * 100 };
+  // Mieter lesen auch Zeitung: Wird das Haus leer mehr wert, wollen sie ihren Teil davon
+  const jump = units ? valueOf(state, { ...p, occupied: p.occupied - units, tenant: null }, { known: false }) - valueOf(state, p, { known: false }) : 0;
+  return { units, cost: Math.round((units * per + Math.max(0, jump) * BUYOUT_SHARE) / 100) * 100 };
 }
 export function buyout(state, p, share = 1) {
   const q = buyoutQuote(state, p, share);

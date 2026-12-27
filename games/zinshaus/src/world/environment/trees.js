@@ -44,9 +44,10 @@ function createShape() {
 function treeGeometry(def, detail, seed) {
   const s = createShape(), rng = makeRng(seed), leaf = rgb(def.leaf);
   if (def.trunk) { const [r, h, tone] = def.trunk, wood = rgb(tone); s.cone([0, -0.4, 0], [0, def.conifer ? h : h + 1.2, 0], r * 1.25, r * 0.7, detail ? 6 : 4, wood, [0, 0, 0, -1]);
-    if (!def.conifer) for (const b of def.balls.slice(0, detail ? 6 : 2)) s.cone([0, h * 0.75, 0], [b[0] * 1.15, b[1] + b[3] * 0.55, b[2] * 1.15], r * 0.5, r * 0.08, 3, wood, [0, 0, 0, -1]); }
+    if (!def.conifer) for (const b of def.balls.slice(0, detail ? 6 : 4)) s.cone([0, h * 0.75, 0], [b[0] * 1.15, b[1] + b[3] * 0.55, b[2] * 1.15], r * 0.5, r * 0.08, 3, wood, [0, 0, 0, -1]); }
   if (def.conifer) for (const [y, r, h] of def.tiers) { const seg = detail ? 9 : 6, c = leaf; s.cone([0, y, 0], [0, y + h, 0], r, 0.02, seg, c.map((x) => x * (0.72 + y * 0.045)), [0, y, 0, -2]); if (detail) s.cone([0, y, 0], [0, y + 0.5, 0], r, r * 0.3, seg, c.map((x) => x * 0.35), [0, y, 0, -2], true); }
-  else { const low = Math.min(...def.balls.map((b) => b[1] - b[3] * b[4])), top = Math.max(...def.balls.map((b) => b[1] + b[3] * b[4])); def.balls.slice(0, detail ? 9 : 4).forEach((b, i) => s.ball(b, detail && i === 0 ? 1 : 0, leaf, top, low, 0.15 + 0.7 * rng(), 0.16)); }
+  else { const low = Math.min(...def.balls.map((b) => b[1] - b[3] * b[4])), top = Math.max(...def.balls.map((b) => b[1] + b[3] * b[4])); def.balls.slice(0, detail ? 9 : 4).forEach((b, i) => s.ball(b, detail && i === 0 ? 1 : 0, leaf, top, low, i ? 0.24 + 0.22 * rng() : 0.2, 0.16)); } // erst die Mitte, dann knapp danach die übrigen: So hängt nie eine Kugel allein in der Luft
+
   return s.build();
 }
 function farGeometry(def, fine = 0) {

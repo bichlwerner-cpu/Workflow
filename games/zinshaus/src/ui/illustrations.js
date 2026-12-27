@@ -175,9 +175,11 @@ const BY_WORD = [
 const BY_CATEGORY = { house: 'house', tenant: 'tenant', market: 'market', city: 'city', office: 'office', rival: 'rival', season: 'autumn' };
 export const sceneFor = (category, id = '') => (id in SCENES ? id : BY_ID[id] ?? BY_WORD.find(([re]) => re.test(id))?.[1] ?? BY_CATEGORY[category] ?? 'house');
 
-export function illustration(category, id) {
+/** door: Beschriftung des Türschilds im Mieterbild, etwa „Top 7“. */
+export function illustration(category, id, door) {
   const el = s('svg', { viewBox: '0 0 640 220', preserveAspectRatio: 'xMidYMid slice', class: 'illustration', 'aria-hidden': 'true' });
   el.innerHTML = SCENES[sceneFor(category, id)]();
+  for (const t of door ? el.querySelectorAll('text') : []) if (t.textContent === 'Top 4') { t.textContent = door; if (door.length > 5) t.setAttribute('font-size', 19); }
   return el;
 }
 export const sceneNames = Object.keys(SCENES);

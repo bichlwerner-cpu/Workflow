@@ -107,7 +107,8 @@ export function createMaterials(env) {
       else if (kind == 15) { c *= mix(1.0, bond(wp, vec2(4.0, 4.0), 0.06, 0.05, px), 0.3) * (0.9 + 0.16 * big + 0.08 * mid); c *= 1.0 - 0.12 * smoothstep(0.66, 0.8, vn(wp * 0.45 + 9.0)); salt = 0.5; }
       else c *= 0.92 + 0.12 * mid;
       diffuseColor.rgb = c; vec3 swept = c;`,
-    after: `{ float track = kind <= 3 ? clamp(0.35 + 0.65 * step(d, vLane.w - 1.1) + (mid - 0.5) * 0.8, 0.0, 1.0) : clamp(0.6 + (mid - 0.5) * 1.6, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(swept * 0.72, vec3(0.62, 0.64, 0.68), 0.28), salt * track * uSnow); }`,
+    after: `{ float late = kind <= 3 || kind == 10 || kind == 15 ? 1.0 - smoothstep(0.55, 0.95, uSnow) : kind == 4 || kind == 5 || kind == 9 ? 1.0 - smoothstep(0.35, 0.8, uSnow) : 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, swept, late * smoothstep(0.0, 0.12, uSnow)); // Fahrbahn und Pflaster bleiben länger frei als Dach und Wiese
+      float track = kind <= 3 ? clamp(0.35 + 0.65 * step(d, vLane.w - 1.1) + (mid - 0.5) * 0.8, 0.0, 1.0) : clamp(0.6 + (mid - 0.5) * 1.6, 0.0, 1.0); diffuseColor.rgb = mix(diffuseColor.rgb, mix(swept * 0.72, vec3(0.62, 0.64, 0.68), 0.28), salt * track * uSnow); }`,
     rough: 'if (salt > 0.0) roughnessFactor = mix(roughnessFactor, 0.3 + 0.35 * mid, max(uRain * 0.85, uSnow * 0.25 * salt));',
     emissive: 'totalEmissiveRadiance += (diffuseColor.rgb + 0.03) * glowAt(wp) * uNight * 3.4;',
   });

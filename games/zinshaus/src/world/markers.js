@@ -1,6 +1,6 @@
 /**
  * Alles, was über den Häusern schwebt:
- *  - Emailschilder in fester Bildschirmgröße (Angebot, Versteigerung, Anfrage, Baustelle, eigener Verkauf), bei Gedränge zusammengefasst
+ *  - Emailschilder in fester Bildschirmgröße (Angebot, Versteigerung, Anfrage, Baustelle, eigener Verkauf, beobachtet), bei Gedränge zusammengefasst
  *  - Fahnen auf den Dächern (Spieler groß und blau-weiß, Konkurrenten klein in ihrer Farbe), aus der Ferne vergrößert
  *  - Bezirksnamen in der Fernsicht
  *  - kurze Effekte: Konfetti, Münzen, Staub, Feuerwerk (burst)
@@ -37,7 +37,10 @@ function drawAtlas() {
   const glyph = (name, color, { cx = 80, cy = 64, size = 66, width = 2.3 } = {}) => { c.save(); c.translate(cx - size / 2, cy - size / 2); c.scale(size / 24, size / 24); c.strokeStyle = color; c.lineWidth = width; c.lineCap = c.lineJoin = 'round'; c.stroke(new Path2D(LINES[name])); c.restore(); };
   const text = (t, color, px, y, x = 80) => { c.font = `800 ${px}px ${SIGN_FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = color; c.fillText(t, x, y); };
   const disc = (fill, rim, r = 58) => { shadow(true); c.fillStyle = fill; c.beginPath(); c.arc(80, 80, r, 0, 7); c.fill(); shadow(false); c.lineWidth = 5; c.strokeStyle = rim; c.beginPath(); c.arc(80, 80, r - 9, 0, 7); c.stroke(); };
+  const star = (x, y, r, fill) => { c.fillStyle = fill; c.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * 6.2832 - 1.5708, q = i % 2 ? r * 0.46 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.fill(); };
   cell('listing', () => { plate(ENAMEL, '#fff'); text('€', '#fff', 88, 68); });
+  cell('marked', () => { plate(ENAMEL, SUN); text('€', '#fff', 88, 68); shadow(true); star(126, 28, 27, '#fff'); shadow(false); star(126, 28, 21, SUN); }); // Angebot, das der Spieler beobachtet
+  cell('watch', () => { disc(ENAMEL, '#fff', 56); star(80, 82, 36, SUN); });
   cell('auction', () => { plate(BRICK, '#fff'); glyph('gavel', '#fff'); });
   cell('attention', () => { plate(SUN, INK, { round: 50, x: 22, y: 8, w: 116, h: 110 }); glyph('people', INK, { width: 2.6 }); });
   cell('construction', () => { plate('#fff', ENAMEL); glyph('crane', DEEP, { cy: 58, size: 62 }); });
@@ -47,6 +50,7 @@ function drawAtlas() {
   cell('buy', () => { disc(ENAMEL, '#fff'); glyph('key', '#fff', { cy: 80 }); });
   cell('sell', () => { disc(SUN, '#fff'); text('€', INK, 82, 84); });
   cell('done', () => { disc(COPPER, '#fff'); glyph('check', '#fff', { cy: 80, width: 3 }); });
+  cell('raze', () => { disc(BRICK, '#fff'); glyph('hammer', '#fff', { cy: 80, width: 2.8 }); });
   cell('level', () => { disc(SUN, INK); glyph('star', INK, { cy: 78 }); });
   for (let n = 2; n <= 10; n++) cell(`n${n}`, () => { shadow(true); c.fillStyle = '#fff'; c.beginPath(); c.arc(80, 80, 60, 0, 7); c.fill(); shadow(false); text(n > 9 ? '9+' : String(n), DEEP, n > 9 ? 74 : 92, 86); });
   return finish(canvas);
@@ -74,6 +78,9 @@ function createSigns(atlas) {
   return { mesh, box, info, view: m.uniforms.uView.value, set(i, x, y, size, alpha, progress, cell) { box.setXYZ(i, x, y, size); info.setXYZ(i, alpha, progress, cell); }, flush(n) { g.instanceCount = n; box.needsUpdate = info.needsUpdate = true; mesh.visible = n > 0; } };
 }
 
+const FLAG_OWN = 2.35, FLAG_RIVAL = 1.35;
+/** Höhe von Mast samt Tuch in Metern; aus der Ferne wächst die Fahne mit. */
+const flagHeight = (own, dist) => (own ? FLAG_OWN : FLAG_RIVAL) * Math.max(0.55, Math.pow(dist / (own ? 170 : 210), 0.8)) * 3.15;
 /** Wehende Fahnen auf Masten. */
 function createFlags(env) {
   const cloth = new THREE.PlaneGeometry(1, 1, 10, 3); cloth.translate(0.5, 0, 0);
@@ -83,7 +90,7 @@ function createFlags(env) {
   const pole = new THREE.InstancedBufferGeometry(), stick = new THREE.CylinderGeometry(0.5, 0.62, 1, 6); stick.translate(0, 0.5, 0);
   pole.index = stick.index; pole.attributes.position = stick.attributes.position; pole.setAttribute('aAt', at); pole.setAttribute('aTint', tint); pole.instanceCount = 0;
   // aAt.w = Grundgröße; aus der Ferne wächst die Fahne mit, damit sie lesbar bleibt
-  const SCALE = 'float dist = distance(cameraPosition, aAt.xyz); float s = aAt.w * max(0.55, pow(dist / (aTint.w > 0.5 ? 170.0 : 210.0), 0.8));';
+  const SCALE = 'float dist = distance(cameraPosition, aAt.xyz); float s = aAt.w * max(0.55, pow(dist / (aTint.w > 0.5 ? 170.0 : 210.0), 0.8));'; // gleiche Rechnung in flagHeight
   const uniforms = { uTime: env.uniforms.uTime, uNight: env.uniforms.uNight, uLight: { value: 1 } };
   const clothMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide, uniforms,
@@ -98,12 +105,14 @@ function createFlags(env) {
   });
   const poleMat = new THREE.ShaderMaterial({ uniforms, vertexShader: `attribute vec4 aAt, aTint; varying float vN; void main(){ ${SCALE} vN = position.x; vec3 w = aAt.xyz + vec3(position.x * 0.1, position.y * 3.2 - 0.15, position.z * 0.1) * s; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`, fragmentShader: 'uniform float uLight; varying float vN; void main(){ gl_FragColor = vec4(vec3(0.80, 0.76, 0.68) * (0.75 + vN * 0.5) * uLight, 1.0); }' });
   const group = new THREE.Group(), a = new THREE.Mesh(g, clothMat), b = new THREE.Mesh(pole, poleMat); a.frustumCulled = b.frustumCulled = false; group.add(a, b);
-  const color = new THREE.Color();
+  const color = new THREE.Color(); let shown = [];
   return {
     group, uniforms,
+    /** Masten folgen dem Dach: foot(id) liefert die aktuelle Höhe (Bau, Abriss, Kran weg). */
+    follow(foot) { let moved = false; shown.forEach((f, i) => { const y = foot(f.id); if (Math.abs(y - at.getY(i)) > 0.01) { at.setY(i, y); moved = true; } }); if (moved) at.needsUpdate = true; },
     fill(list) {
-      list.length = Math.min(list.length, MAX_FLAGS);
-      list.forEach((f, i) => { color.set(f.color); at.setXYZW(i, f.pos.x, f.pos.y, f.pos.z, f.own ? 2.35 : 1.35); tint.setXYZW(i, color.r, color.g, color.b, f.own ? 1 : 0); });
+      list.length = Math.min(list.length, MAX_FLAGS); shown = list;
+      list.forEach((f, i) => { color.set(f.color); at.setXYZW(i, f.pos.x, f.pos.y, f.pos.z, f.own ? FLAG_OWN : FLAG_RIVAL); tint.setXYZW(i, color.r, color.g, color.b, f.own ? 1 : 0); });
       g.instanceCount = pole.instanceCount = list.length; at.needsUpdate = tint.needsUpdate = true; group.visible = list.length > 0;
     },
   };
@@ -159,11 +168,11 @@ function createName(text) {
   return { sprite, w, h };
 }
 
-const PRIORITY = { attention: 5, auction: 4, sale: 3, construction: 2, works: 1.5, listing: 1 };
-const signOf = (v) => v.attention ? 'attention' : v.auction ? 'auction' : v.sale ? 'sale' : v.construction ? 'construction' : v.works && v.owner === 'player' ? 'works' : v.listed ? 'listing' : null;
+const PRIORITY = { attention: 5, auction: 4, sale: 3, construction: 2, works: 1.5, marked: 1.1, listing: 1, watch: 0.5 };
+const signOf = (v) => v.attention ? 'attention' : v.auction ? 'auction' : v.sale ? 'sale' : v.construction ? 'construction' : v.works && v.owner === 'player' ? 'works' : v.listed ? (v.watched ? 'marked' : 'listing') : v.watched && v.owner !== 'player' ? 'watch' : null;
 
-/** ctx: { env, plan, camera }, topOf(id) → THREE.Vector3 */
-export async function createMarkers({ env, plan, camera }, topOf) {
+/** ctx: { env, plan, camera }, topOf(id, out?) → THREE.Vector3 (Dachmitte), footOf(id) → Höhe, auf der ein Fahnenmast steht */
+export async function createMarkers({ env, plan, camera }, topOf, footOf) {
   await document.fonts?.load(`700 60px ${SIGN_FONT}`).catch(() => {});
   const signs = createSigns(drawAtlas()), flags = createFlags(env), sparks = createSparks(), group = new THREE.Group(), overlay = new THREE.Scene(), items = new Map(), pops = [], hits = [];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -176,12 +185,20 @@ export async function createMarkers({ env, plan, camera }, topOf) {
     return { ...name, pos: new THREE.Vector3(list.reduce((a, h) => a + h.center.x, 0) / n, list.reduce((a, h) => a + h.center.y, 0) / n + 26, list.reduce((a, h) => a + h.center.z, 0) / n) };
   });
   for (const n of names) { n.sprite.visible = false; overlay.add(n.sprite); }
-  let view = { w: 1, h: 1 }, selected = null, hovered = null, clusterAge = 1, time = 0;
+  let view = { w: 1, h: 1 }, selected = null, hovered = null, clusterAge = 1, time = 0, all = new Map(), namesOn = false, namesShare = 0;
   const p = new THREE.Vector3(), v3 = new THREE.Vector3();
+  /** Ankerpunkt eines Hauses samt Abstand für Schild oder Pfeil: über der Fahne, wo eine weht, sonst knapp über dem Dach. Jedes Bild neu, damit nichts in alter Höhe hängen bleibt. */
+  const anchor = new THREE.Vector3(), above = (id, view, gap) => { topOf(id, anchor); if (view?.ownerColor) anchor.y = Math.max(anchor.y + gap, footOf(id) + flagHeight(view.owner === 'player', anchor.distanceTo(camera.position)) + 0.6); else anchor.y += gap; return anchor; };
   const project = (pos, lift) => { p.copy(pos); p.y += lift; const depth = -v3.copy(p).applyMatrix4(camera.matrixWorldInverse).z; p.project(camera); return { x: (p.x + 1) * 0.5 * view.w, y: (1 - p.y) * 0.5 * view.h, depth, front: depth > 1 }; };
 
   const rand = (a, b) => a + Math.random() * (b - a), ball = (r) => { v3.set(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize().multiplyScalar(r); return v3; };
   const BURSTS = {
+    raze(o, r, house) { // Staub quillt rund um den Grundriss hervor, dann sinkt eine Wolke über die Fläche
+      const q = house?.corners ?? [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => ({ x: o.x + a * r, z: o.z + b * r })), high = Math.max(4, o.y - o.ground);
+      for (let i = 0; i < 72; i++) { const e = i % 4, t = rand(0, 1), a = q[e], b = q[(e + 1) % 4], x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, l = Math.hypot(x - o.x, z - o.z) || 1, s = rand(4, 11); sparks.add({ x, y: o.ground + rand(0.5, 3), z }, { x: ((x - o.x) / l) * s, y: rand(1.5, 6), z: ((z - o.z) / l) * s }, { at: rand(0, 1), drag: 1.5, color: ['#cfc2ab', '#bdb09a', '#dcd2c0'][i % 3], kind: 0, size: rand(6, 11), life: rand(1.8, 3.2) }); }
+      for (let i = 0; i < 40; i++) { const u = rand(0.1, 0.9), v = rand(0.1, 0.9), k = rand(0, 1), m = (a, b, t) => a + (b - a) * t, x = m(m(q[0].x, q[1].x, u), m(q[3].x, q[2].x, u), v), z = m(m(q[0].z, q[1].z, u), m(q[3].z, q[2].z, u), v); sparks.add({ x, y: o.ground + high * (1 - k) * 0.7 + 1.5, z }, { x: rand(-3, 3), y: rand(2, 6), z: rand(-3, 3) }, { at: 0.2 + k * 0.9, drag: 1.1, color: i % 2 ? '#c9bca6' : '#b3a792', kind: 0, size: rand(7, 13), life: rand(2, 3.4) }); }
+      for (let i = 0; i < 40; i++) { const a = rand(0, 6.283), s = rand(3, 9); sparks.add({ x: o.x + Math.cos(a) * r * 0.7, y: o.ground + high * rand(0.2, 0.9), z: o.z + Math.sin(a) * r * 0.7 }, { x: Math.cos(a) * s, y: rand(1, 9), z: Math.sin(a) * s }, { at: rand(0.05, 0.6), drag: 0.6, color: ['#a1654d', '#8f8a80', '#c8b48e'][i % 3], kind: 1, size: rand(0.6, 1.3), life: rand(0.8, 1.5), gravity: 20, spin: rand(4, 12) }); }
+    },
     buy(o, r) { for (let i = 0; i < 150; i++) { const a = rand(0, 6.283), s = rand(4, 15); sparks.add({ x: o.x + Math.cos(a) * r * 0.3, y: o.y + 1, z: o.z + Math.sin(a) * r * 0.3 }, { x: Math.cos(a) * s, y: rand(16, 34), z: Math.sin(a) * s }, { at: rand(0, 0.12), drag: 1.5, color: ['#2a63c8', '#ffffff', '#7fb0f5', '#ffffff', '#2a63c8', '#f4bd38'][i % 6], kind: 1, size: rand(0.9, 1.7), life: rand(2, 3.4), gravity: 5.5, spin: rand(4, 11) }); } },
     sell(o, r) { for (let i = 0; i < 70; i++) { const a = rand(0, 6.283), s = rand(2, 10); sparks.add({ x: o.x + Math.cos(a) * r * 0.2, y: o.y + 1, z: o.z + Math.sin(a) * r * 0.2 }, { x: Math.cos(a) * s, y: rand(18, 34), z: Math.sin(a) * s }, { at: rand(0, 0.35), drag: 0.7, color: i % 3 ? '#f7c13e' : '#ffe08a', kind: 2, size: rand(1.5, 2.3), life: rand(1.6, 2.4), gravity: 22, spin: rand(5, 10) }); } },
     done(o, r) {
@@ -204,7 +221,7 @@ export async function createMarkers({ env, plan, camera }, topOf) {
     const list = [...items.values()].filter((s) => s.on).sort((a, b) => (b.id === selected) - (a.id === selected) || PRIORITY[b.kind] - PRIORITY[a.kind] || (a.id < b.id ? -1 : 1)), kept = [], reach = dist > 330 ? 40 : 27;
     for (const s of list) {
       const host = s.id !== selected && kept.find((k) => Math.abs(k.sx - s.sx) < reach && Math.abs(k.sy - s.sy) < reach * (s.merged ? 1.15 : 1));
-      s.merged = !!host; s.count = 1; if (host) host.count++; else kept.push(s);
+      s.merged = !!host; s.count = 1; if (!host) kept.push(s); else if (s.kind !== 'watch' || host.kind === 'watch') host.count++; // ein Stern zählt nicht als weiteres Geschäft
     }
   };
 
@@ -215,44 +232,43 @@ export async function createMarkers({ env, plan, camera }, topOf) {
       const cloth = [];
       for (const v of views.values()) {
         const kind = signOf(v), old = items.get(v.id);
-        if (v.ownerColor) { const t = topOf(v.id); cloth.push({ pos: t, color: v.ownerColor, own: v.owner === 'player' }); }
+        if (v.ownerColor) { const t = topOf(v.id); t.y = footOf(v.id); cloth.push({ id: v.id, pos: t, color: v.ownerColor, own: v.owner === 'player' }); }
         if (!kind) { if (old) old.gone = true; continue; }
-        const top = topOf(v.id);
         const progress = kind === 'construction' ? v.construction.progress : kind === 'works' ? v.works.progress : -1;
-        if (old) { Object.assign(old, { kind, progress, gone: false, own: v.owner === 'player' }); old.pos.copy(top); } else items.set(v.id, { id: v.id, kind, progress, pos: top.clone(), alpha: 0, count: 1, own: v.owner === 'player', gone: false, merged: false, sx: 0, sy: 0, phase: hash01(v.id) * 6 });
+        if (old) Object.assign(old, { kind, progress, gone: false, view: v }); else items.set(v.id, { id: v.id, kind, progress, view: v, alpha: 0, count: 1, gone: false, merged: false, sx: 0, sy: 0, phase: hash01(v.id) * 6 });
       }
       for (const [id, s] of items) if (!views.has(id)) s.gone = true;
-      flags.fill(cloth); clusterAge = 1;
+      flags.fill(cloth); clusterAge = 1; all = views;
     },
     clear() { items.clear(); pops.length = 0; flags.fill([]); signs.flush(0); },
     select(id) { selected = id; clusterAge = 1; },
     hover(id) { hovered = id; },
     /** Haus unter einem Schild (CSS-Pixel) oder null */
     pick(x, y) { for (let i = hits.length - 1; i >= 0; i--) { const h = hits[i]; if (Math.abs(x - h.x) < h.size * 0.36 && y > h.y - h.size * 0.44 && y < h.y + h.size * 0.44) return h.id; } return null; },
-    burst(id, kind, houseTop, radius) {
+    burst(id, kind, houseTop, radius, house = null) {
       const at = houseTop ?? new THREE.Vector3(dome.x, 70, dome.z);
-      if (!reduced.matches) { BURSTS[kind]({ x: at.x, y: at.y, z: at.z, ground: plan.heightAt(at.x, at.z) }, radius); sparks.flush(); }
+      if (!reduced.matches) { BURSTS[kind]({ x: at.x, y: at.y, z: at.z, ground: plan.heightAt(at.x, at.z) }, radius, house); sparks.flush(); }
       if (houseTop) pops.push({ kind, pos: at.clone(), t: 0 });
     },
     resize(w, h) { view = { w, h }; signs.view.set(w, h); },
     setQuality() {},
     /** dist = Entfernung der Kamera vom Blickpunkt, light = Helligkeit der Umgebung 0..1, show = Spielmodus */
     update(dt, dist, light, show) {
-      time += dt; sparks.update(dt); flags.uniforms.uLight.value = light; sparks.uniforms.uLight.value = light;
+      time += dt; sparks.update(dt); flags.uniforms.uLight.value = light; sparks.uniforms.uLight.value = light; flags.follow(footOf);
       hits.length = 0;
       const draw = [], still = reduced.matches, zoom = 1 - smooth(300, 900, dist) * 0.34;
-      for (const s of items.values()) { const q = project(s.pos, s.own ? 9.5 : 4); s.sx = q.x; s.sy = q.y; s.depth = q.depth; s.on = q.front && q.x > -60 && q.y > -60 && q.x < view.w + 60 && q.y < view.h + 80; }
+      for (const s of items.values()) { const q = project(above(s.id, s.view, 4), 0); s.sx = q.x; s.sy = q.y; s.depth = q.depth; s.on = q.front && q.x > -60 && q.y > -60 && q.x < view.w + 60 && q.y < view.h + 80; }
       if ((clusterAge += dt) > 0.3) { clusterAge = 0; cluster(dist); }
       const step = still ? 1 : 1 - Math.exp(-dt * 9);
       for (const [id, s] of items) {
         s.alpha += ((show && !s.gone && !s.merged ? 1 : 0) - s.alpha) * step;
         if (s.gone && s.alpha < 0.02) { items.delete(id); continue; }
         if (!s.on || s.alpha < 0.01) continue;
-        const calm = s.kind === 'listing' || s.kind === 'works', focus = id === selected || id === hovered;
-        const size = (s.kind === 'attention' ? 62 : calm ? 50 : 57) * zoom * (focus ? 1.22 : 1) * (0.7 + 0.3 * s.alpha), hop = s.kind === 'attention' && !still ? Math.abs(Math.sin(time * 3 + s.phase)) * 7 : 0;
+        const calm = s.kind === 'listing' || s.kind === 'marked' || s.kind === 'works', focus = id === selected || id === hovered;
+        const size = (s.kind === 'attention' ? 62 : s.kind === 'watch' ? 32 : calm ? 50 : 57) * zoom * (focus ? 1.22 : 1) * (0.7 + 0.3 * s.alpha), hop = s.kind === 'attention' && !still ? Math.abs(Math.sin(time * 3 + s.phase)) * 7 : 0;
         draw.push({ id, x: s.sx, y: s.sy - size * 0.36 - hop, size, alpha: s.alpha * (calm && !focus ? 0.96 : 1), progress: s.progress, cell: CELLS[s.kind], depth: focus ? 0 : s.depth, count: s.count });
       }
-      if (show && selected && plan.houseById[selected] && !items.get(selected)?.on) { const q = project(topOf(selected), 2); if (q.front) draw.push({ id: selected, x: q.x, y: q.y - 20 - (still ? 0 : Math.sin(time * 3.2) * 5), size: 46, alpha: 1, progress: -1, cell: CELLS.select, depth: 0, count: 1 }); }
+      if (show && selected && plan.houseById[selected] && !items.get(selected)?.on) { const q = project(above(selected, all.get(selected), 2), 0); if (q.front) draw.push({ id: selected, x: q.x, y: q.y - 20 - (still ? 0 : Math.sin(time * 3.2) * 5), size: 46, alpha: 1, progress: -1, cell: CELLS.select, depth: 0, count: 1 }); }
       draw.sort((a, b) => b.depth - a.depth);
       let n = 0;
       for (const d of draw) {
@@ -265,7 +281,9 @@ export async function createMarkers({ env, plan, camera }, topOf) {
         const q = project(o.pos, 6), grow = Math.min(1, o.t * 5), size = 92 * (grow * (1.7 - 0.7 * grow)); if (q.front) signs.set(n++, q.x, q.y - 30 - smooth(0, 1, k) * 90, size, 1 - smooth(0.7, 1, k), -1, CELLS[o.kind]);
       }
       signs.flush(n);
-      const far = show ? smooth(500, 640, dist) : 0, unit = (2 * Math.tan((camera.fov * Math.PI) / 360)) / view.h; // Welteinheit je Pixel bei Abstand 1
+      // Bezirksnamen stehen ganz da oder gar nicht: Die Schwelle hat Spiel, das Ein- und Ausblenden läuft über die Zeit
+      namesOn = show && dist > (namesOn ? 500 : 535); namesShare += ((namesOn ? 1 : 0) - namesShare) * (still ? 1 : 1 - Math.exp(-dt * 6)); if (Math.abs(namesShare - (namesOn ? 1 : 0)) < 0.01) namesShare = namesOn ? 1 : 0;
+      const far = namesShare, unit = (2 * Math.tan((camera.fov * Math.PI) / 360)) / view.h; // Welteinheit je Pixel bei Abstand 1
       for (const o of names) { o.sprite.visible = far > 0.01; o.sprite.material.opacity = far * 0.96; const px = 30; o.sprite.scale.set((px * o.w / o.h) * unit * 1.35, px * unit * 1.35, 1); o.sprite.position.copy(o.pos); }
     },
   };

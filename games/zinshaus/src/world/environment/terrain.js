@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { makeRng } from '../../sim/rng.js';
 import { MARGIN, unit } from './layout.js';
+import { edgeFields } from './outskirts.js';
 import { fbm, noise2, smoothstep, TAU } from './kit.js';
 
 const STEPS = [60, 75, 90, 106, 122, 140, 160, 182, 206, 232, 262, 296, 336, 384, 440, 508, 590, 690, 810, 950, 1130, 1350, 1620, 1950, 2350, 2800, 3300];
@@ -86,9 +87,13 @@ function paintMap(size, layout, land) {
     const c = f > 0.02 ? [62, 82, 40] : [122, 152, 80]; img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255 * Math.max(f, f > 0.02 ? 0 : meadow);
   }
   mg.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.drawImage(mask, 0, 0, size, size);
+  // Riemenparzellen und Feldweg gleich hinter dem Stadtrand
+  const near = edgeFields(layout, land), between = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });
+  for (const { pts, tone, rows } of near.fields) { shape(pts); g.fillStyle = tone; g.fill(); g.strokeStyle = 'rgba(70,92,40,0.55)'; g.lineWidth = size / 2400; g.stroke(); g.lineWidth = size / 3600; g.strokeStyle = tone === '#8d7152' ? 'rgba(60,40,20,0.22)' : 'rgba(62,70,24,0.2)'; g.beginPath(); for (let t = 0.5; t < rows; t++) { const a = between(pts[0], pts[1], t / rows), b = between(pts[3], pts[2], t / rows); g.moveTo(px(a.x), px(a.z)); g.lineTo(px(b.x), px(b.z)); } g.stroke(); }
   // Fleckige Helligkeit, dann Straßen
   for (let i = 0; i < 700; i++) { const x = rng() * size, y = rng() * size, r = rng.range(0.004, 0.02) * size, a = g.createRadialGradient(x, y, 0, x, y, r); const v = rng.chance(0.5) ? '255,250,200' : '40,60,20'; a.addColorStop(0, `rgba(${v},0.07)`); a.addColorStop(1, `rgba(${v},0)`); g.fillStyle = a; g.fillRect(x - r, y - r, r * 2, r * 2); }
   const strip = (pts, w, style) => { const l = [], r = []; pts.forEach((p, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = unit({ x: b.x - a.x, z: b.z - a.z }), h = (w / 2) * (1 + Math.hypot(p.x, p.z) / 2600); l.push({ x: p.x - d.z * h, z: p.z + d.x * h }); r.unshift({ x: p.x + d.z * h, z: p.z - d.x * h }); }); shape([...l, ...r]); g.fillStyle = style; g.fill(); };
+  for (const p of near.paths) { strip(p, 5.5, 'rgba(142,164,96,0.85)'); strip(p, 3, '#b8a57c'); strip(p, 0.7, 'rgba(130,150,86,0.8)'); }
   for (const r of land.roads) { strip(r.points, r.width + 5, 'rgba(150,170,100,0.8)'); strip(r.points, r.width, '#6b6e72'); strip(r.points, 0.5, 'rgba(217,216,208,0.6)'); }
   for (const s of land.spots) { const a = g.createRadialGradient(px(s.x), px(s.z), 0, px(s.x), px(s.z), px(s.x + s.r) - px(s.x)); a.addColorStop(0, 'rgba(176,164,134,0.9)'); a.addColorStop(0.55, 'rgba(150,170,100,0.7)'); a.addColorStop(1, 'rgba(140,170,90,0)'); g.fillStyle = a; const r = px(s.x + s.r) - px(s.x); g.fillRect(px(s.x) - r, px(s.z) - r, r * 2, r * 2); }
   if (land.track) { strip(land.track, 9, 'rgba(140,150,100,0.9)'); strip(land.track, 6, '#857a6e'); }

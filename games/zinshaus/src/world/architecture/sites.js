@@ -1,9 +1,9 @@
 /** Unbebaute Gründe, Neubau-Baustellen in Phasen, Gerüste und Baustelleneinrichtung bei Sanierungen. */
 import { K } from './kinds.js';
-import { shiftFrame, offsetQuad, subQuad, inQuad, quadFrames, shade, FACE } from './geo.js';
+import { makeFrame, shiftFrame, offsetQuad, subQuad, inQuad, quadFrames, shade, FACE } from './geo.js';
 import { rail, SIDES, spot } from './parts.js';
 import { tarpRoof } from './roofs.js';
-import { isComposed, composition } from './neubau.js';
+import { isComposed, composition, towerShape } from './neubau.js';
 
 const rotOf = (F) => Math.atan2(F.tz, F.tx);
 function board(H, F, u, y, sign, { w = 3.2, h = 1.0, color = '#1d3f94', out = 0.1 } = {}) {
@@ -19,7 +19,7 @@ function hoarding(H, { solid = '#c8b48e', gate = true } = {}) {
 function mound(H, x, z, r, h, color, kind = K.DIRT, a = 60) { const { g } = H, k = H.r(310, Math.round(x)); g.set(kind, color, { a, seed: k * 255 }); g.lathe(x, z, [[r, -0.05], [r * 0.72, h * 0.55], [r * 0.3, h * 0.94], [0, h]], 9, k * 6, k * 6 + 6.2832); }
 
 export function plot(H) {
-  const { g } = H; H.levels = []; H.eave = 0; H.top = 5; const q = offsetQuad(H.q, -0.05); g.set(K.DIRT, '#8b7a5c', { a: 235, seed: H.seed & 255 }); g.cap(q, 0.03); hoarding(H);
+  const { g } = H; H.levels = []; H.eave = 0; H.top = 5; H.foot = 0; const q = offsetQuad(H.q, -0.05); g.set(K.DIRT, '#8b7a5c', { a: 235, seed: H.seed & 255 }); g.cap(q, 0.03); hoarding(H);
   const F = H.edges[H.main].F; board(H, F, F.L * 0.3, 2.3, 0, { w: 4.2, h: 1.25 });
   for (let i = 0; i < 3; i++) { const p = inQuad(H.q, 0.2 + 0.6 * H.r(311, i), 0.25 + 0.5 * H.r(312, i)); mound(H, p.x, p.z, 1.4 + H.r(313, i) * 1.5, 0.6 + H.r(314, i) * 0.8, i ? '#9a8566' : '#8a857b', K.DIRT, i ? 120 : 40); }
   g.level = 1; for (let i = 0; i < 22; i++) { const p = inQuad(H.q, 0.06 + 0.88 * H.r(315, i), 0.08 + 0.84 * H.r(316, i)), s = 0.35 + 0.7 * H.r(317, i); g.set(K.HEDGE, H.r(318, i) > 0.4 ? '#7d9a4a' : '#a39a52', { seed: i * 11 }); g.lathe(p.x, p.z, [[s * 0.5, 0], [s, s * 0.45], [s * 0.6, s * 1.05], [0, s * 1.3]], 6); }
@@ -32,7 +32,7 @@ function digger(H, x, z, rot, color = '#e0a11f') {
   const { g } = H, c = Math.cos(rot), s = Math.sin(rot), P = (a, y, b) => [x + c * a - s * b, y, z + s * a + c * b]; g.set(K.PLAIN, '#33302c'); for (const b of [-0.95, 0.95]) { const p = P(0, 0, b); g.block(p[0], 0, p[2], 3.2, 0.75, 0.5, rot); } g.set(K.METAL, color); let p = P(-0.4, 0, 0); g.block(p[0], 0.8, p[2], 2.6, 1.1, 2.1, rot); p = P(0.45, 0, 0.55); g.set(K.GLASSRAIL, '#9fb8c0'); g.block(p[0], 1.9, p[2], 1.2, 1.15, 1.0, rot); g.set(K.METAL, color); g.beam(P(0.7, 1.7, -0.3), P(3.2, 4.0, -0.3), 0.17); g.beam(P(3.2, 4.0, -0.3), P(5.0, 2.0, -0.3), 0.13); p = P(5.0, 0, -0.3); g.set(K.METAL, '#54504a'); g.block(p[0], 1.1, p[2], 0.8, 0.95, 1.0, rot);
 }
 /** Kranmast; der Ausleger ist eine eigene, drehbare Instanz (crane). */
-function mast(H, x, z, height) { const { g, c } = H, w = 1.5; c.level = 0; for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, F = { tx: Math.cos(a), tz: Math.sin(a), nx: -Math.sin(a), nz: Math.cos(a), L: w }; F.ox = x + F.nx * (w / 2) - F.tx * (w / 2); F.oz = z + F.nz * (w / 2) - F.tz * (w / 2); c.set(K.LATTICE, '#e0a11f', { a: w * 20, b: 200 }); c.panel(F, 0, w, 0, height, 0); } g.set(K.CONCRETE, '#aeaaa1'); g.block(x, -0.2, z, 3.4, 0.75, 3.4); H.moving = { x, y: height, z }; H.top = Math.max(H.top, height); }
+function mast(H, x, z, height) { const { g, c } = H, w = 1.5; c.level = 0; for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, F = { tx: Math.cos(a), tz: Math.sin(a), nx: -Math.sin(a), nz: Math.cos(a), L: w }; F.ox = x + F.nx * (w / 2) - F.tx * (w / 2); F.oz = z + F.nz * (w / 2) - F.tz * (w / 2); c.set(K.LATTICE, '#e0a11f', { a: w * 20, b: 200 }); c.panel(F, 0, w, 0, height, 0); } g.set(K.CONCRETE, '#aeaaa1'); g.block(x, -0.2, z, 3.4, 0.75, 3.4); H.moving = { x, y: height, z }; } // die Dachhöhe H.top bleibt die des Hauses
 /** Drehteil des Krans in eigenen Koordinaten (Drehachse im Ursprung). */
 export function craneTop(g, c) {
   g.set(K.METAL, '#e0a11f'); g.block(0, 0, 0, 1.9, 0.5, 1.9); g.set(K.GLASSRAIL, '#a9c0c6'); g.block(1.1, -1.4, 1.35, 1.3, 1.7, 1.1); g.set(K.METAL, '#e0a11f'); g.block(1.1, 0.3, 1.35, 1.4, 0.12, 1.2);
@@ -49,25 +49,48 @@ function skeleton(H, q, from, to, top = false) {
   if (!top) return; const y = H.levels[to].v + H.levels[to].h; g.set(K.WOOD, '#d8b25a', { a: 0 }); // Schalung, Bewehrung, Schutzgeländer
   for (let i = 0; i < 6; i++) { const p = inQuad(q, 0.12 + 0.15 * i, i % 2 ? 0.2 : 0.8); g.block(p.x, y, p.z, 1.6, 1.5, 0.12, i); } quadFrames(offsetQuad(q, 0.1)).forEach((S) => rail(H, S, 0, S.L, y, 1.05, 0, '#d9702b', K.RAILPLAIN)); g.level = 1; g.set(K.METAL, '#8a4a2c'); for (let a = 0; a <= nx; a++) for (const b of [0.04, 0.96]) { const p = inQuad(q, 0.03 + (0.94 * a) / nx, b); for (const d of [-0.12, 0.12]) g.beam([p.x + d, y, p.z], [p.x + d, y + 1.3, p.z + d], 0.02); } g.level = 0;
 }
+/** Rohbau des Wohnturms: runde, leicht verdrehte Decken auf eingerückten Stützen, rund um einen Betonkern. */
+function roundSkeleton(H, from, to, top) {
+  const { g } = H, { N, ring, plain } = towerShape(H), core = subQuad(H.q, 0.4, 0.6, 0.38, 0.62), deck = H.levels[to].v + H.levels[to].h;
+  for (let j = from; j <= to; j++) { const { v, h } = H.levels[j], y = v + h, slab = ring(j + 1, 0.05); g.set(K.CONCRETE, '#b7b4ac', { seed: j }); g.loop(slab, y - 0.3, y); g.cap(slab, y); g.ao = 0.55; g.cap(slab, y - 0.3, false); g.ao = 1;
+    const posts = plain(2.4); for (let i = 0; i < N; i += 2) { const p = posts[i]; g.block(p.x, v, p.z, 0.45, h - 0.3, 0.45, Math.atan2(p.z, p.x), SIDES | FACE.BACK); } g.set(K.CONCRETE, '#a5a29a'); g.volume(core, v, y, { top: false }); }
+  if (!top) return; const up = plain(2.4); g.set(K.CONCRETE, '#a5a29a'); g.volume(core, deck, deck + 2.2); g.set(K.WOOD, '#d8b25a', { a: 0 }); // der Kern eilt voraus; Schalung, Bewehrung, Schutzgeländer
+  for (let i = 1; i < N; i += 5) { const p = plain(4.2)[i]; g.block(p.x, deck, p.z, 1.6, 1.5, 0.12, i); }
+  H.c.set(K.RAILPLAIN, '#d9702b', { a: 40, b: 1.05 * 20 }); H.c.loop(ring(to + 1, 0.15), deck, deck + 1.05, deck); g.level = 1; g.set(K.METAL, '#8a4a2c'); for (let i = 0; i < N; i += 2) { const p = up[i]; for (const d of [-0.12, 0.12]) g.beam([p.x + d, deck, p.z], [p.x + d, deck + 1.3, p.z + d], 0.02); } g.level = 0;
+}
+/** Klettergerüst des Wohnturms: ein Ring aus Netzfeldern knapp vor den Decken, mit Laufstegen und Halterungen am Bau. */
+function ringScaffold(H, from, to) {
+  const { g } = H, { N, ring } = towerShape(H), out = ring((from + to) / 2, -0.95), wall = ring((from + to) / 2, 0.4), y0 = H.levels[from].v, y1 = H.levels[to].v + H.levels[to].h + 1, rows = Math.max(2, Math.round((y1 - y0) / 2)), rh = (y1 - y0) / rows;
+  for (let i = 0; i < N; i++) {
+    const F = makeFrame(out[(i + 1) % N].x, out[(i + 1) % N].z, out[i].x, out[i].z), L = F.L; g.set(K.METAL, '#9fa6aa'); g.box(F, -0.05, 0.05, y0 - 0.3, y1 + 0.2, -0.05, 0.05, SIDES | FACE.BACK);
+    g.set(K.WOOD, '#c79f63', { a: 1, seed: i * 9 }); for (let r = 0; r <= rows; r++) g.box(F, 0, L, y0 + r * rh - 0.08, y0 + r * rh, -0.9, -0.04, FACE.FRONT | FACE.TOP | FACE.BOTTOM | FACE.BACK);
+    g.level = 1; g.set(K.METAL, '#aab0b3'); for (let r = 1; r <= rows; r++) g.box(F, 0, L, y0 + r * rh - 1.05, y0 + r * rh - 1, -0.02, 0.03, FACE.FRONT | FACE.TOP); g.level = 0;
+    if (i % 4 === 0) { g.set(K.METAL, '#7d8489'); for (const j of [from, to]) { const y = H.levels[j].v - 0.15; g.beam([wall[i].x, y, wall[i].z], [out[i].x, y, out[i].z], 0.09); } }
+    if (H.r(335, i) < 0.72) { const cut = H.r(336, i) < 0.3 ? rh : 0; g.set(K.NET, '#3f8f5a', { seed: i * 7 }); g.wall(F, 0.03, L - 0.03, y0 + 0.05, y1 - cut, 0.06); }
+  }
+}
 /** Baukörper des Rohbaus je Stil: [[Viereck, höchstes Geschoß], …], passend zur späteren Fassade. */
 function massing(H) {
-  const f = H.floors; if (H.style === 'tower') return [[offsetQuad(H.q, -Math.min(H.edges[0].F.L, H.edges[1].F.L) * 0.17), f]]; if (H.style === 'office') return [[offsetQuad(H.q, -1.9), f]];
-  if (!isComposed(H)) return [[offsetQuad(H.q, H.edges.map((e) => (e.kind === 'party' ? -0.1 : -0.5))), f]]; const m = composition(H); return [[offsetQuad(m.bars[0], -0.5), f], [offsetQuad(m.bars[1], -0.5), f], [m.link, m.low]];
+  const f = H.floors; if (H.style === 'tower') return [[offsetQuad(H.q, -0.5), towerShape(H).podium]]; if (H.style === 'office') return [[offsetQuad(H.q, -1.9), f]];
+  if (!isComposed(H)) return [[offsetQuad(H.q, H.edges.map((e) => (e.kind === 'party' ? -0.1 : -0.5))), f]]; const m = composition(H); H.spot = m.spot; return [[offsetQuad(m.bars[0], -0.5), f], [offsetQuad(m.bars[1], -0.5), f], [m.link, m.low]];
 }
 /** Neubau: finish(H, floors) zeichnet die fertige Fassade für die unteren Geschoße. */
 export function construction(H, finish) {
   const { g } = H, t = H.view.construction.progress, floors = H.view.construction.floors, q = H.q, stage = constructionStage(H.view); H.top = 6;
   if (stage.phase === 'pit') {
-    H.levels = []; g.set(K.DIRT, '#8a7150', { a: 30, seed: H.seed & 255 }); g.cap(q, 0.03); const pq = subQuad(q, 0.14, 0.86, 0.22, 0.86), a = pq[3], b = pq[2], d = pq[0], w = Math.hypot(b.x - a.x, b.z - a.z), h = Math.hypot(d.x - a.x, d.z - a.z);
+    H.levels = []; H.foot = 0; g.set(K.DIRT, '#8a7150', { a: 30, seed: H.seed & 255 }); g.cap(q, 0.03); const pq = subQuad(q, 0.14, 0.86, 0.22, 0.86), a = pq[3], b = pq[2], d = pq[0], w = Math.hypot(b.x - a.x, b.z - a.z), h = Math.hypot(d.x - a.x, d.z - a.z);
     g.set(K.PIT, '#7a5c3c', { a: w, b: h, layer: 1 }); g.fan([[a.x, 0.06, a.z, 0, 0], [b.x, 0.06, b.z, Math.round(w), 0], [pq[1].x, 0.06, pq[1].z, Math.round(w), Math.round(h)], [d.x, 0.06, d.z, 0, Math.round(h)]], 0, 1, 0); g.set(K.METAL, '#7d7f80'); quadFrames(pq).forEach((F) => g.box(F, 0, F.L, -0.1, 0.55, -0.02, 0.16, 63));
     const m = inQuad(q, 0.9, 0.12), m2 = inQuad(q, 0.08, 0.7); mound(H, m.x, m.z, 2.4, 1.9, '#8a6a45', K.DIRT, 20); mound(H, m2.x, m2.z, 1.7, 1.3, '#94744c', K.DIRT, 20); const p = inQuad(q, 0.62, 0.13); digger(H, p.x, p.z, 2.4); siteHuts(H, q, 1); hoarding(H, { solid: '#e4e1d8' });
   } else {
-    if (stage.done > 0) { H.floors = stage.done; finish(H, stage.done); }
+    if (stage.done > 0) { H.floors = stage.done; finish(H, stage.done); } const crown = H.top;
     H.floors = floors; if (H.style === 'office') H.storeys(4.7, 3.55); else if (H.style === 'tower') H.storeys(4.8, 3.25); else H.storeys(3.9, 3.15);
     g.level = 0; H.c.level = 0; if (!stage.done) { g.set(K.CONCRETE, '#aaa79f'); g.cap(q, 0.05); quadFrames(q).forEach((F) => g.wall(F, 0, F.L, H.skirt, 0.05)); hoarding(H, { solid: '#e4e1d8' }); }
-    if (stage.raw > stage.done) for (const [m, limit] of massing(H)) if (Math.min(stage.raw, limit) > stage.done) skeleton(H, m, stage.done, Math.min(stage.raw, limit) - 1, stage.raw < limit); H.top = H.levels[Math.max(0, stage.raw - 1)].v + 4;
-    if (t < 0.9) { const tall = H.levels[floors - 1].v + H.levels[floors - 1].h + 9, inside = H.style === 'tower' || H.data.attached, p = inside ? inQuad(q, 0.5, 0.86) : g.at(H.edges[(H.main + 1) % 4].F, 3, 0, 2.2); inside ? mast(H, p.x, p.z, tall) : mast(H, p[0], p[2], tall); }
-    if (stage.done > 0 && stage.done < floors) scaffold(H, { from: Math.max(0, H.levels[stage.done - 1].v - 0.2), to: H.levels[Math.min(floors - 1, stage.done + 1)].v, net: 0.5, stand: true });
+    if (stage.raw > stage.done) for (const [m, limit] of massing(H)) if (Math.min(stage.raw, limit) > stage.done) skeleton(H, m, stage.done, Math.min(stage.raw, limit) - 1, stage.raw < limit);
+    const base = H.style === 'tower' ? towerShape(H).podium : floors; if (stage.raw > base && stage.raw > stage.done) roundSkeleton(H, Math.max(base, stage.done), stage.raw - 1, stage.raw < floors);
+    const deck = H.levels[stage.raw - 1]; H.top = stage.done < floors ? deck.v + deck.h : crown; // Oberkante der letzten Decke; der Kran zählt nicht mit
+    if (t < 0.9) { const tall = H.levels[floors - 1].v + H.levels[floors - 1].h + 9, round = H.style === 'tower', inside = round || H.data.attached, p = round ? inQuad(q, 0.93, 0.9) : inside ? inQuad(q, 0.5, 0.86) : g.at(H.edges[(H.main + 1) % 4].F, 3, 0, 2.2); inside ? mast(H, p.x, p.z, tall) : mast(H, p[0], p[2], tall); }
+    if (stage.done >= base && stage.done < floors) ringScaffold(H, Math.max(base, stage.done - 1), Math.min(stage.raw, stage.done + 1) - 1);
+    else if (stage.done > 0 && stage.done < floors) scaffold(H, { from: Math.max(0, H.levels[stage.done - 1].v - 0.2), to: H.levels[Math.min(floors - 1, stage.done + 1)].v, net: 0.5, stand: true });
   }
   const F = H.edges[H.main].F; if (!stage.done) board(H, F, Math.min(4, F.L * 0.3), 2.35, 3, { w: 4.4, h: 1.2, out: 0.35 });
 }

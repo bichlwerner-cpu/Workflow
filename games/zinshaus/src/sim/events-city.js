@@ -116,7 +116,7 @@ export const CITY_EVENTS = [
     ],
   },
   {
-    id: 'film-fans', title: 'Krimi-Touristen', category: 'city', weight: 0, when: (s, c) => c,
+    id: 'film-fans', title: 'Krimi-Touristen', category: 'city', weight: 0, when: (s, c) => (P(s, c).occupied ? c : null),
     text: (s, c) => `„Kren ermittelt“ ist ein Erfolg. Seither stehen täglich Leute ${where(P(s, c))} und suchen den Blutfleck. Die Mieter haben einen gemalt, damit Ruhe ist. Es ist keine Ruhe.`,
     choices: [
       { label: 'Führungen anbieten', detail: (s, c) => `bringt ${eur(bill(s, P(s, c), 3800, 1.5))}, das Haus stöhnt`, run(s, c) { gain(s, bill(s, P(s, c), 3800, 1.5), c.propertyId); mood(P(s, c), -9); rep(s, 2); return 'Samstags um elf und um drei. Der Blutfleck wird jede Woche nachgezogen.'; } },

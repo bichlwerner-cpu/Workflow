@@ -57,8 +57,8 @@ export function createProperty(state, house) {
 }
 
 export const isOwnedByPlayer = (p) => p.owner === 'player';
-/** Selbst Gebautes behält den Namen vom Bauplan (label). */
-export const typeName = (p) => p.label ?? TYPES[p.type].name;
+/** Selbst Gebautes behält den Namen vom Bauplan (label). Türme aus älteren Spielständen haben noch keinen. */
+export const typeName = (p) => p.label ?? (p.style === 'tower' && p.type !== 'plot' ? 'Wohnturm' : TYPES[p.type].name);
 export const styleName = (p) => (p.style === 'tower' ? 'Wohnturm' : STYLE_NAMES[p.style] ?? 'Neubau');
 export const energyLabel = (p) => ENERGY[clamp(Math.round(p.energy), 0, 6)];
 export const totalArea = (p) => p.area + p.atticArea;
@@ -91,7 +91,7 @@ export function monthlyRent(state, p) {
   if (p.type === 'plot' || p.construction) return 0;
   const base = p.rent * p.area * (p.occupied / p.units);
   // Dachgeschoß: freie Miete, folgt der Auslastung des Hauses
-  const attic = p.atticArea ? p.atticArea * marketRent(state, p) * 1.12 * (p.regulated ? 1.08 : 1) * Math.max(0.5, p.occupied / p.units) : 0;
+  const attic = p.atticArea ? p.atticArea * marketRent(state, p) * 1.12 * (p.regulated ? 1.08 : 1) * (p.occupied / p.units) : 0;
   return base + attic;
 }
 /** Mieteinnahmen bei Vollvermietung zur üblichen Miete. */
@@ -182,6 +182,8 @@ export function ageProperty(state, p) {
   const rate = { low: 0.3, normal: 0.13, high: 0.03 }[p.upkeep] * (p.condition > 80 ? 1.25 : 1) * (p.tenant?.wear ?? 1);
   p.condition = clamp(p.condition - rate, 8, 100);
   if (p.owner !== 'player') {
+    // Auch fremde Mieten ziehen jedes Jahr ein Stück Richtung Markt. Sonst wäre Entmieten nach zwanzig Jahren ein Geldautomat
+    if (state.month % 12 === 3) p.rent = +(p.rent + (rentCeiling(state, p) * 0.88 - p.rent) * 0.3).toFixed(2);
     // Auch andere sanieren: Je abgewohnter ein Haus, desto eher erbarmt sich jemand
     if (p.owner === 'private' && chance(state, 0.0004 + Math.max(0, 62 - p.condition) * 0.00016)) {
       p.condition = clamp(p.condition + range(state, 22, 55), 8, 95); p.energy = clamp(p.energy - int(state, 0, 2), 0, 6); p.visualFresh = 1;
@@ -210,4 +212,5 @@ export function clues(p) {
   return p.defects.filter((d) => !d.known && hash01(p.id + d.id) < 0.66).map((d) => DEFECTS[d.id].hint);
 }
 export const defectName = (d) => DEFECTS[d.id].name;
-export const worksName = (k) => WORKS[k]?.name ?? k;
+/** Name der Arbeiten. Ein Lokal hat keine Badewanne, daher je Objektart (names). */
+export const worksName = (k, p) => WORKS[k]?.names?.[p?.type] ?? WORKS[k]?.name ?? k;

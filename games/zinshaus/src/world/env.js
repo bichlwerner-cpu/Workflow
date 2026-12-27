@@ -55,11 +55,11 @@ export function createEnv() {
       // Führendes Licht: Die Sonne verglüht bis zur halben Dämmerung, danach zieht der Mond auf
       if (dark < 0.5) { dir(u.uSunDir.value, az * SOUTH_PULL, Math.max(MIN_LIGHT_ELEVATION, el)); u.uSunColor.value.copy(SUN_HIGH).lerp(SUN_LOW, Math.pow(low, 1.25)).multiplyScalar(1 - smooth(dark * 2)); }
       else { u.uSunDir.value.copy(MOON_DIR); u.uSunColor.value.copy(MOON).multiplyScalar(0.3 * smooth(dark * 2 - 1)); }
-      const winter = m >= 10.8 ? (m - 10.8) / 0.8 : m < 2 ? 1 : m < 2.9 ? 1 - (m - 2) / 0.9 : 0;
+      const winter = m >= 10.6 ? (m - 10.6) / 0.38 : m < 2.1 ? 1 : m < 2.6 ? 1 - (m - 2.1) / 0.5 : 0; // halb verschneit sieht nach nichts aus: kurze Übergänge, am Monatsersten ist alles weiß oder alles frei
       env.snow = u.uSnow.value = clamp(winter, 0, 1);
       u.uAutumn.value = clamp(m >= 8.4 && m < 11 ? (m - 8.4) / 1.2 : 0, 0, 1);
       u.uSpring.value = clamp(1 - Math.abs(m - 3.7) / 1.1, 0, 1);
-      env.leaf = clamp(m < 2.6 ? 0.12 : m < 4 ? 0.12 + (m - 2.6) * 0.65 : m < 10 ? 1 : 1 - (m - 10) * 0.55, 0.12, 1);
+      env.leaf = clamp(m < 2.45 ? 0.12 : m < 4 ? 0.12 + (m - 2.45) * 1.25 : m < 10 ? 1 : 1 - (m - 10) * 0.95, 0.12, 1); // die Partie beginnt im April: da ist schon Laub dran
     },
     tick(dt) { u.uTime.value += dt; },
   };
@@ -90,7 +90,8 @@ export function withSnow(material, env, { amount = 0.92, extend } = {}) {
         float snowNoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+vec2(1,1),vec2(127.1,311.7))))*43758.5453); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float up = smoothstep(0.35, 0.8, vWorldN.y); float n = snowNoise(vWorldP.xz*0.35)*0.6 + snowNoise(vWorldP.xz*1.7)*0.4;
-          float cover = up * smoothstep(1.0 - uSnow, 1.35 - uSnow, n + 0.35) * step(0.001, uSnow) * ${amount.toFixed(2)};
+          // überall eine dünne Zuckerschicht, dazu weich auslaufende Flecken, die zur geschlossenen Decke zusammenwachsen
+          float cover = up * max(smoothstep(0.0, 0.35, uSnow) * 0.42, smoothstep(1.0 - uSnow, 1.95 - uSnow * 1.6, n + 0.35)) * step(0.001, uSnow) * ${amount.toFixed(2)};
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.95, 0.99), cover);
           vec2 cp = (vWorldP.xz - vWorldP.y * vec2(0.4, 0.2)) * 0.0042 + uTime * vec2(0.012, 0.005);
           float shade = smoothstep(0.42, 0.72, snowNoise(cp) * 0.68 + snowNoise(cp * 2.7 + 7.3) * 0.32);

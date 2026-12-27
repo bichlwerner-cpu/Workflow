@@ -7,11 +7,12 @@ import { triggerEvent, stepEvents } from '../src/sim/events.js';
 import { EVENTS } from '../src/sim/events-content.js';
 import { announceAuction, auctionMaxBid } from '../src/sim/deals.js';
 import { stepRivals, handOver } from '../src/sim/rivals.js';
-import { taxableProfit } from '../src/sim/bank.js';
+import { taxableProfit, buyingCostRate } from '../src/sim/bank.js';
 import { valueOf, razeCost, typeName } from '../src/sim/property.js';
 import { stepMarket } from '../src/sim/market.js';
 import { stepTenants } from '../src/sim/tenants.js';
-import { DISTRICTS, WORKS } from '../src/sim/constants.js';
+import { ARGUMENTS, DISTRICTS, SCENARIOS, WORKS } from '../src/sim/constants.js';
+import { GOALS } from '../src/sim/goals.js';
 import { monthsDative } from '../src/sim/format.js';
 import { fillListings } from '../src/sim/market.js';
 import { BOTS, playGame } from './bots.mjs';
@@ -486,4 +487,233 @@ test('Texte: Fälle, Vorwörter und Namen', () => {
   const { p } = buy(s, listed(s, (x) => x.type === 'plot')), key = ['rowhouses', 'housing', 'office'].find((k) => !sel.buildQuote(s, p, k).blocked.length), q = sel.buildQuote(s, p, key);
   ok(act.build(s, { propertyId: p.id, building: key })); for (let i = 0; i < 60 && p.construction; i++) advanceMonth(s);
   assert.equal(typeName(p), q.name, 'heißt nach der Fertigstellung wie auf dem Bauplan');
+});
+
+/** Macht ein Haus zum eigenen, ohne den Umweg über den Notar. */
+const own = (s, p, over = {}) => Object.assign(p, { owner: 'player', basis: Math.round(valueOf(s, p)), sale: null, works: null, applicants: [], advertised: false }, over);
+const lend = (s, p, share, over = {}) => { const balance = Math.round(valueOf(s, p, { known: false }) * share), l = { id: s.nextId = (s.nextId ?? 9000) + 1, propertyId: p.id, bankId: 'hypo', type: 'annuity', kind: 'variable', margin: 0.012, balance, principal: balance, payment: balance * 0.005, left: 300, since: s.month, ...over }; s.player.loans.push(l); return l; };
+/** Hört den Text einer Meldung aus dem laufenden Monat. */
+const said = (s, re) => s.notices.some((n) => re.test(n.text));
+
+test('Konkurs erst, wenn nichts Verwertbares mehr da ist, auch bei hoher Belehnung', () => {
+  for (const phase of ['stable', 'crisis']) {
+    const s = sandbox(7), list = Object.values(s.properties).filter((p) => p.type === 'condo').slice(0, 3);
+    s.player.salary = 0; for (const p of list) { own(s, p); lend(s, p, 0.74); }
+    s.market.phase = phase; s.player.cash = -sel.overdraftLimit(s) - 5000; const before = s.player.cash;
+    run(s, 2); assert.ok(!s.over && list.every((p) => p.owner === 'player'), 'die Frist läuft noch');
+    s.market.phase = phase; run(s, 1);
+    assert.ok(list.some((p) => p.owner === 'private'), `${phase}: die Bank verkauft, statt zuzusperren`);
+    assert.ok(s.player.cash > before, 'das Konto steht danach besser da');
+    if (s.over) assert.equal(s.over.forced, list.filter((p) => p.owner === 'private').length);
+  }
+  // Nichts zu holen: Konkurs ohne Notverkauf
+  const t = sandbox(7), p = own(t, Object.values(t.properties).find((x) => x.type === 'condo')); lend(t, p, 0.97); t.player.salary = 0; t.player.cash = -200_000;
+  run(t, 3); assert.equal(t.over?.type, 'bankrupt'); assert.equal(t.over.forced, 0); assert.equal(p.owner, 'player');
+});
+
+test('Notverkauf: reicht eine Wohnung, bleibt das Zinshaus', () => {
+  for (let seed = 1; seed <= 12; seed++) for (const share of [0, 0.3]) {
+    const s = sandbox(seed), all = Object.values(s.properties).filter((p) => p.owner === 'private' && !p.works), big = all.filter((p) => p.type === 'tenement').sort((a, b) => valueOf(s, a) - valueOf(s, b))[0];
+    const flats = all.filter((p) => p.type === 'condo' && valueOf(s, p) > 320_000).slice(0, 2); for (const p of [big, ...flats]) own(s, p, { defects: [] }); for (const p of flats) if (share) lend(s, p, share);
+    s.player.missed = 2; s.player.cash = -sel.overdraftLimit(s) - 20_000; advanceMonth(s);
+    assert.equal(big.owner, 'player', `Startwert ${seed}`); assert.equal(flats.filter((p) => p.owner !== 'player').length, 1); assert.ok(s.player.cash >= 0 && !s.over);
+  }
+  // Zwei kleine Wohnungen sind immer noch billiger als ein Zinshaus
+  for (let seed = 1; seed <= 6; seed++) {
+    const s = sandbox(seed), all = Object.values(s.properties).filter((p) => p.owner === 'private' && !p.works), big = all.filter((p) => p.type === 'tenement').sort((a, b) => valueOf(s, a) - valueOf(s, b))[0];
+    const flats = all.filter((p) => p.type === 'condo' && valueOf(s, p) > 85_000 && valueOf(s, p) < 120_000).slice(0, 3); assert.equal(flats.length, 3); for (const p of [big, ...flats]) own(s, p, { defects: [] });
+    s.player.salary = 0; s.player.missed = 2; s.player.cash = -130_000; advanceMonth(s); assert.equal(big.owner, 'player', `Startwert ${seed}`); assert.equal(flats.filter((p) => p.owner !== 'player').length, 2); assert.ok(s.player.cash >= 0);
+  }
+  // Reicht keine Wohnung, geht das große Haus zuerst und die Wohnungen bleiben
+  const s = sandbox(3), all = Object.values(s.properties).filter((p) => p.owner === 'private' && !p.works), big = all.find((p) => p.type === 'tenement'), flats = all.filter((p) => p.type === 'condo').slice(0, 2); for (const p of [big, ...flats]) own(s, p, { defects: [] });
+  s.player.salary = 0; s.player.missed = 2; s.player.cash = -valueOf(s, big) * 0.7; advanceMonth(s); assert.equal(big.owner, 'private'); assert.ok(flats.every((p) => p.owner === 'player') && s.player.cash >= 0);
+});
+
+test('Kontorahmen: gekürzt wird nie mitten in einer Frist', () => {
+  const s = newGame({ seed: 5, scenario: 'selfmade' }); s.player.salary = 0;
+  const full = sel.overdraftLimit(s); let cutAt = null;
+  for (let i = 0; i < 9 && !s.over; i++) { const limit = sel.overdraftLimit(s); s.player.cash = -Math.round(full * 0.7); advanceMonth(s); if (cutAt == null) assert.equal(limit, full); if (s.player.cut && cutAt == null) cutAt = i; }
+  assert.equal(cutAt, 6, 'Ankündigung nach einem halben Jahr'); assert.ok(sel.overdraftLimit(s) < full); assert.ok(!s.over && s.player.missed === 2, 'danach gelten wieder drei Monate');
+  s.player.cash = -Math.round(full * 0.7); advanceMonth(s); assert.equal(s.over?.type, 'bankrupt');
+});
+
+test('Fremde Mieten gehen mit dem Markt, Ablöse und leer verkaufen ist kein Geschäft', () => {
+  const s = newGame({ seed: 2 }); run(s, 20 * 12);
+  const list = Object.values(s.properties).filter((p) => p.owner === 'private' && p.type !== 'plot' && p.occupied && !p.construction);
+  const ratio = list.map((p) => (p.rent * p.area * (p.occupied / p.units)) / sel.potentialRent(s, p)).sort((a, b) => a - b)[list.length >> 1];
+  assert.ok(ratio > 0.7 && ratio < 1, `Miete zu Markt nach 20 Jahren: ${ratio.toFixed(2)}`);
+  const gains = list.map((p) => (valueOf(s, { ...p, occupied: 0, tenant: null }) - valueOf(s, p) - sel.buyoutQuote(s, p).cost) / valueOf(s, p));
+  assert.ok(gains.filter((g) => g > 0.05).length < list.length * 0.02, 'Ablöse bringt keinen Gewinn');
+  // Je mehr der Leerstand wert ist, desto teurer der Auszug
+  const p = list.find((x) => x.units === 1), cost = (rent) => sel.buyoutQuote(s, { ...p, rent }).cost; assert.ok(cost(p.rent * 0.3) > cost(p.rent) * 0.9);
+});
+
+test('Zeitung nennt den richtigen Versteigerungstermin', () => {
+  const MONTHS = ['Jänner', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+  let first = 0, broke = 0;
+  const check = (s, a) => { const p = s.properties[a.propertyId], n = s.news.find((x) => x.body.includes(p.address) || x.headline.includes(p.address)); if (!n) return false; assert.ok(`${n.headline} ${n.body}`.includes(MONTHS[a.month % 12]), `${n.headline} ${n.body} / Termin ${MONTHS[a.month % 12]}`); return true; };
+  for (let seed = 1; seed <= 12; seed++) {
+    const s = sandbox(seed); s.auctions = []; s.news = []; s.flags.auctioned = false;
+    for (let i = 0; i < 4 && !s.auctions.length; i++) advanceMonth(s);
+    if (s.auctions[0] && check(s, s.auctions[0])) first++;
+    const r = s.rivals.find((x) => !x.bankrupt && !x.taken); s.auctions = []; s.news = []; Object.assign(r, { cash: -1e9, stress: 1 }); s.market.phase = 'crisis'; stepRivals(s);
+    for (const a of s.auctions) if (check(s, a)) broke++;
+  }
+  assert.ok(first >= 8 && broke >= 8, `${first} erste Termine, ${broke} aus Insolvenzen geprüft`);
+});
+
+test('Barzahlung bindet nur, wenn sie angekommen ist', () => {
+  let yes = 0, no = 0;
+  for (let seed = 1; seed <= 6; seed++) { const s = sandbox(seed); s.player.cash = 5e8; for (const l of [...s.listings]) { act.openTalk(s, { listingId: l.id }); const r = act.argue(s, { listingId: l.id, argument: 'cash' }); assert.equal(!!l.talk.cashOnly, !!r.good); r.good ? yes++ : no++; } }
+  assert.ok(yes > 5 && no > 5);
+});
+
+test('Sinkt die Forderung unter das letzte Angebot, kann man zur tieferen annehmen', () => {
+  const s = sandbox(3); s.player.cash = 5e8; const l = listed(s, () => true); act.openTalk(s, { listingId: l.id });
+  const high = Math.round(l.talk.ask * 0.95); l.talk.offers.push(high); l.talk.ask = high - 4000; l.talk.reserve = high - 9000;
+  assert.equal(act.offer(s, { listingId: l.id, price: high - 6000 }).ok, false, 'zurückrudern geht weiterhin nicht');
+  const r = ok(act.offer(s, { listingId: l.id, price: l.talk.ask })); assert.equal(r.status, 'accepted'); assert.equal(r.price, high - 4000); assert.equal(r.deal.price, high - 4000);
+});
+
+test('Am Baugrund redet niemand von Haus und Hof, und jedes Motiv hat seinen eigenen Schlüssel', () => {
+  const lines = new Set();
+  for (let seed = 1; seed <= 30; seed++) { const s = sandbox(seed), l = s.listings.find((x) => s.properties[x.propertyId].type === 'plot') ?? s.listings[0], p = s.properties[l.propertyId], kind = p.type; if (kind !== 'plot') p.type = 'plot';
+    for (const motive of Object.keys(ARGUMENTS.fast.odds)) { delete l.talk; l.motive = motive; act.openTalk(s, { listingId: l.id }); const text = l.talk.log[0].text; lines.add(text); assert.doesNotMatch(text, /\bHof\b|Stiege|Türschnall|Schlüssel|Türstock|Vorhäng|zieh .* aus|Einheit/, text); } }
+  assert.ok(lines.size >= 7 * 5, `${lines.size} verschiedene Sprüche`);
+  const best = Object.keys(ARGUMENTS.fast.odds).map((m) => ['fast', 'personal', 'market'].sort((a, b) => ARGUMENTS[b].odds[m] * ARGUMENTS[b].drop[m] - ARGUMENTS[a].odds[m] * ARGUMENTS[a].drop[m])[0]);
+  assert.ok(best.filter((k) => k === 'fast').length <= 2 && new Set(best).size === 3, best.join());
+});
+
+test('Kein Dachausbau unter dem Flachdach, keine Miete aus leeren Dachwohnungen', () => {
+  const s = sandbox(4); s.player.level = 7; s.player.cash = 9e7;
+  const p = own(s, Object.values(s.properties).find((x) => x.type === 'plot')), key = ['housing', 'office', 'tower', 'rowhouses'].find((k) => !sel.buildQuote(s, p, k).blocked.length);
+  ok(act.build(s, { propertyId: p.id, building: key })); while (p.construction) advanceMonth(s);
+  for (const style of ['modern', 'tower', 'slab']) assert.ok(sel.worksQuote(s, { ...p, style }, 'attic').blocked.includes('Dach nicht geeignet'), style);
+  const old = own(s, Object.values(s.properties).find((x) => x.type === 'tenement'), { atticArea: 200 });
+  assert.equal(sel.monthlyRent(s, { ...old, occupied: 0 }), 0);
+  assert.ok(sel.monthlyRent(s, { ...old, occupied: old.units }) > sel.monthlyRent(s, { ...old, atticArea: 0, occupied: old.units }));
+});
+
+test('Ruhe von der Bank: mit einem Kredit gibt es keine Auswahl nach Größe', () => {
+  const s = sandbox(6), [p, q] = Object.values(s.properties).filter((x) => x.type === 'condo').map((x) => own(s, x)); lend(s, p, 0.5);
+  const one = sel.describeEvent(s, triggerEvent(s, 'bank-fix')); assert.ok(!one.choices.some((c) => /größten/.test(c.label))); assert.doesNotMatch(one.text, /Kredite/);
+  assert.equal(act.resolveEvent(s, { uid: one.uid, choice: 1 }).ok, false, 'die versteckte Auswahl geht auch über die Fassade nicht');
+  s.events.active = []; lend(s, q, 0.4); assert.ok(sel.describeEvent(s, triggerEvent(s, 'bank-fix')).choices.some((c) => /größten/.test(c.label)));
+  // Inzwischen getilgt: nichts zu fixieren, nichts zu gewinnen
+  const ev = s.events.active[0]; s.player.cash = 1e7; for (const l of [...s.player.loans]) ok(act.repay(s, { loanId: l.id, amount: l.balance }));
+  const none = sel.describeEvent(s, ev), credit = s.player.credit; assert.equal(none.choices.length, 1); assert.doesNotMatch(none.text, /kostet|Dein variabler/);
+  assert.equal(act.resolveEvent(s, { uid: ev.uid, choice: 0 }).ok, false); ok(act.resolveEvent(s, { uid: ev.uid, choice: none.choices[0].index })); assert.equal(s.player.credit, credit);
+});
+
+test('Wette mit Krall: leeres Kuvert und übernommene Firma', () => {
+  const play = (prep, ctx) => { const s = sandbox(8); s.player.cash = 1e6; prep?.(s); const ev = triggerEvent(s, 'krall-bet-result', EVENTS.find((e) => e.id === 'krall-bet-result').when(s, ctx)); return { s, ev, d: ev && sel.describeEvent(s, ev) }; };
+  for (const [mine, theirs] of [[1, 1e12], [1e12, 1]]) for (const c of [0, 1]) { const { s, ev, d } = play(null, { stake: 0, mine, theirs }), cash = s.player.cash; assert.ok(d); const r = ok(act.resolveEvent(s, { uid: ev.uid, choice: d.choices[c].index })); near(s.player.cash, cash); assert.doesNotMatch(r.text, /Zwanzigern|Kühlwagen/); }
+  const { s, ev, d } = play((x) => { const r = x.rivals.find((y) => y.id === 'krall'); r.bankrupt = true; r.taken = true; }, { stake: 5000, mine: 1e12, theirs: 1 }), cash = s.player.cash;
+  assert.match(d.text, /gehört Krall Capital inzwischen dir/); assert.equal(d.choices.length, 1);
+  ok(act.resolveEvent(s, { uid: ev.uid, choice: d.choices[0].index })); near(s.player.cash, cash);
+  // Übernommen, während die Abrechnung schon am Tisch liegt
+  const late = play(null, { stake: 100_000, mine: 1, theirs: 1e12 }), k = late.s.rivals.find((x) => x.id === 'krall'); late.s.player.cash = 1e10; late.s.player.level = 7; assert.ok(late.d.choices.some((c) => /Kuvert/.test(c.label)));
+  handOver(late.s, k, sel.takeoverQuote(late.s, k.id)); const now = sel.describeEvent(late.s, late.ev), money = late.s.player.cash; assert.match(now.text, /hinfällig/); assert.equal(now.choices.length, 1);
+  assert.equal(act.resolveEvent(late.s, { uid: late.ev.uid, choice: 2 }).ok, false); ok(act.resolveEvent(late.s, { uid: late.ev.uid, choice: now.choices[0].index })); near(late.s.player.cash, money);
+});
+
+test('Abgelehnte Müllverbrennung ist eine gute Nachricht, die eigene Kampagne wird erwähnt', () => {
+  let seen = 0;
+  for (let seed = 1; seed <= 20 && seen < 3; seed++) { const s = sandbox(seed), pr = s.market.projects.find((x) => x.id === 'incinerator');
+    for (let i = 0; i < 400 && !['rejected', 'building', 'done'].includes(pr.stage); i++) { pr.support = -0.45; s.news = []; stepMarket(s); s.month++; }
+    const n = s.news.find((x) => /abgelehnt/.test(x.headline) && /Müll/.test(x.headline)); if (!n) continue; seen++;
+    assert.match(n.body, /verschont/); assert.ok(n.body.includes(s.player.companyName)); assert.doesNotMatch(n.body, /zu teuer/); }
+  assert.ok(seen > 0);
+});
+
+test('Nach dem Abriss kommen keine Geschichten aus dem alten Haus', () => {
+  const s = sandbox(9); s.player.cash = 5e7; const p = own(s, Object.values(s.properties).find((x) => x.type === 'house'), { occupied: 0, tenant: null }), other = Object.values(s.properties).find((x) => x.id !== p.id);
+  s.events.queue.push({ id: 'film-fans', at: s.month + 2, ctx: { propertyId: p.id } }, { id: 'film-fans', at: s.month + 90, ctx: { propertyId: other.id } });
+  ok(act.demolish(s, { propertyId: p.id }));
+  assert.ok(!s.events.queue.some((e) => e.ctx?.propertyId === p.id) && s.events.queue.some((e) => e.ctx?.propertyId === other.id));
+});
+
+test('Notartipp: das Ergebnis nennt das Haus', () => {
+  const s = sandbox(3); s.player.cash = 5e7; const ev = offered(s, 'notary-tip'), id = ev.ctx.propertyId;
+  const r = ok(act.resolveEvent(s, { uid: ev.uid, choice: 0 })); assert.equal(r.propertyId, id); assert.equal(typeof r.text, 'string'); assert.ok(sel.listingFor(s, id));
+});
+
+test('Baukredit passt zum gebauten Projekt', () => {
+  const s = sandbox(4); s.player.level = 7; s.player.cash = 6e7; const plots = Object.values(s.properties).filter((x) => x.type === 'plot');
+  const pairs = plots.flatMap((p) => ['rowhouses', 'housing', 'office', 'tower'].map((k) => ({ p, k, q: sel.buildQuote(s, p, k) }))).filter((x) => !x.q.blocked.length);
+  const p = plots.find((x) => pairs.filter((y) => y.p === x).length > 1), list = pairs.filter((x) => x.p === p).sort((a, b) => a.q.cost - b.q.cost), small = list[0], big = list.at(-1); own(s, p);
+  const take = () => { const o = sel.loanOffers(s, { propertyId: p.id, purpose: 'build', price: big.q.cost }).find((x) => x.bankId === 'hypo'); ok(act.buildLoan(s, { propertyId: p.id, bankId: 'hypo', amount: Math.floor(o.max), cost: big.q.cost, years: 30 })); };
+  take(); const debt = () => sel.loanOf(s, p.id).reduce((a, l) => a + l.balance, 0), full = debt();
+  const poor = structuredClone(s); poor.player.cash = small.q.cost * 0.3; assert.equal(act.build(poor, { propertyId: p.id, building: small.k }).ok, false, 'ohne Geld kein kleineres Projekt');
+  const fair = structuredClone(s); ok(act.build(fair, { propertyId: p.id, building: big.k })); near(sel.loanOf(fair, p.id).reduce((a, l) => a + l.balance, 0), full);
+  ok(act.build(s, { propertyId: p.id, building: small.k })); assert.ok(debt() < full && debt() < small.q.cost + valueOf(s, p) * 0.6, `${debt()} auf ein Projekt um ${small.q.cost}`);
+});
+
+test('Bewerber: keine doppelten Namen oder Eigenschaften, Beruf nicht wie die Eigenschaft, eigene Pächter', () => {
+  const s = sandbox(5), traits = {};
+  for (const p of Object.values(s.properties).filter((x) => x.units === 1 && x.type !== 'plot').slice(0, 60)) { own(s, p, { occupied: 0, tenant: null, condition: 90 }); act.advertise(s, { propertyId: p.id });
+    for (const key of ['name', 'trait']) assert.equal(new Set(p.applicants.map((a) => a[key])).size, p.applicants.length, p.applicants.map((a) => a[key]).join());
+    for (const a of p.applicants) { (traits[p.type] ??= new Set()).add(a.trait); assert.notEqual(a.job?.toLowerCase(), sel.traitInfo(a.trait).name.toLowerCase()); assert.doesNotMatch(a.job ?? '', /^(in Pension|Studium)$/); } }
+  const hall = own(s, Object.values(s.properties).find((x) => x.type === 'hall' || x.type === 'office'), { units: 1, occupied: 0, tenant: null, condition: 90, area: 400 });
+  for (const type of ['hotel', 'hall']) { hall.type = type; const seen = new Set(); for (let i = 0; i < 25; i++) { hall.applicants = []; hall.advertised = false; act.advertise(s, { propertyId: hall.id }); hall.applicants.forEach((a) => seen.add(a.trait)); s.month++; } assert.ok(seen.size > 1 && !seen.has('chain') && !seen.has('bakery'), `${type}: ${[...seen]}`); }
+});
+
+test('Wortlaut: Lokal ohne Bad, Turm heißt Turm, Freies Spiel ohne falsche Zahl', () => {
+  const s = sandbox(5), shop = own(s, Object.values(s.properties).find((x) => x.type === 'shop')), flat = own(s, Object.values(s.properties).find((x) => x.type === 'condo'));
+  assert.match(sel.worksQuote(s, shop, 'bath').name, /^Sanitär & Verkaufsraum/); assert.match(sel.worksQuote(s, flat, 'bath').name, /^Bad & Küche/);
+  assert.equal(typeName({ type: 'apartments', style: 'tower', label: null }), 'Wohnturm'); assert.equal(sel.typeName({ type: 'apartments', label: 'Kleine Wohnanlage' }), 'Kleine Wohnanlage');
+  assert.doesNotMatch(SCENARIOS.sandbox.text, /Million/);
+  assert.match(GOALS.find((g) => g.id === 'positive').text, /ohne dein Gehalt/);
+});
+
+test('Ziele: Zwischenschritte, goalDone und alte Spielstände', () => {
+  const guides = GOALS.filter((g) => g.kind === 'guide').map((g) => g.id); for (const id of ['solid', 'haggle-five', 'court', 'helper']) assert.ok(guides.includes(id), id);
+  const s = newGame({ seed: 3 }); s.goals.done = Object.fromEntries(guides.filter((id) => id !== 'haggle-five').map((id) => [id, 1]));
+  assert.equal(sel.currentGoals(s)[0].id, 'haggle-five'); assert.equal(sel.goalDone(s), false);
+  s.player.stats.haggled5 = 1; assert.equal(sel.goalDone(s), true); assert.equal(s.goals.done['haggle-five'], undefined, 'gutgeschrieben wird erst zum Monatswechsel');
+  const cash = s.player.cash; advanceMonth(s); assert.ok(s.goals.done['haggle-five'] !== undefined && s.player.cash > cash);
+  // Versteigerungen erst, wenn es sie gibt
+  const young = newGame({ seed: 3 }); for (const g of guides) if (!['court', 'helper'].includes(g)) young.goals.done[g] = 1; assert.ok(!sel.currentGoals(young).some((g) => g.id === 'court')); young.player.level = 2; assert.equal(sel.currentGoals(young)[0].id, 'court');
+  // Alter Stand ohne die neuen Zähler: Fortgeschrittene bekommen die Schulbank nicht mehr vorgesetzt und keine Nachzahlung
+  const old = newGame({ seed: 3 }); run(old, 5); old.player.level = 4; delete old.goals.set; for (const k of ['haggled5', 'courts', 'solid', 'hired', 'refinanced']) delete old.player.stats[k];
+  const back = deserialize(serialize(old)); assert.ok(back.goals.done.court !== undefined); assert.equal(back.player.cash, old.player.cash); run(back, 3); checkInvariants(back, 'alter Spielstand');
+});
+
+test('Offene Nachschussforderungen und beobachtete Häuser', () => {
+  const s = sandbox(6); s.player.cash = 1e6; assert.deepEqual(sel.calls(s), []);
+  const p = own(s, Object.values(s.properties).find((x) => x.type === 'condo')), l = lend(s, p, 1.4);
+  for (let i = 0; i < 4 && !l.call; i++) advanceMonth(s);
+  const [c] = sel.calls(s); assert.deepEqual(Object.keys(c).sort(), ['amount', 'bank', 'loanId', 'month', 'propertyId']); assert.equal(c.loanId, l.id); assert.equal(c.propertyId, p.id); assert.ok(c.month > s.month && c.amount > 0 && c.amount <= l.balance);
+  const due = c.month, balance = l.balance; while (s.month < due) advanceMonth(s); assert.ok(l.balance <= balance - c.amount * 0.95, 'zum genannten Termin wird abgebucht');
+  const w = Object.values(s.properties).find((x) => x.owner === 'private'); s.watch = [w.id]; const view = sel.worldView(s); assert.equal(view.find((x) => x.id === w.id).watched, true); assert.equal(view.filter((x) => x.watched).length, 1);
+});
+
+test('Nachschuss: zwei Kredite auf einem Haus verlangen die Lücke nur einmal', () => {
+  for (const [a, b] of [['sparverein', 'blitz'], ['blitz', 'sparverein'], ['hypo', 'hypo']]) for (const [x, y] of [[0.55, 0.55], [0.08, 1.05], [1.05, 0.08]]) {
+    const s = sandbox(6), where = `${a} ${x} und ${b} ${y}`; s.player.cash = 5e6; const p = own(s, Object.values(s.properties).find((q) => q.type === 'tenement'), { defects: [] }); lend(s, p, x, { bankId: a }); lend(s, p, y, { bankId: b });
+    for (let i = 0; i < 4 && !sel.calls(s).length; i++) advanceMonth(s);
+    const debt = () => sel.loanOf(s, p.id).reduce((n, l) => n + l.balance, 0), sum = () => sel.calls(s).reduce((n, c) => n + c.amount, 0);
+    assert.ok(sum() > 0 && sum() < debt() * 1.06 - valueOf(s, p, { known: false }) * 0.94, `${where}: ${sum()} gefordert`);
+    let paid = 0; const asked = sum(); while (sel.calls(s).length) { const r = advanceMonth(s); for (const n of r.notices) if (/^Nachschuss an/.test(n.text)) paid += Number(n.text.match(/([\d.]+) vom Konto/)[1].replaceAll('.', '')); }
+    assert.ok(Math.abs(paid - asked) < asked * 0.15, `${where}: ${asked} angekündigt, ${paid} abgebucht`); assert.ok(!said(s, /verzichtet/), where);
+  }
+});
+
+test('Erste Versteigerung: mit vernünftigem Limit gewinnt man etwa jedes zweite Mal', () => {
+  const tally = [[0, 0], [0, 0]];
+  for (let seed = 1; seed <= 110; seed++) { const s = newGame({ seed }); s.player.level = 2; let k = 0;
+    for (let m = 0; m < 40 && k < 2; m++) { s.player.cash = Math.max(s.player.cash, 120_000); advanceMonth(s);
+      for (const a of s.auctions) { if (a.status === 'announced' && !a.registered) act.registerAuction(s, { auctionId: a.id }); if (a.status !== 'ready' || k > 1) continue;
+        ok(act.openAuction(s, { auctionId: a.id })); const limit = Math.max(a.minBid, Math.min(auctionMaxBid(s, a), sel.estimate(s, s.properties[a.propertyId]).mid / (1 + buyingCostRate(s, 'auction')))); finishAuction(s, a, limit); tally[k][0]++; if (a.result.winner === 'player') tally[k][1]++; k++; assert.ok(s.player.stats.courts >= 1, 'zählt fürs Ziel'); } } }
+  const [first, second] = tally.map(([n, w]) => w / n); assert.ok(first > 0.45 && first < 0.65 && second < first - 0.1, `erste ${first.toFixed(2)}, zweite ${second.toFixed(2)}`);
+});
+
+test('Zähler für die Zwischenziele laufen über echte Handlungen, Mängel melden sich ohne falschen Artikel', () => {
+  const s = sandbox(5); s.player.cash = 2e7; const { p } = buy(s, listed(s, (x) => x.type === 'condo' && x.condition < 45 && !x.occupied));
+  for (let i = 0; i < 6 && !s.player.stats.solid; i++) { const kind = ['bath', 'facade', 'heating', 'windows', 'electric', 'full'].find((k) => WORKS[k] && !sel.worksQuote(s, p, k).blocked.length); if (kind) ok(act.startWorks(s, { propertyId: p.id, kind, contractor: 'solid' })); for (let m = 0; m < 24 && p.works; m++) advanceMonth(s); }
+  assert.ok(s.player.stats.solid >= 1 && p.condition >= 52, `Zustand ${p.condition}`);
+  ok(act.hire(s, { role: 'manager' })); assert.equal(s.player.stats.hired, 1);
+  const o = sel.loanOffers(s, { propertyId: p.id, purpose: 'topup' }).find((x) => x.approved && x.max > 20_000); ok(act.topUp(s, { propertyId: p.id, bankId: o.bankId, amount: 20_000, rateKind: 'variable', years: 20 })); assert.equal(s.player.stats.refinanced, 1);
+  for (let i = 0; i < 400 && !said(s, /Böse Überraschung/); i++) { for (const x of sel.playerProperties(s)) x.condition = Math.min(x.condition, 40); advanceMonth(s); }
+  const bad = s.notices.find((n) => /Böse Überraschung/.test(n.text)); assert.match(bad?.text ?? 'nichts gemeldet', /^Böse Überraschung: [^:]+\. .+, Kosten rund/);
 });

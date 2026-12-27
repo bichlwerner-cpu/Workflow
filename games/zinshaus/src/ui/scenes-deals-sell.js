@@ -4,7 +4,7 @@ import { button, meter, note, segmented, slider, tag } from './components.js';
 import { BANKS, LOAN_FEE, TAX_RATE } from '../sim/constants.js';
 import { annuity } from '../sim/bank.js';
 import { eur, eurShort, eurSigned, monthsLabel, pct, pctSigned } from '../sim/format.js';
-import { TERMS, facts, field, figure, firstChoice, gone, head, keyed, lines, liveButton, loanPicker, moneyField, monthsDative, niceStep, redraw, snap, stamp, until } from './scenes-deals-common.js';
+import { LOAN_YEARS, TERMS, clampYears, facts, field, figure, firstChoice, gone, head, keyed, lines, liveButton, loanPicker, moneyField, monthsDative, niceStep, redraw, snap, stamp, until } from './scenes-deals-common.js';
 
 /** Marktwert, wie ihn Käufer sehen: ohne Mängel, von denen noch niemand weiß. */
 const marketValue = (app, p) => app.sel.valueOf(app.state, p, { known: false });
@@ -64,7 +64,7 @@ export const sell = {
       redraw(root, head('Verkauft', p, null), h('p', `${buyer[0].toUpperCase()}${buyer.slice(1)} zahlt ${eur(price)}.${debt ? ` Der Kredit über ${eur(debt)} ist abgelöst.` : ''}`),
         h('div.deal-sums', figure(q.payout < 0 ? 'Vom Konto' : 'Aufs Konto', eur(Math.abs(q.payout)), `Neuer Stand ${eur(state.player.cash)}`, { big: true }), figure(q.gain >= 0 ? 'Gewinn' : 'Verlust', eur(Math.abs(q.gain)), held ? `nach ${monthsDative(held)}` : 'noch im selben Monat', { tone: q.gain >= 0 ? 'good' : 'bad' }), stamp('Verkauft', q.gain >= 0 ? 'good' : '')),
         taxOf(q) > 0 ? h('p.muted', `Leg etwas zur Seite: Im Jänner können darauf bis zu ${eur(taxOf(q))} Steuer anfallen.`) : null, h('footer', keyed(button('Zurück zur Stadt', done), 'go')));
-      root.querySelector('[data-k=go]').focus({ preventScroll: true });
+      root.querySelector('[data-k=go]').focus({ preventScroll: true }); app.shield();
     }
     const footer = h('footer');
     function foot() { redraw(footer, p.sale ? keyed(button('Inserat zurückziehen', () => { if (app.act('unlist', { propertyId }).ok) { foot(); drawOffers(); draw(); } }, { kind: 'quiet' }), 'unlist') : null, go); }
@@ -106,7 +106,7 @@ export const loan = {
     }
     function topup() {
       const offers = sel.loanOffers(state, { propertyId, purpose: 'topup' }), choice = firstChoice(offers, { share: 0.5 }), go = liveButton(() => take(), { icon: 'bank', autofocus: true }), bar = h('div'), sums = h('div.deal-sums'), service = sel.monthlyDebtService(state), net = sel.netRent(state, p) - sel.loanOf(state, p.id).reduce((a, l) => a + l.payment, 0);
-      if (!choice.bankId) { const o = offers.find((x) => x.approved); if (o) Object.assign(choice, { bankId: o.bankId, amount: snap(o.max / 2, 1000), years: o.years[1] }); }
+      if (!choice.bankId) { const o = offers.find((x) => x.approved); if (o) Object.assign(choice, { bankId: o.bankId, amount: snap(o.max / 2, 1000), years: clampYears(o, LOAN_YEARS) }); }
       const picker = loanPicker({ offers, choice, onchange: numbers, columns: ['Bank', 'Leiht noch', 'Zinsen', 'Rate dafür'] });
       function numbers() {
         const amount = choice.bankId ? choice.amount : 0, t = picker.terms();

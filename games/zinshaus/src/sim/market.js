@@ -62,6 +62,16 @@ function applyBoost(state, project, share) {
   for (const [key, b] of Object.entries(def.side)) hit(key, b);
 }
 
+/** Warum der Gemeinderat Nein sagt. Eine schlechte Nachricht weniger ist eine gute, und wer dafür oder dagegen geworben hat, wird erwähnt. */
+function rejection(state, p, def) {
+  const you = state.player.companyName, own = p.support < 0 ? 'against' : p.support > 0 ? 'for' : null;
+  if (def.boost < 0) {
+    const relief = `${DISTRICTS[def.district].name} und Umgebung bleiben davon verschont, die Preise atmen auf.`;
+    return own === 'against' ? `Die Kampagne von ${you} hat gewirkt, die Bürgerinitiative feiert mit Freibier. ${relief}` : own === 'for' ? `Auch die Studie von ${you} hat niemanden überzeugt. ${relief}` : `Die Mehrheit im Gemeinderat will es nicht vor der Haustür haben. ${relief}`;
+  }
+  return own === 'against' ? `Die Mehrheit im Gemeinderat ist dagegen. ${you} war es schon vorher, und zwar laut.` : own === 'for' ? `Zu teuer, sagt die Mehrheit im Gemeinderat. Die Fürsprache von ${you} hat nicht gereicht.` : 'Die Mehrheit im Gemeinderat hält das Projekt für zu teuer.';
+}
+
 function stepProjects(state) {
   for (const p of state.market.projects) {
     const def = PROJECTS[p.id];
@@ -76,7 +86,7 @@ function stepProjects(state) {
         addNews(state, [`${def.name}: Gemeinderat sagt Ja`, `Baubeginn ist sofort, Fertigstellung in rund ${monthsDative(def.months)}.`, def.boost > 0 ? 'up' : 'down'], def.district);
       } else {
         p.stage = 'rejected'; applyBoost(state, p, -0.1);
-        addNews(state, [`${def.name}: abgelehnt`, 'Die Mehrheit im Gemeinderat hält das Projekt für zu teuer.', def.boost > 0 ? 'down' : 'up'], def.district);
+        addNews(state, [`${def.name}: abgelehnt`, rejection(state, p, def), def.boost > 0 ? 'down' : 'up'], def.district);
       }
     } else if (p.stage === 'building') {
       p.progress = Math.min(1, p.progress + 1 / def.months);
@@ -121,7 +131,7 @@ export function stepListings(state) {
     if (!l.private && state.month > l.since + 1 && chance(state, 0.22 - state.market.sentiment * 0.1)) {
       l.ask = Math.max(Math.round(l.ask * range(state, 0.94, 0.98) / 1000) * 1000, Math.round(l.reserve * 1.02 / 1000) * 1000);
       l.heat = +clamp(l.heat - 0.05, 0.02, 1).toFixed(2);
-      if (l.talk && !l.talk.over) l.talk.ask = Math.max(l.talk.reserve, Math.min(l.talk.ask, l.ask));
+      if (l.talk && !l.talk.over) l.talk.ask = Math.max(Math.ceil(l.talk.reserve), Math.min(l.talk.ask, l.ask));
     }
     return true;
   });

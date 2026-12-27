@@ -92,11 +92,11 @@
 .hud-log ul { max-height: min(380px, 50vh); padding-right: 8px; } .hud-log li + li { border-top: 1px solid #e2e8f2; }
 .hud-log li button { width: 100%; display: grid; grid-template-columns: auto 1fr auto; gap: 9px; padding: 8px 6px; font-size: 15px; line-height: 1.35; border-radius: 6px; } .hud-log li button:disabled { cursor: default; } .hud-log li button:not(:disabled):hover { background: var(--enamel-soft); } .hud-log small { white-space: nowrap; }
 /* Meldungen stehen über der Leiste */
-#ui #toasts { bottom: 82px; right: calc(var(--free-right) + 6px); width: min(360px, 100vw - var(--free-left) - var(--free-right) - 12px); flex-direction: column-reverse; } /* neueste oben, nie über einem Fenster */ #ui:has(.hud-log.on) #toasts { visibility: hidden; }
+#ui #toasts { bottom: var(--toast-bottom, 82px); right: calc(var(--free-right) + 6px); width: min(360px, 100vw - var(--free-left) - var(--free-right) - 12px); flex-direction: column-reverse; } /* neueste oben, nie über einem Fenster */ #ui:has(.hud-log.on) #toasts { visibility: hidden; }
 
 .hud-hover { position: absolute; left: 0; top: 0; z-index: 30; width: 268px; padding: 16px 17px 13px; pointer-events: none !important; opacity: 0; visibility: hidden; border-radius: 14px; } .hud-hover::after { inset: 4px; border-radius: 10px; }
 .hud-hover.on { opacity: 1; visibility: visible; transition: opacity .12s .08s; }
-.hud-hover p { font-size: 15px; margin-top: 7px; } .hud-hover .rows { font-size: 15px; margin-top: 4px; } .hud-hover .rows > div { padding: 3px 0; gap: 10px; } .hud-hover .rows dt { flex: none; } .hud-hover .rows dd { overflow: hidden; text-overflow: ellipsis; } .hud-hover p.small { font-size: 14px; margin-top: 6px; }
+.hud-hover p { font-size: 15px; margin-top: 7px; } .hud-hover .rows { font-size: 15px; margin-top: 4px; } .hud-hover .rows > div { padding: 3px 0; gap: 10px; } .hud-hover .rows dt { flex: none; } .hud-hover .rows dd { flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; } .hud-hover p.small { font-size: 14px; margin-top: 6px; }
 
 /* Schmale Fenster und zwei offene Seitenfenster */
 @container (max-width: 960px) { .hud-news { width: 200px; } }
@@ -156,6 +156,8 @@
 @media (max-width: 1240px) { #ui > .menu { --col: 270px; } .menu-settings li { grid-template-columns: minmax(0, 1fr) 316px; } .menu-new { gap: 20px; } .has-page .menu-sign { font-size: 70px; } }
 @media (max-height: 760px) { .menu-nav { gap: 6px; } .menu-nav button { font-size: 21px; padding-block: 8px 7px; } .menu-nav .primary { font-size: 26px; padding-block: 11px 9px; } .menu-page { padding-top: 20px; padding-bottom: 16px; } .menu-page h2 { margin-bottom: 8px; } .menu-new .stack { gap: 10px; } .menu-page-body > footer { margin-top: 8px; } .menu-scenarios { gap: 6px; } .menu-scenarios button { padding-block: 9px 10px; } .menu-slots li { min-height: 58px; padding: 6px 0; } .menu-text { margin-top: 12px; } .menu-text > div { gap: 6px; } .menu-settings li { padding: 8px 0; } }
 
-/* Offener Dialog: nur die jüngste Meldung, klein oben rechts, damit sie keinen Knopf verdeckt */
-#ui:has(.scene-wrap) #toasts { top: 14px; bottom: auto; right: 14px; width: 300px; } #ui:has(.scene-wrap) .toast:not(:last-child) { display: none; }
+/* Offener Dialog: nur die jüngste Meldung, klein und dort, wo sie keinen Knopf verdeckt (placeToasts in app.js) */
+#ui:has(.scene-wrap) #toasts { top: var(--say-y, 14px); bottom: auto; right: auto; left: var(--say-x, 14px); width: 300px; } #ui:has(.scene-wrap) .toast:not(:last-child) { display: none; }
 @media (max-width: 1240px) { #ui .toast:not(:last-child) { display: none; } }
+.hud-goal-state { display: flex; align-items: flex-start; gap: 7px; } .hud-goal-state .icon { flex: none; width: 20px; height: 20px; color: var(--enamel); } .hud-goal-state.good .icon { color: var(--copper); } .hud-goal-state b { color: var(--ink); }
+.key-star { display: grid; place-items: center; width: 22px; height: 22px; margin-inline: 2px !important; border-radius: 50%; background: var(--enamel); color: var(--sun); box-shadow: 0 0 0 1.5px #fff, 0 0 0 2.5px rgba(13, 28, 62, .35); } .key-star .icon { width: 15px; height: 15px; } .key-star .icon path { fill: currentColor; }

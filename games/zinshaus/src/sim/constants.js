@@ -79,7 +79,7 @@ export const DEFECTS = {
  */
 export const WORKS = {
   paint:      { name: 'Pinselsanierung', icon: 'brush', again: 60, cost: 85, dCond: 9, maxCond: 62, months: 1, mood: 2, text: 'Ausmalen, Böden schleifen, Armaturen tauschen. Billig, hilft nur bis zu einem gewissen Punkt.' },
-  bath:       { name: 'Bad & Küche erneuern', icon: 'bath', again: 144, rentCut: 0.06, cost: 370, dCond: 24, maxCond: 88, months: 3, vacant: true, mood: -4, text: 'Der sicherste Weg zu höherer Miete.' },
+  bath:       { name: 'Bad & Küche erneuern', names: { shop: 'Sanitär & Verkaufsraum erneuern', office: 'Sanitär & Teeküchen erneuern', hall: 'Sanitär & Hallentore erneuern', hotel: 'Bäder & Zimmer erneuern' }, icon: 'bath', again: 144, rentCut: 0.06, cost: 370, dCond: 24, maxCond: 88, months: 3, vacant: true, mood: -4, text: 'Der sicherste Weg zu höherer Miete.' },
   full:       { name: 'Kernsanierung', icon: 'hammer', again: 180, rentCut: 0.35, cost: 1000, dCond: 100, maxCond: 97, dEnergy: 2, months: 7, vacant: true, mood: -14, fixesDefects: true, text: 'Alles neu bis auf die Mauern. Behebt jeden Mangel.' },
   defects:    { name: 'Mängel beheben', icon: 'wrench', cost: 0, dCond: 3, maxCond: 90, months: 2, mood: 6, fixesDefects: true, text: 'Behebt alle bekannten Mängel.' },
   facade:     { name: 'Fassade & Stiegenhaus', icon: 'facade', again: 144, cost: 105, dCond: 11, maxCond: 92, months: 3, whole: true, mood: 3, text: 'Neuer Putz, neue Farbe. Sieht man bis zum Dom.' },
@@ -126,10 +126,10 @@ export const LEVELS = [
 ];
 
 export const MOTIVES = {
-  heirs:     { name: 'Erbengemeinschaft', ask: [0.98, 1.1], reserve: [0.86, 0.95], patience: [4, 6], weight: 3, text: 'Drei Geschwister, ein Haus, keine Lust auf Verwaltung.' },
+  heirs:     { name: 'Erbengemeinschaft', ask: [0.98, 1.1], reserve: [0.86, 0.95], patience: [4, 6], weight: 3, text: 'Drei Geschwister, ein Erbe, keine Lust auf Verwaltung.' },
   distress:  { name: 'Notverkauf', ask: [0.93, 1.04], reserve: [0.79, 0.9], patience: [3, 5], weight: 2, text: 'Braucht das Geld bis Monatsende.' },
   flipper:   { name: 'Spekulant', ask: [1.1, 1.28], reserve: [0.95, 1.05], patience: [3, 5], weight: 2, text: 'Hat billig gekauft und will schnell weiter.' },
-  sentimental: { name: 'Liebhaber', ask: [1.02, 1.16], reserve: [0.93, 1.03], patience: [4, 7], weight: 2.4, text: 'Hier ist die ganze Familie aufgewachsen.' },
+  sentimental: { name: 'Liebhaber', ask: [1.02, 1.16], reserve: [0.93, 1.03], patience: [4, 7], weight: 2.4, text: 'Hier steckt die halbe Familiengeschichte drin.' },
   developer: { name: 'Bauträger', ask: [1.04, 1.14], reserve: [0.94, 1.0], patience: [3, 5], weight: 1.4, text: 'Räumt sein Lager. Rechnet genau.' },
   bank:      { name: 'Bankverwertung', ask: [0.95, 1.04], reserve: [0.87, 0.94], patience: [3, 4], weight: 1.2, text: 'Will die Akte schließen, nicht plaudern.' },
   unwilling: { name: 'Nicht am Markt', ask: [1.22, 1.45], reserve: [1.08, 1.24], patience: [3, 5], weight: 0, text: 'Wollte eigentlich gar nicht verkaufen.' },
@@ -140,10 +140,10 @@ export const MOTIVES = {
  */
 export const ARGUMENTS = {
   defects:  { name: 'Mängel ansprechen', needs: 'defects', text: 'Legt das Gutachten auf den Tisch.', odds: { heirs: 0.75, distress: 0.8, flipper: 0.6, sentimental: 0.45, developer: 0.65, bank: 0.85, unwilling: 0.45 }, drop: { heirs: 1, distress: 1, flipper: 1, sentimental: 0.6, developer: 1, bank: 1.1, unwilling: 0.7 }, mood: { sentimental: -14, default: -4 } },
-  fast:     { name: 'Schnelle Abwicklung', text: 'Unterschrift noch diese Woche.', odds: { heirs: 0.72, distress: 0.85, flipper: 0.4, sentimental: 0.1, developer: 0.4, bank: 0.7, unwilling: 0.12 }, drop: { heirs: 0.05, distress: 0.065, flipper: 0.02, sentimental: 0, developer: 0.02, bank: 0.045, unwilling: 0 }, mood: { sentimental: -8, distress: 10, heirs: 8, default: 2 } },
+  fast:     { name: 'Schnelle Abwicklung', text: 'Unterschrift noch diese Woche.', odds: { heirs: 0.55, distress: 0.85, flipper: 0.4, sentimental: 0.1, developer: 0.4, bank: 0.55, unwilling: 0.12 }, drop: { heirs: 0.035, distress: 0.065, flipper: 0.02, sentimental: 0, developer: 0.025, bank: 0.035, unwilling: 0 }, mood: { sentimental: -8, distress: 10, heirs: 4, default: 2 } },
   cash:     { name: 'Barzahlung zusagen', needs: 'cash', text: 'Kein Finanzierungsvorbehalt. Du musst den Kauf dann ohne Kredit bezahlen.', odds: { heirs: 0.7, distress: 0.9, flipper: 0.75, sentimental: 0.4, developer: 0.7, bank: 0.85, unwilling: 0.65 }, drop: { heirs: 0.04, distress: 0.075, flipper: 0.05, sentimental: 0.015, developer: 0.045, bank: 0.06, unwilling: 0.05 }, mood: { default: 8 } },
-  personal: { name: 'Persönlich werden', text: 'Nach der Geschichte des Hauses fragen und zuhören.', odds: { heirs: 0.55, distress: 0.25, flipper: 0.08, sentimental: 0.85, developer: 0.08, bank: 0.05, unwilling: 0.75 }, drop: { heirs: 0.02, distress: 0, flipper: 0, sentimental: 0.08, developer: 0, bank: 0, unwilling: 0.06 }, mood: { sentimental: 24, unwilling: 18, heirs: 8, flipper: -10, developer: -8, bank: -12, default: 0 } },
-  market:   { name: 'Marktlage anführen', text: 'Zinsen, Leerstand, Vergleichspreise.', odds: { heirs: 0.5, distress: 0.55, flipper: 0.65, sentimental: 0.12, developer: 0.65, bank: 0.5, unwilling: 0.35 }, drop: { heirs: 0.03, distress: 0.035, flipper: 0.055, sentimental: 0, developer: 0.05, bank: 0.03, unwilling: 0.02 }, mood: { sentimental: -10, default: -2 }, cyclical: true },
+  personal: { name: 'Persönlich werden', text: 'Nach der Geschichte des Hauses fragen und zuhören.', odds: { heirs: 0.75, distress: 0.25, flipper: 0.08, sentimental: 0.85, developer: 0.08, bank: 0.05, unwilling: 0.75 }, drop: { heirs: 0.055, distress: 0, flipper: 0, sentimental: 0.08, developer: 0, bank: 0, unwilling: 0.06 }, mood: { sentimental: 24, unwilling: 18, heirs: 12, flipper: -10, developer: -8, bank: -12, default: 0 } },
+  market:   { name: 'Marktlage anführen', text: 'Zinsen, Leerstand, Vergleichspreise.', odds: { heirs: 0.5, distress: 0.55, flipper: 0.65, sentimental: 0.12, developer: 0.68, bank: 0.72, unwilling: 0.35 }, drop: { heirs: 0.025, distress: 0.035, flipper: 0.055, sentimental: 0, developer: 0.06, bank: 0.06, unwilling: 0.02 }, mood: { sentimental: -10, default: -2 }, cyclical: true },
   ultimatum:{ name: 'Letztes Angebot', text: 'Annehmen oder du gehst. Danach gibt es kein Zurück.', drop: { heirs: 0.03, distress: 0.045, flipper: 0.03, sentimental: -0.02, developer: 0.02, bank: 0.02, unwilling: -0.02 }, mood: { default: -12 }, final: true },
 };
 
@@ -156,7 +156,7 @@ export const SCENARIOS = {
   inheritance: { name: 'Omas Garçonnière', text: 'Oma hat dir eine abgewohnte Wohnung im Bahnhofsviertel vererbt, dazu ein Sparbuch. Der klassische Einstieg.', cash: 62_000, salary: 1900, phase: 'stable', starter: 1 },
   selfmade:    { name: 'Bei null', text: 'Kein Erbe, nur Erspartes und ein Vollzeitjob. Jeder Euro zählt.', cash: 58_000, salary: 2300, phase: 'recovery', starter: 0 },
   ratecrisis:  { name: 'Zinsschock', text: 'Du hast im Boom drei Wohnungen auf Pump gekauft. Jetzt steigen die Zinsen und die Preise kippen.', cash: 34_000, salary: 1900, phase: 'cooling', starter: 3, debt: 0.74 },
-  sandbox:     { name: 'Freies Spiel', text: 'Fünf Millionen am Konto, alles freigeschaltet. Bau dir deine Stadt.', cash: 5_000_000, salary: 0, phase: 'stable', starter: 0, level: 6 },
+  sandbox:     { name: 'Freies Spiel', text: 'Ein volles Konto, alles freigeschaltet. Bau dir deine Stadt.', cash: 5_000_000, salary: 0, phase: 'stable', starter: 0, level: 6 },
 };
 
 /** Konkurrenz. style steuert Kaufverhalten, limit den Auktionsmut. */

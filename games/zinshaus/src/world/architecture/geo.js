@@ -16,6 +16,17 @@ export function rgb(hex) {
 export const mixColor = (a, b, t) => { a = rgb(a); b = rgb(b); return [0, 1, 2].map((i) => a[i] + (b[i] - a[i]) * t); };
 export const shade = (c, f) => rgb(c).map((x) => Math.min(255, x * f));
 
+/** Höchster Punkt eines fertigen Netzes (Geo.finish) senkrecht über (x, z), nur grobe Detailstufe. null, wenn dort nichts ist. */
+export function netHeight({ pos: p, index, counts }, x, z) {
+  let best = null;
+  for (let k = 0; k < counts[0]; k += 3) {
+    const a = index[k] * 3, b = index[k + 1] * 3, c = index[k + 2] * 3, ax = p[a] - x, az = p[a + 2] - z, bx = p[b] - x, bz = p[b + 2] - z, cx = p[c] - x, cz = p[c + 2] - z, area = (bx - ax) * (cz - az) - (cx - ax) * (bz - az);
+    if (Math.abs(area) < 1e-6) continue; const u = (bx * cz - cx * bz) / area, v = (cx * az - ax * cz) / area, w = 1 - u - v; if (u < -1e-4 || v < -1e-4 || w < -1e-4) continue;
+    const y = u * p[a + 1] + v * p[b + 1] + w * p[c + 1]; if (best == null || y > best) best = y;
+  }
+  return best;
+}
+
 /** Rahmen einer Vierecksseite: Ursprung links (von außen gesehen). */
 export function makeFrame(ax, az, bx, bz) {
   const L = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / L, tz = (bz - az) / L;

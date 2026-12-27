@@ -1,7 +1,7 @@
 /* Kleine Fenster, etwa die eingebettete Ansicht: Alles Wichtige bleibt erreichbar. Wird zuletzt geladen. */
 
 /* Der Knopf am Ende einer Menüseite steht immer im Bild, egal wie weit man scrollt */
-.menu-page-body > footer { position: sticky; bottom: 0; z-index: 2; margin-top: 10px; padding-top: 10px; background: #fff; box-shadow: 0 -10px 12px -8px #fff; }
+.menu-page-body > footer { position: sticky; bottom: 0; z-index: 2; margin-top: 10px; padding: 10px 0 8px; background: #fff; box-shadow: 0 -10px 12px -8px #fff; }
 .menu-page-body > footer .btn { margin-bottom: 0; }
 .menu-start .rows dd { flex-shrink: 0; }
 
@@ -12,6 +12,10 @@
   .hud-top { gap: 8px; } .hud-firm { width: 160px; padding-inline: 13px; } .hud-firm b { font-size: 17px; }
   .hud-figures { padding-inline: 5px; } .fig { flex: 1 1 auto; padding-inline: 7px; } .fig b { font-size: 18px; } .fig-label { font-size: 13px; } .hud-figures > .fig:nth-child(4) { display: none; }
   .hud-time { gap: 6px; padding-inline: 11px 7px; } .hud-date { width: 66px; } .hud-date b { font-size: 18px; } .hud-speed .iconbtn { width: 29px; }
+}
+@media (max-width: 1100px) {
+  /* Neben der Liste steht hier nie ein Haus, sie braucht ihm also keinen Platz zu lassen */
+  .panel.left { width: min(500px, 100vw - 132px); } .panel.left[data-name=objects] { width: min(560px, 100vw - 132px); }
 }
 @media (max-width: 820px) {
   /* Menüseite über die ganze Breite, zurück geht es mit dem X */
@@ -25,6 +29,7 @@
   .hud-dock { gap: 0; padding-block: 6px; } .dock-item { min-height: 30px; } .dock-item > .icon { width: 20px; height: 20px; } .dock-item > span:not(.dock-badge) { font-size: 13px; line-height: 14px; } .dock-item kbd { display: none; }
   .panel { bottom: 12px; padding-top: 14px; } .scene-wrap { padding: 10px; } .scene { padding-block: 16px 14px; }
 }
+@media (max-height: 640px) { .deal-court-box { flex-basis: 190px; min-height: 150px; } }
 @media (max-height: 520px) { .has-page .menu-plaque { display: none; } .hud-dock { overflow-y: auto; scrollbar-width: none; } .dock-item { flex-shrink: 0; } }
 
 /* Vollbild */
@@ -34,6 +39,53 @@
 @media (max-width: 1240px) { .hud-tools:has(> :nth-child(5)) { grid-template-columns: repeat(3, 30px); } .hud-tools:has(> :nth-child(5)) .iconbtn { width: 30px; } }
 @media (max-width: 820px) and (min-height: 640px) {
   /* Fenster nur unten, damit die Stadt darüber zu sehen bleibt */
-  .panel, .panel.left, .panel.right { top: auto; left: 104px; right: 14px; width: auto; height: 50%; }
+  .panel, .panel.left, .panel.left[data-name=objects], .panel.right { top: auto; left: 104px; right: 14px; width: auto; height: 50%; }
+  .hud.low .hud-alert:not(.bad, .deal), .hud.low .hud-alert:nth-child(n + 3) { display: none; }
 }
 .too-small .btn[hidden] { display: none; }
+@media (max-width: 1100px) {
+  /* Haus und Liste nebeneinander ließen von der Stadt nichts übrig */
+  #ui:has(.panel.right) .panel.left { display: none; }
+  /* Sanierung: Name über die ganze Zeile, Zahlen darunter */
+  .deal-work { grid-template-columns: 24px minmax(0, 1.05fr) minmax(0, .85fr) minmax(0, 1.25fr) minmax(0, 1.35fr) minmax(0, .75fr) minmax(0, .8fr); gap: 1px 8px; padding: 5px 6px; font-size: 15px; } .deal-work small { font-size: 13px; white-space: normal; line-height: 1.2; }
+  .deal-work > .icon { grid-row: 1 / span 2; } .deal-work-name, .deal-work-why { grid-column: 2 / -1; } .deal-work-top > :nth-child(2) { display: none; } .deal-work > span:not(.deal-work-name) { align-self: start; }
+  .scene.deal-auction { overflow-y: auto; } .deal-desk .rows > div { gap: 12px; } .deal-desk .rows > div > :last-child { flex-shrink: 1; white-space: normal; text-align: right; min-width: 0; }
+  /* Meldungen lassen in einer Szene das X frei, auch ganz schmal */
+  #ui:has(.scene-wrap) #toasts { width: min(300px, 100vw - 110px); }
+}
+@media (max-width: 900px) {
+  .deal-works-bar { flex-direction: column; align-items: stretch; gap: 8px; } .deal-firms { grid-template-columns: repeat(3, minmax(0, 1fr)); } .deal-sort { display: flex; align-items: center; gap: 10px; } .deal-works-text { min-height: 0; margin-top: 6px; }
+  /* Fußleiste der Geschäfte: Beträge oben, Knöpfe darunter */
+  .scene.deal > .deal-foot { flex-direction: column; align-items: stretch; gap: 8px; } .deal-sums { flex: none; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, auto); justify-content: space-between; gap: 6px 16px; } .deal-figure { min-width: 0; } .deal-figure > b { font-size: 20px; } .deal-figure.big > b { font-size: 26px; }
+  .deal-foot-go { max-width: none; } .deal-foot-go .row { justify-content: stretch; } .deal-foot-go .row > .btn { flex: 1; }
+  /* Verhandlung: Gespräch bekommt Platz, das Angebot steht in zwei Zeilen */
+  .deal-room { grid-template-columns: 152px minmax(0, 1fr) 212px; gap: 10px; } .deal-cup-row { gap: 3px; } .deal-cup-row .icon { width: 20px; height: 20px; } .deal-person h3 { font-size: 17px; } .deal-motive { font-size: 14px; } .deal-bubble { max-width: 94%; font-size: 15px; } .deal-arg small { font-size: 13px; }
+  .deal-ruler { padding-bottom: 22px; } .deal-offer-row { grid-template-columns: minmax(0, 1fr); gap: 8px; } .deal-offer-input { display: flex; align-items: center; gap: 12px; } .deal-money.big { width: 180px; flex: none; } .deal-offer-input .deal-steps { flex-wrap: wrap; }
+  .deal-meaning { gap: 6px 14px; } .deal-offer-foot { flex-direction: column; align-items: stretch; gap: 7px; } .deal-gut { max-width: none; font-size: 14px; } .deal-actions .btn { flex: 1 1 auto; min-width: 0; }
+  .deal-ending { gap: 18px; } .deal-stamp span { font-size: 26px; padding: 6px 12px 4px; }
+  /* Finanzierung: Banken zuerst, die Rechnungen darunter nebeneinander */
+  .deal-finance .deal-cols { grid-template-columns: minmax(0, 1fr); gap: 16px; } .deal-finance .deal-cols > .deal-col:nth-child(2) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; }
+  .deal-mood, .deal-cups { font-size: 14px; } .deal-quick { min-width: 0; }
+  .deal-sell-ask { grid-template-columns: minmax(0, 1fr); gap: 10px; } .deal-sell-cols { gap: 18px; } .deal-quick { padding-left: 18px; } .deal-sell-cols .rows > div { gap: 8px; } .deal-sell-cols .rows > div > :first-child { min-width: 0; }
+  .deal-types { gap: 6px; } .deal-type { padding: 8px 9px; min-width: 0; } .deal-type b { font-size: 15px; } .deal-type small { font-size: 13px; overflow-wrap: anywhere; } .deal-build-grid { gap: 14px 20px; } .deal-elevation svg { height: auto; }
+  /* Gerichtssaal: Bieten zuerst, Zahlen darunter */
+  .deal-court-box { flex-basis: 210px; min-height: 150px; } .deal-desk, .deal-auction:has(.deal-entry-go) .deal-desk { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 24px; } .deal-desk > .deal-entry-go, .deal-desk > .deal-bidding { grid-column: 1 / -1; order: -1; }
+  .story-ranks li { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; font-size: 14.5px; } .story-ranks li > span { white-space: normal; } .story-ranks small { font-size: 13px; }
+  .story-person { padding-inline: 9px; } .story-rent { display: flex; flex-wrap: wrap; } .story-rent small { flex-basis: 100%; } .story-person .tag { white-space: normal; } .story-person-top p { overflow-wrap: anywhere; hyphens: auto; }
+}
+@media (max-height: 680px), (max-width: 900px) {
+  /* Verhandlung: kleines Gesicht neben dem Namen, dann Stimmung und Geduld. Das Motiv kommt zuletzt, wenn etwas unter den Rand rutscht, dann das */
+  .deal-person { grid-template-columns: 48px minmax(0, 1fr); gap: 6px 9px; align-items: center; } .deal-person > :nth-child(2) { display: contents; } .deal-person :is(.deal-mood, .deal-cups, .deal-motive) { grid-column: 1 / -1; } .deal-person .deal-motive { order: 1; margin: 0; }
+  .deal-person h3 { font-size: 17px; line-height: 1.12; } .deal-face svg { display: block; width: 48px; height: 48px; border-radius: 12px; } .deal-mood, .deal-cups { gap: 3px; } .deal-person .deal-pair { flex-wrap: wrap; gap: 0 6px; }
+  .deal-react.on { left: 0; bottom: -6px; z-index: 1; transform: none; animation: none; }
+}
+@media (max-height: 640px) {
+  /* Bewerbungen: Porträt neben dem Namen */
+  .story-person-top { grid-template-columns: 40px minmax(0, 1fr); gap: 0 10px; justify-items: start; text-align: left; } .story-person-top .portrait { grid-row: 1 / span 2; width: 40px; height: 40px; } .story-person-top h3 { margin-top: 0; align-self: end; } .story-person-top p { font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; hyphens: auto; }
+}
+@media (max-width: 820px) and (max-height: 639px) { #ui:not(:has(.scene-wrap)) #toasts { width: 230px; right: 20px; } } /* neben der Liste ist hier kein Platz mehr, also darüber */
+@media (max-width: 900px) and (max-height: 640px) {
+  /* Schmal und niedrig zugleich: Das Gespräch behält seine Höhe, die Szene scrollt, die Knöpfe bleiben unten stehen */
+  .scene.deal-negotiate { height: auto; overflow-y: auto; scrollbar-width: thin; } .scene.deal-negotiate:not(.over)::after { display: none; /* der Rahmen würde mitscrollen */ } .deal-room { flex: none; height: 176px; } .deal-negotiate.over > .deal-room { height: 118px; }
+  .deal-offer-foot { position: sticky; bottom: -14px; z-index: 3; padding: 7px 0 14px; margin-bottom: -14px; background: #fff; box-shadow: 0 -10px 10px -6px #fff, 0 12px 0 #fff; }
+}

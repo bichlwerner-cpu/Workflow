@@ -5,7 +5,7 @@ import { registerInspector } from './app.js';
 import { sel } from '../sim/game.js';
 import { TYPES, MOTIVES, RIVALS, WORKS, BANKS, ZONING } from '../sim/constants.js';
 import { num, dateLabel, monthsDative, monthsLabel } from '../sim/format.js';
-import { eur, eurShort, pct, eurSigned, rentM2, section, fact, facts, tabs, toggle, fold, avatar, keepFocus, facade, priceScale, askInfo, purchasePlan, potentials, letting, nextStep, stepBanner, rentIn, rentCut, contender, sizeLabel, auctionHurdle, about, heatWord, moodWord, moodTone, outsideWord, plural, IN_DISTRICT } from './panels-kit.js';
+import { eur, eurShort, pct, eurSigned, rentM2, section, fact, facts, tabs, toggle, fold, avatar, keepFocus, facade, priceScale, askInfo, purchasePlan, potentials, letting, nextStep, stepBanner, rentIn, rentCut, contender, sizeLabel, auctionHurdle, about, heatWord, moodWord, moodTone, outsideWord, plural, callsOf, callText, IN_DISTRICT } from './panels-kit.js';
 
 const { fee: APPROACH_FEE, pause: APPROACH_PAUSE } = sel.approach;
 const TIPS = {
@@ -25,7 +25,7 @@ export function registerPropertyViews() {
     keepFocus(body);
     const st = app.state, own = p.owner === 'player', watched = st.watch.includes(p.id);
     header.append(
-      h('div.k-head', sign(p.address), h('p', `${TYPES[p.type].name} ${IN_DISTRICT[p.district]}`)),
+      h('div.k-head', sign(p.address), h('p', `${sel.typeName(p)} ${IN_DISTRICT[p.district]}`)),
       h('div.k-head-btns', own ? null : h('button.iconbtn', { type: 'button', 'aria-label': 'Beobachten', 'aria-pressed': String(watched), tip: watched ? 'Nicht mehr beobachten' : 'Beobachten: Du erfährst, wenn dir jemand das Objekt wegschnappt.', onclick: () => app.act('watch', { propertyId: p.id }) }, icon('star')),
         iconButton('pPin', 'In der Stadt zeigen', () => app.world?.focus(p.id)), iconButton('close', 'Schließen', () => app.select(null))));
     const redraw = () => { keepFocus(body); body.replaceChildren(); draw(); };
@@ -74,7 +74,7 @@ function knowledge(app, p) {
   const st = app.state, hints = p.inspected === 1 ? sel.clues(p) : [], known = p.defects.filter((d) => d.known), survey = surveyButton(app, p, 'Findet jeden Mangel samt Kosten. Damit lässt sich gut verhandeln.');
   if (p.inspected === 0) return findings(h('p.muted', 'Du kennst das Haus nur von außen. Eine Besichtigung ist gratis und macht deine Schätzung genauer. Ein Gutachten findet auch versteckte Mängel.'), h('div.row.wrap', survey));
   return findings(
-    p.inspected === 1 ? [hints.length ? h('ul.k-quotes', hints.map((t) => h('li', t))) : h('p.muted', 'Beim Rundgang ist nichts aufgefallen. Sicher weißt du es erst mit einem Gutachten.'), known.length ? defectRows(st, known) : null, h('div.row.wrap', survey)]
+    p.inspected === 1 ? [hints.length ? h('ul.k-quotes', hints.map((t) => h('li', t))) : h('p.muted', `${p.condition < 35 ? 'Abgewohnt, aber keine Anzeichen für versteckte Mängel.' : 'Beim Rundgang ist nichts aufgefallen.'} Sicher weißt du es erst mit einem Gutachten.`), known.length ? defectRows(st, known) : null, h('div.row.wrap', survey)]
       : known.length ? [defectRows(st, known), h('p.muted', 'Das Gutachten liegt vor. Die Mängel sind ein gutes Argument in der Verhandlung.')] : note('Das Gutachten liegt vor: keine versteckten Mängel.', 'good'));
 }
 /** Besichtigen steht unten in der Fußleiste, solange man das Haus nur von außen kennt. */
@@ -209,7 +209,7 @@ function tenants(app, p) {
 function tenantCard(app, p) {
   const st = app.state, t = p.tenant, info = sel.traitInfo(t.trait), left = t.until - st.month, usual = sel.askingRent(st, { ...p, rentLevel: 1 });
   return section('Dein Mieter',
-    h('div.k-person', avatar(t.portrait, 64, { mood: p.mood, name: t.name, trait: t.trait }), h('div.grow', h('b', t.name), h('small', `${info.name}${t.job && t.job !== 'gewerblich' ? `, ${t.job}` : ''}`), h('div.k-mood', { tip: 'Zustand, Miete, Instandhaltung und offene Mängel bestimmen die Stimmung.' }, meter(p.mood / 100, moodTone(p.mood)), h('span', moodWord(p.mood))))),
+    h('div.k-person', avatar(t.portrait, 64, { mood: p.mood, name: t.name, trait: t.trait }), h('div.grow', h('b', t.name), h('small', `${info.name}${t.job && t.job !== 'gewerblich' && t.job.toLowerCase() !== info.name.toLowerCase() ? `, ${t.job}` : ''}`), h('div.k-mood', { tip: 'Zustand, Miete, Instandhaltung und offene Mängel bestimmen die Stimmung.' }, meter(p.mood / 100, moodTone(p.mood)), h('span', moodWord(p.mood))))),
     rows([
       ['Miete', `${eur(p.rent * p.area)} (${rentM2(p.rent)} pro m²)`],
       ['Übliche Miete', `${eur(usual * p.area)} (${rentM2(usual)} pro m²)`, { tone: usual > p.rent * 1.12 ? 'good' : '', tip: 'Bestehende Verträge steigen nur einmal im Jahr mit der Inflation. Mehr ist erst bei einer Verlängerung oder Neuvermietung drin.' }],
@@ -230,9 +230,9 @@ function occupancy(app, p) {
   const free = p.units - p.occupied, out = p.rent * (p.area / p.units);
   return section(`${p.occupied} von ${p.units} Einheiten vermietet`,
     h('div.k-units', { role: 'img', 'aria-label': `${p.occupied} vermietet, ${free} frei` }, p.units <= 60 ? Array.from({ length: p.units }, (_, i) => h(i < p.occupied ? 'i.on' : 'i')) : meter(p.occupied / p.units)),
-    h('div.k-mood', { tip: 'Schlechte Stimmung vertreibt Mieter und drückt deinen Ruf.' }, meter(p.mood / 100, moodTone(p.mood)), h('span', `Stimmung: ${moodWord(p.mood)}`)),
+    !p.occupied ? null : h('div.k-mood', { tip: 'Schlechte Stimmung vertreibt Mieter und drückt deinen Ruf.' }, meter(p.mood / 100, moodTone(p.mood)), h('span', `Stimmung: ${moodWord(p.mood)}`)),
     rows([['Durchschnittliche Miete', p.occupied ? `${rentM2(p.rent)} pro m²` : 'keine'], free ? ['Leerstand kostet', `${eur(free * (p.occupied ? out : sel.askingRent(app.state, p) * (p.area / p.units)))} Miete im Monat`, { tone: 'bad' }] : null]),
-    h('p.muted', free ? 'Freie Einheiten werden laufend vergeben, sobald sich jemand Passender meldet.' : 'Alles vergeben.'));
+    h('p.muted', !free ? 'Alles vergeben.' : p.dontRenew ? 'Neue Mieter nimmst du derzeit nicht auf. Freie Einheiten bleiben frei.' : 'Freie Einheiten werden laufend vergeben, sobald sich jemand Passender meldet.'));
 }
 
 const chanceWord = (x) => (x < 0.25 ? 'unwahrscheinlich' : x < 0.45 ? 'möglich' : x < 0.65 ? 'wahrscheinlich' : 'fast sicher');
@@ -315,9 +315,10 @@ function works(app, p) {
 // ── Kredit und Verkauf ──
 
 function money(app, p) {
-  const st = app.state, loans = sel.loanOf(st, p.id), value = sel.valueOf(st, p), debt = debtOf(st, p), job = p.works ?? p.construction, q = sel.saleQuote(st, p, Math.round(value / 1000) * 1000), quick = sel.quickSalePrice(st, p), sell = () => app.openScene('sell', { propertyId: p.id });
+  const st = app.state, loans = sel.loanOf(st, p.id), value = sel.valueOf(st, p), debt = debtOf(st, p), job = p.works ?? p.construction, q = sel.saleQuote(st, p, Math.round(value / 1000) * 1000), quick = sel.quickSalePrice(st, p), calls = callsOf(st).filter((c) => c.propertyId === p.id), sell = () => app.openScene('sell', { propertyId: p.id });
   const noSale = job ? 'Während der Bauarbeiten geht das nicht.' : null;
   return [
+    calls.map((c) => note([h('b', 'Nachschuss. '), callText(c), st.player.cash < c.amount ? ` Dir fehlen ${eur(c.amount - st.player.cash)}.` : ' Das Geld liegt am Konto.'], 'bad')),
     p.sale ? section('Zum Verkauf',
       h('p.k-line', `Inseriert um ${eur(p.sale.ask)}`, h('span', `seit ${dateLabel(p.sale.since)}`)),
       p.sale.offers.length ? h('div.k-offers', [...p.sale.offers].sort((a, b) => b.price - a.price).map((o) => h('div', avatar(o.buyer, 44), h('div.grow', h('b', o.buyer), h('small', `${eur(o.price)}, ${askInfo(o.price, { mid: value, low: value * 0.98, high: value * 1.02 }).text.replace('deiner Schätzung', 'dem Wert')}`)), button('Annehmen', async () => { const r = sel.saleQuote(st, p, o.price); if (await app.confirm({ title: `Um ${eur(o.price)} verkaufen?`, text: `Nach Gebühr und Kredit bleiben dir ${eur(r.payout)}. ${r.gain >= 0 ? `Das sind ${eur(r.gain)} Gewinn` : `Das sind ${eur(-r.gain)} Verlust`} gegenüber den Gesamtkosten.`, ok: 'Verkaufen' })) app.act('acceptBuyer', { propertyId: p.id, offerId: o.id }, { sound: 'cash' }); }, { small: true })))) : h('p.muted', 'Noch kein Angebot. Je näher am Wert, desto schneller meldet sich jemand.'),

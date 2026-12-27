@@ -9,7 +9,7 @@ import { sign, button, iconButton, rows, meter, segmented, sparkline } from './c
 import { fullscreenButton } from './fullscreen.js';
 import { eur, eurShort, eurSigned, pct, num, monthName, yearOf, dateLabel } from '../sim/format.js';
 import { LEVELS, DISTRICTS, OVERDRAFT_RATE, RIVALS } from '../sim/constants.js';
-import { FLOWS, auctionHurdle, goalsNow, idle, surplus as surplusOf } from './panels-kit.js';
+import { FLOWS, auctionHurdle, callsOf, goalsNow, idle, surplus as surplusOf } from './panels-kit.js';
 import { OVERLAY_RAMP } from '../world/architecture/kinds.js';
 import { FlatMap } from '../world/flatmap.js';
 
@@ -100,7 +100,7 @@ export function mountHud(app) {
       };
       const parts = [...table('Von dir seit Monatsbeginn', s.player.flow), ...table('Buchungen im letzten Monat', s.player.lastFlow)];
       return [...(parts.length ? parts : [h('h4', 'Kontostand'), h('p.small', 'Noch keine Buchungen.')]),
-        h('p.small', `Du darfst um ${eur(sel.overdraftLimit(s))} überziehen, das kostet ${pct(OVERDRAFT_RATE)} Zinsen im Jahr. Bist du drei Monate darüber, verkauft die Bank eines deiner Objekte.`)];
+        h('p.small', `Du darfst um ${eur(sel.overdraftLimit(s))} überziehen, das kostet ${pct(OVERDRAFT_RATE)} Zinsen im Jahr. Bist du drei Monate darüber, ${sel.playerProperties(s).length ? 'verkauft die Bank, was dir gehört' : 'ist Schluss, denn zu verkaufen gibt es nichts'}.`)];
     },
   });
   const surplus = figure({
@@ -181,7 +181,9 @@ export function mountHud(app) {
   const alerts = h('div.hud-alerts', { 'aria-live': 'polite' }), ready = new Map(); let alertKey = '', unfold = false, held = false; // ready: fertige Baustellen, die der Spieler noch nicht angesehen hat; held: von selbst angehalten
   const updateAlerts = (s) => {
     const list = [], pl = s.player, limit = sel.overdraftLimit(s), at = (id) => s.properties[id]?.address ?? '', go = (id) => () => app.select(id, { focus: true });
-    if (pl.cash < 0) list.push(['bad', 'warn', pl.cash < -limit ? `Kontorahmen um ${eur(-limit - pl.cash)} überschritten. Noch ${plural(Math.max(1, 3 - pl.missed), 'Monat', 'Monate')}, dann verkauft die Bank.` : `Konto im Minus. Noch ${eur(limit + pl.cash)} bis zum Limit.`, () => openPanel('bank')]);
+    if (pl.cash < 0) list.push(['bad', 'warn', pl.cash < -limit ? `Kontorahmen um ${eur(-limit - pl.cash)} überschritten. Noch ${plural(Math.max(1, 3 - pl.missed), 'Monat', 'Monate')}, ${sel.playerProperties(s).length ? 'dann verkauft die Bank' : 'dann ist Schluss'}.` : `Konto im Minus. Noch ${eur(limit + pl.cash)} bis zum Limit.`, () => openPanel('bank')]);
+    const calls = callsOf(s), called = calls.reduce((a, c) => a + c.amount, 0);
+    if (calls.length) list.push(['bad', 'bank', `Nachschuss ${eur(called)} bis Ende ${dateLabel(calls[0].month - 1)}${pl.cash < called ? `, dir fehlen ${eur(called - pl.cash)}` : ''}`, () => (canOpen('bank') ? app.openPanel('bank', { tab: 'loans' }) : null), `${calls.map((c) => `${c.bank}, ${at(c.propertyId)}: ${eur(c.amount)}`).join('. ')}. Das Haus ist weniger wert als der Kredit darauf. Die Bank bucht den Betrag ab, ob er da ist oder nicht.`]);
     for (const d of s.deals ?? []) list.push(['deal', 'doc', `Kauf finanzieren: ${at(d.propertyId)}`, () => openScene('finance', { dealId: d.id }), `Angebot gilt bis ${dateLabel(d.until)}. Danach platzt der Kauf${d.vadium ? ' und das Vadium ist weg' : ''}.`, d.id]);
     for (const a of (s.auctions ?? []).filter((x) => x.status === 'ready' || x.status === 'live')) list.push(['deal', 'gavel', `Zur Versteigerung: ${at(a.propertyId)}`, () => openScene('auction', { auctionId: a.id }), null, a.id]);
     const dates = (s.auctions ?? []).filter((x) => x.status === 'announced').sort((a, b) => a.month - b.month), soon = (a) => a.month - s.month <= 1;
@@ -201,23 +203,29 @@ export function mountHud(app) {
   const goalBox = h('section.hud-goal.plate', { 'aria-label': 'Aktuelles Ziel' }), hiddenGoals = new Set(); let goalKey = '';
   const toMarket = ['Zum Markt', () => openPanel('market')];
   const show = (label, p) => [label, () => app.select(p.id, { focus: true })];
+  /** Laufender Umbau, der auf dieses Ziel einzahlt. */
+  const siteFor = (s, id) => (['fix-first', 'solid'].includes(id) ? sel.playerProperties(s).filter((p) => p.works).sort((a, b) => a.works.monthsTotal - a.works.monthsDone - b.works.monthsTotal + b.works.monthsDone)[0] ?? null : null);
   const goalStep = (s, id) => {
     const own = sel.playerProperties(s), first = (f) => own.find(f);
-    if (id === 'fix-first') { const p = first((x) => x.type !== 'plot' && !x.works); return p ? show('Objekt zeigen', p) : toMarket; }
+    if (id === 'fix-first' || id === 'solid') { const p = siteFor(s, id) ?? first((x) => x.type !== 'plot' && !x.works && !x.construction && (id === 'fix-first' || x.condition < 62)); return p ? show('Objekt zeigen', p) : toMarket; }
     if (id === 'first-tenant') { const a = first((x) => x.applicants.length), p = first((x) => sel.vacancy(x) > 0 && !x.works); return a ? ['Bewerbungen ansehen', () => openScene('applicants', { propertyId: a.id })] : p ? show('Leere Wohnung zeigen', p) : null; }
     if (id === 'buy-first' && s.deals[0]) return ['Kauf finanzieren', () => openScene('finance', { dealId: s.deals[0].id })];
-    if (['inspect', 'haggle', 'buy-first', 'five', 'tenement'].includes(id)) return toMarket;
+    if (id === 'court') return ['Termine ansehen', () => openPanel('auctions')];
+    if (id === 'helper') return ['Team ansehen', () => openPanel('team')];
+    if (['inspect', 'haggle', 'haggle-five', 'buy-first', 'five', 'tenement'].includes(id)) return toMarket;
     if (id === 'hammer') return ['Termine ansehen', () => openPanel('auctions')];
     if (id === 'positive') return ['Objekte ansehen', () => openPanel('objects')];
     return ['Alle Ziele', () => openPanel('goals')];
   };
   const updateGoal = (s) => {
     const g = goalsNow(s)[0], off = !g || hiddenGoals.has(g.id) || app.settings.tutorial === false;
-    const step = off ? null : goalStep(s, g.id), key = off ? '' : `${g.id}|${g.value}|${step?.[0]}`;
+    const done = !off && (sel.goalDone ? sel.goalDone(s, g.id) : g.value[0] >= g.value[1]), site = off ? null : siteFor(s, g.id), ready = site ? dateLabel(s.month + Math.max(1, site.works.monthsTotal - site.works.monthsDone)) : '';
+    const step = off || (done && !site) ? null : goalStep(s, g.id), key = off ? '' : `${g.id}|${g.value}|${step?.[0]}|${done}|${ready}`;
     root.classList.toggle('no-goal', off); if (key === goalKey) return; goalKey = key; if (off) { goalBox.replaceChildren(); return; }
     const [now, target] = g.value, fmt = target >= 1000 ? eurShort : num;
-    const parts = [h('header', icon('goals'), h('h4', g.title), iconButton('close', 'Dieses Ziel ausblenden', () => { hiddenGoals.add(g.id); updateGoal(app.state); })), h('p', g.text),
-      target > 1 ? h('div.hud-goal-meter', meter(now / target, 'sun'), h('span', `${fmt(now)} von ${fmt(target)}`)) : null,
+    const parts = [h('header', icon('goals'), h('h4', g.title), iconButton('close', 'Dieses Ziel ausblenden', () => { hiddenGoals.add(g.id); updateGoal(app.state); })),
+      site ? h('p.hud-goal-state', icon('crane'), h('span', h('b', `Läuft, fertig im ${ready}.`), done ? ' Die Prämie kommt zum Monatswechsel.' : '')) : done ? h('p.hud-goal-state.good', icon('check'), h('span', h('b', 'Erledigt.'), ' Abgerechnet wird zum Monatswechsel.')) : h('p', g.text),
+      target > 1 && !done ? h('div.hud-goal-meter', meter(now / target, 'sun'), h('span', `${fmt(now)} von ${fmt(target)}`)) : null,
       h('footer', g.reward && s.scenario !== 'sandbox' ? h('span', { tip: 'Wird dir gutgeschrieben, sobald du das Ziel erreichst.' }, `Prämie ${eur(g.reward)}`) : h('span'), step ? button(step[0], () => goalStep(app.state, g.id)?.[1](), { small: true, kind: 'quiet' }) : null)];
     goalBox.replaceChildren(...parts.filter(Boolean));
   };
@@ -244,8 +252,8 @@ export function mountHud(app) {
   /** Was Schilder, Punkte und Rahmen in der Stadt bedeuten. Karte und 3D-Stadt zeichnen verschieden. */
   const flat = app.world instanceof FlatMap, sample = (cls, style, name) => h(`i.key-${cls}`, { style }, name ? icon(name) : null);
   const rivalKeys = Object.values(RIVALS).map((r) => [sample(flat ? 'frame' : 'flag', { '--c': r.color }), r.name]);
-  const KEYS = flat ? [[sample('dot', { '--c': '#1f4fa3' }), 'zu verkaufen'], [sample('dot', { '--c': '#b93a2b' }), 'wird versteigert'], [sample('frame', { '--c': '#f4bd38' }), 'gerade gewählt'], [sample('lot', {}), 'Baugrund'], [sample('frame', { '--c': '#1f4fa3' }), 'gehört dir'], ...rivalKeys]
-    : [[sample('sign', { '--c': '#1f4fa3', '--i': '#fff' }, 'coin'), 'zu verkaufen'], [sample('sign', { '--c': '#b93a2b', '--i': '#fff' }, 'gavel'), 'wird versteigert'], [sample('sign', { '--c': '#f4bd38', '--i': '#14203a' }, 'people'), 'wartet auf deine Antwort'], [sample('sign', { '--c': '#fff', '--i': '#1f7d66' }, 'coin'), 'verkaufst du gerade'], [sample('sign', { '--c': '#fff', '--i': '#1f4fa3' }, 'hammer'), 'deine Baustelle'], [sample('sign', { '--c': '#fff', '--i': '#1f4fa3' }, 'crane'), 'Neubau'], [sample('flag', { '--c': '#1f4fa3' }), 'gehört dir'], ...rivalKeys];
+  const KEYS = flat ? [[sample('dot', { '--c': '#1f4fa3' }), 'zu verkaufen'], [sample('dot', { '--c': '#b93a2b' }), 'wird versteigert'], [sample('frame', { '--c': '#f4bd38' }), 'gerade gewählt'], [sample('lot', {}), 'Baugrund'], [sample('frame', { '--c': '#1f4fa3' }), 'gehört dir'], [sample('star', {}, 'star'), 'beobachtest du'], ...rivalKeys]
+    : [[sample('sign', { '--c': '#1f4fa3', '--i': '#fff' }, 'coin'), 'zu verkaufen'], [sample('sign', { '--c': '#b93a2b', '--i': '#fff' }, 'gavel'), 'wird versteigert'], [sample('sign', { '--c': '#f4bd38', '--i': '#14203a' }, 'people'), 'wartet auf deine Antwort'], [sample('sign', { '--c': '#fff', '--i': '#1f7d66' }, 'coin'), 'verkaufst du gerade'], [sample('sign', { '--c': '#fff', '--i': '#1f4fa3' }, 'hammer'), 'deine Baustelle'], [sample('sign', { '--c': '#fff', '--i': '#1f4fa3' }, 'crane'), 'Neubau'], [sample('star', {}, 'star'), 'beobachtest du'], [sample('flag', { '--c': '#1f4fa3' }), 'gehört dir'], ...rivalKeys];
   const mapKey = h('div.hud-key.plate', { 'aria-label': 'Legende' }, h('header', h('h4', 'Legende'), iconButton('close', 'Legende schließen (I)', () => toggleKey(false))), h('ul', KEYS.map(([mark, text]) => h('li', mark, h('span', text)))));
   const keyButton = iconButton('info', 'Legende: Was Punkte, Rahmen und Schilder bedeuten (I)', () => toggleKey());
   function toggleKey(on = !mapKey.classList.contains('on')) { mapKey.classList.toggle('on', on); keyButton.setAttribute('aria-expanded', String(on)); }
@@ -328,9 +336,9 @@ export function mountHud(app) {
     $('toasts').lastElementChild?.addEventListener('click', () => toggleLog(true));
     show(single);
   };
-  /** Neubau fertig oder Termin vor Gericht: Da soll niemand mit dreifacher Geschwindigkeit vorbeilaufen. */
+  /** Neubau fertig, Termin vor Gericht oder ein Nachschuss, der nicht gedeckt ist: Da soll niemand mit dreifacher Geschwindigkeit vorbeilaufen. */
   const holdOn = (s, report) => {
-    if (!app.settings.pauseOnNews || !app.speed || !(report.finished.some((f) => f.kind === 'construction') || s.auctions.some((a) => a.registered && a.status === 'announced' && a.month === s.month + 1))) return;
+    if (!app.settings.pauseOnNews || !app.speed || !(report.finished.some((f) => f.kind === 'construction') || s.auctions.some((a) => a.registered && a.status === 'announced' && a.month === s.month + 1) || callsOf(s).reduce((a, c) => a + c.amount, 0) > Math.max(0, s.player.cash))) return;
     app.setSpeed(0); held = true;
   };
   app.on('month', (report) => {
@@ -363,11 +371,17 @@ export function mountHud(app) {
   app.on('overlay', () => { updateLayer(app.state); updateHover(); });
   // Freier Platz zwischen den Seitenfenstern, für alles, was mittig steht
   const measure = () => {
-    const left = ui.querySelector('.panel.left'), right = ui.querySelector('.panel.right');
-    ui.style.setProperty('--free-left', `${left ? left.offsetLeft + left.offsetWidth + 12 : 108}px`); ui.style.setProperty('--free-right', `${right ? innerWidth - right.offsetLeft + 12 : 14}px`);
+    const play = app.mode === 'play' && !ui.classList.contains('bare'), shown = (q) => { const el = ui.querySelector(q); return el?.offsetWidth ? el : null; }, left = shown('.panel.left'), right = shown('.panel.right'), low = (right ?? left)?.offsetTop > innerHeight * 0.4;
+    // Die Stadt rückt ins Freie: zwischen die Fenster, in schmalen Rahmen darüber
+    const side = (el, x) => (play && el && !low ? x : 0), under = play && low ? innerHeight - (right ?? left).offsetTop : 0;
+    app.world.setInsets?.(side(left, left ? left.offsetLeft + left.offsetWidth : 0), side(right, right ? innerWidth - right.offsetLeft : 0), under ? root.firstChild.offsetHeight : 0, under);
+    // Liegt das Fenster unten, ist oben die ganze Breite frei
+    root.classList.toggle('low', under > 0); ui.style.setProperty('--toast-bottom', `${under ? under + 10 : 82}px`);
+    ui.style.setProperty('--free-left', `${left && !low ? left.offsetLeft + left.offsetWidth + 12 : 108}px`); ui.style.setProperty('--free-right', `${right && !low ? innerWidth - right.offsetLeft + 12 : 14}px`);
   };
   app.on('panel', () => { measure(); updateDock(app.state); });
   app.on('select', (id) => { measure(); updateHover(); if (ready.delete(id)) updateAlerts(app.state); });
+  app.on('game', measure); app.on('menu', measure); app.on('change', measure);
   addEventListener('resize', measure); measure();
   app.on('settings', () => { updateSettings(); applyAudio(); if (app.state && app.mode === 'play') updateGoal(app.state); });
   updateSpeed(); updateSettings(); applyAudio();
@@ -394,7 +408,7 @@ export function mountHud(app) {
   const escape = () => {
     if (app.sceneStack.length) app.closeScene();
     else if (app.mode !== 'play') return false;
-    else if (ui.classList.contains('bare')) ui.classList.remove('bare');
+    else if (ui.classList.contains('bare')) { ui.classList.remove('bare'); measure(); }
     else if (log.classList.contains('on')) toggleLog(false);
     else if (app.panel) app.closePanel();
     else if (app.selected) app.select(null);
@@ -410,7 +424,7 @@ export function mountHud(app) {
     if (e.repeat) return;
     if (/^[123]$/.test(e.key)) { app.setSpeed(Number(e.key)); return; }
     const key = e.key.toLowerCase();
-    if (key === 'h') { ui.classList.toggle('bare'); return; }
+    if (key === 'h') { ui.classList.toggle('bare'); measure(); return; }
     if (key === 'i') { toggleKey(); return; }
     const panel = Object.entries(app.panels).find(([, def]) => def.key?.toLowerCase() === key); if (panel) app.togglePanel(panel[0]);
   });

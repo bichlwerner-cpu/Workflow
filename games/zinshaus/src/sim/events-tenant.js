@@ -120,7 +120,7 @@ export const TENANT_EVENTS = [
     ],
   },
   {
-    id: 'cellist-concert', title: 'Eine Karte im Postkasten', category: 'tenant', weight: 0, when: (s, c) => c,
+    id: 'cellist-concert', title: 'Eine Karte im Postkasten', category: 'tenant', weight: 0, when: (s, c) => (P(s, c).occupied ? c : null),
     text: (s, c) => `Zeynep Auer hat die Stelle beim Marienbrucker Orchester. Zum Dank will sie ${where(P(s, c))} ein Konzert im Hof geben, mit drei Kolleginnen. Ob du die Sessel übernimmst?`,
     choices: [
       { label: 'Sessel, Brötchen, Lampions', detail: (s) => eur(small(s, 700)), run(s, c) { pay(s, small(s, 700), c.propertyId); mood(P(s, c), 14); rep(s, 5); addNews(s, ['Kammermusik zwischen Wäscheleinen', 'Achtzig Leute im Hof, noch einmal so viele an den Fenstern. Der Mann aus der Nachtschicht hatte sich freigenommen.', 'up'], P(s, c).district); return 'Bei der Zugabe geht in jedem Stock ein Licht an. Zwei Leute fragen, ob im Haus etwas frei wird.'; } },

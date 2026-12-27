@@ -93,7 +93,7 @@ function modernVolume(H, q, from, to, { wall = '#f1f0ea', wood, on = [1, 1, 1, 1
 /** Große freistehende Parzellen bekommen zwei Riegel mit Verbindungstrakt statt eines Klotzes. */
 export const isComposed = (H) => !H.data.attached && Math.min(H.edges[0].F.L, H.edges[1].F.L) >= 23 && H.view.floors > 3;
 export function composition(H) {
-  const side = H.chance(0.5, 32); return { side, low: Math.max(2, H.view.floors - 2), bars: [subQuad(H.q, 0, 1, 0, 0.36), subQuad(H.q, 0, 1, 0.64, 1)], link: subQuad(H.q, side ? 0 : 0.66, side ? 0.34 : 1, 0.36, 0.64), yard: subQuad(H.q, 0, 1, 0.36, 0.64) };
+  const side = H.chance(0.5, 32); return { side, low: Math.max(2, H.view.floors - 2), bars: [subQuad(H.q, 0, 1, 0, 0.36), subQuad(H.q, 0, 1, 0.64, 1)], link: subQuad(H.q, side ? 0 : 0.66, side ? 0.34 : 1, 0.36, 0.64), yard: subQuad(H.q, 0, 1, 0.36, 0.64), spot: inQuad(H.q, 0.5, H.main === 0 ? 0.82 : 0.18) }; // spot: Mitte des höheren Riegels, dort steht die Fahne
 }
 export function modern(H) {
   const { g } = H; H.storeys(3.9, 3.15); const wood = H.pick(WOOD, 30), wall = H.pick(['#f3f2ec', '#e9e7df', '#dfe2e2', '#f0e9dc'], 31), kinds = H.edges.map((e) => e.kind), covers = (i, a, b) => !H.free(H.edges[i], a, b), f = H.floors, whole = f === H.view.floors, pent = whole && f > 3;
@@ -105,8 +105,8 @@ export function modern(H) {
     return;
   }
   // Große Parzelle: zwei Riegel, Verbindungstrakt, begrünter Sockel dazwischen
-  const { side, bars, link, yard } = composition(H), low = Math.min(f, composition(H).low);
-  modernVolume(H, yard, 0, 0, { wall: '#cfcbc0', wood, on: [0, 1, 0, 1], salt: 3 }); g.set(K.GREEN, '#7f9a55'); g.cap(yard, H.levels[0].h);
+  const { side, bars, link, yard, spot } = composition(H), low = Math.min(f, composition(H).low);
+  H.spot = spot; modernVolume(H, yard, 0, 0, { wall: '#cfcbc0', wood, on: [0, 1, 0, 1], salt: 3 }); g.set(K.GREEN, '#7f9a55'); g.cap(yard, H.levels[0].h);
   if (low > 1) modernVolume(H, link, 1, low - 1, { wall: mixColor(wood, '#efe6d6', 0.2), wood, on: [0, 1, 0, 1], salt: 5, balconies: 0.3 }); flatRoof(H, { q: link, y: H.levels[low - 1].v + H.levels[low - 1].h, wall: '#e4e0d6', parapet: 0.3, kind: K.GREEN });
   bars.forEach((b, i) => { const ff = !whole ? f + 1 : i === (H.main === 0 ? 1 : 0) || f < 6 ? f : f - 1; modernVolume(H, b, 0, ff - 2, { wall: i ? wall : mixColor(wall, '#d9d6cc', 0.4), wood, salt: i, kinds: ['front', 'side', 'front', 'side'], groundGlass: true }); const flat = flatRoof(H, { q: b, y: H.levels[ff - 2].v + H.levels[ff - 2].h, wall, wallKind: K.STUCCO, parapet: 0.35, kind: K.GREEN, color: '#7f9a55' }); if (whole) penthouse(H, offsetQuad(b, [-1.8, -3.2, -1.8, -3.2]), ff - 1, wood, ['side', 'side', 'side', 'side'], flat, i); });
   g.level = 1; for (let i = 0; i < 5; i++) { const p = inQuad(yard, side ? 0.45 + 0.5 * H.r(70, i) : 0.05 + 0.5 * H.r(70, i), 0.25 + 0.5 * H.r(71, i)), y = H.levels[0].h; g.set(K.HEDGE, '#5f8a42', { seed: i * 30 }); g.lathe(p.x, p.z, [[0.1, y], [0.9, y + 0.3], [1.0, y + 0.8], [0.6, y + 1.3], [0, y + 1.45]], 7); } g.level = 0;
@@ -173,13 +173,24 @@ export function hall(H) {
   g.level = 1; g.set(K.METAL, '#a7adb0'); for (let i = 0; i < 5; i++) { const p = inQuad(H.q, 0.15 + 0.17 * i, 0.5), y = h + roof.peak - 0.1; g.lathe(p.x, p.z, [[0.5, y], [0.5, y + 0.6], [0.75, y + 0.7], [0.75, y + 1], [0, y + 1.2]], 8); } g.level = 0; H.top = h + roof.peak + 1;
 }
 
-/** Eleganter Wohnturm: Glaskern, umlaufende geschwungene Balkone, begrünter Sockel. */
+/**
+ * Maße des Wohnturms, gemeinsam für Fassade und Rohbau: Sockelgeschoße auf dem ganzen Grund, darüber gerundete Decken, die sich
+ * von Geschoß zu Geschoß leicht drehen. total = Geschoße im fertigen Zustand; ring(j, inset) = Umriss der Decke j, inset Meter eingerückt.
+ */
+const TURN = 0.33, SWELL = 1.15;
+export function towerShape(H, total = H.view.construction?.floors ?? H.floors) {
+  const [a, b] = [H.edges[0].F.L, H.edges[1].F.L], r = Math.min(a, b) * 0.36, stretch = Math.min(1.35, Math.max(1, (a / b) ** 0.7)), N = 28;
+  const outline = (rad, k = 0, amp = 0) => Array.from({ length: N }, (_, i) => { const t = (-i / N) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), p = Math.pow(Math.abs(c) ** 3.2 + Math.abs(s) ** 3.2, -1 / 3.2) * (rad + amp * Math.sin(t * 2 + k)); return { x: c * p * stretch, z: s * p }; }).reverse();
+  return { N, podium: Math.max(1, Math.min(2, total - 1)), core: outline(r - 1.6), plain: (inset) => outline(r - inset), ring: (j, inset = 0) => outline(r - inset, j * TURN, SWELL) };
+}
+/** Eleganter Wohnturm: Glaskern, umlaufende geschwungene Balkone, begrünter Sockel. Im Bau ohne Krone und nur so hoch, wie er fertig ist. */
 export function tower(H) {
-  const { g } = H; H.storeys(4.8, 3.25); const f = H.floors, wood = H.pick(WOOD, 30), podium = Math.max(1, Math.min(2, f - 1)), yp = podium < f ? H.levels[podium].v : H.eave, r = Math.min(H.edges[0].F.L, H.edges[1].F.L) * 0.36, stretch = Math.min(1.35, Math.max(1, (H.edges[0].F.L / H.edges[1].F.L) ** 0.7)), N = 28;
-  modernVolume(H, H.q, 0, podium - 1, { wall: '#e4e0d6', wood, kinds: ['front', 'side', 'front', 'side'], balconies: 0 }); flatRoof(H, { y: yp, wall: '#e4e0d6', parapet: 0.5, kind: K.GREEN }); entrance(H, H.edges[H.main].F, H.edges[H.main].F.L / 2, { color: DARK, canopy: wood, w: 2.4 });
-  const outline = (rad, k = 0, amp = 0) => Array.from({ length: N }, (_, i) => { const a = (-i / N) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), p = Math.pow(Math.abs(c) ** 3.2 + Math.abs(s) ** 3.2, -1 / 3.2) * (rad + amp * Math.sin(a * 2 + k)); return { x: c * p * stretch, z: s * p }; }).reverse();
-  const core = outline(r - 1.6); g.set(K.CURTAIN, '#50585d', { a: 1.75 * 20, b: 3.25 * 20, seed: 9 }); const y1 = H.eave; g.loop(core, yp, y1, yp);
+  const { g } = H; H.storeys(4.8, 3.25); const f = H.floors, wood = H.pick(WOOD, 30), { N, podium, core, plain, ring } = towerShape(H), whole = f >= (H.view.construction?.floors ?? f), low = Math.min(podium, f), yp = H.levels[low - 1].v + H.levels[low - 1].h;
+  modernVolume(H, H.q, 0, low - 1, { wall: '#e4e0d6', wood, kinds: ['front', 'side', 'front', 'side'], balconies: 0 }); entrance(H, H.edges[H.main].F, H.edges[H.main].F.L / 2, { color: DARK, canopy: wood, w: 2.4 }); if (f < podium) return;
+  flatRoof(H, { y: yp, wall: '#e4e0d6', parapet: 0.5, kind: K.GREEN }); const y1 = H.eave;
+  if (f > podium) { g.set(K.CURTAIN, '#50585d', { a: 1.75 * 20, b: 3.25 * 20, seed: 9 }); g.loop(core, yp, y1, yp); }
   const slabAt = (y, pts) => { g.set(K.PLAIN, '#f6f5f0'); g.loop(pts, y - 0.3, y); g.cap(pts, y); g.ao = 0.6; g.cap(pts, y - 0.3, false); g.ao = 1; };
-  for (let j = podium; j < f; j++) { const y = H.levels[j].v, pts = outline(r, j * 0.33, 1.15); slabAt(y, pts); g.set(K.GLASSRAIL, '#bcd6d4'); g.loop(outline(r - 0.08, j * 0.33, 1.15), y + 0.05, y + 1.1); if (j % 3 === 0) { g.level = 2; const p = pts[(j * 5) % N]; g.set(K.HEDGE, '#6f9a4a', { seed: j * 11 }); g.lathe(p.x * 0.94, p.z * 0.94, [[0.3, y], [0.7, y + 0.6], [0.6, y + 1.5], [0, y + 1.9]], 6); g.level = 0; } }
-  const crown = outline(r, f * 0.33, 1.15); slabAt(y1 + 0.3, crown); const cr = outline(r - 3.2); H.view.attic ? g.set(K.CURTAIN, '#50585d', { a: 35, b: 66, seed: 4 }) : g.set(K.WOOD, wood); g.loop(cr, y1 + 0.3, y1 + 3.6, y1 + 0.3); slabAt(y1 + 3.9, outline(r - 2.8)); H.eave = y1; H.top = y1 + 4; g.level = 2; g.set(K.METAL, '#c9cdd0'); g.beam([0, y1 + 3.9, 0], [0, y1 + 11, 0], 0.09); g.level = 0;
+  for (let j = podium; j < f; j++) { const y = H.levels[j].v, pts = ring(j); slabAt(y, pts); g.set(K.GLASSRAIL, '#bcd6d4'); g.loop(ring(j, 0.08), y + 0.05, y + 1.1); if (j % 3 === 0) { g.level = 2; const p = pts[(j * 5) % N]; g.set(K.HEDGE, '#6f9a4a', { seed: j * 11 }); g.lathe(p.x * 0.94, p.z * 0.94, [[0.3, y], [0.7, y + 0.6], [0.6, y + 1.5], [0, y + 1.9]], 6); g.level = 0; } }
+  if (!whole) { if (f > podium) slabAt(y1, ring(f)); return; }
+  slabAt(y1 + 0.3, ring(f)); const cr = plain(3.2); H.view.attic ? g.set(K.CURTAIN, '#50585d', { a: 35, b: 66, seed: 4 }) : g.set(K.WOOD, wood); g.loop(cr, y1 + 0.3, y1 + 3.6, y1 + 0.3); slabAt(y1 + 3.9, plain(2.8)); H.eave = y1; H.top = y1 + 4; g.level = 2; g.set(K.METAL, '#c9cdd0'); g.beam([0, y1 + 3.9, 0], [0, y1 + 11, 0], 0.09); g.level = 0;
 }

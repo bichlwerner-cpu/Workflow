@@ -17,11 +17,12 @@ export const auction = {
     const { state, sel } = app, a = state.auctions.find((x) => x.id === auctionId);
     if (!a) return gone(root, close, 'Dieser Termin ist vorbei', 'Das Gericht hat die Versteigerung schon abgeschlossen.');
     if (a.status === 'announced') return waiting(root, app, a, close);
-    if (a.status === 'done') return gone(root, close, 'Der Hammer ist gefallen', a.result?.winner ? `${a.result.winner === 'player' ? 'Du hast' : `${a.result.winner} hat`} den Zuschlag bei ${eur(a.result.price)} bekommen.` : 'Es gab kein Gebot.');
+    if (a.status === 'done') return gone(root, close, 'Der Hammer ist gefallen', a.result?.winner ? a.result.winner === 'player' ? `Du hast den Zuschlag bei ${eur(a.result.price)} bekommen.` : `Ersteigert von ${a.result.by ?? a.result.winner}, um ${eur(a.result.price)}.` : 'Es gab kein Gebot.');
 
     const p = state.properties[a.propertyId], est = sel.estimate(state, p), costRate = buyingCostRate(state, 'auction');
     const max = () => sel.auctionMaxBid(state, a), court = createCourt(), live = () => a.live;
-    let timer = 0, alive = true, quitting = false, limit = Math.max(a.minBid, Math.min(max(), snap(est.mid / (1 + costRate), 1000)));
+    let timer = 0, alive = true, quitting = false, fair = snap(est.mid / (1 + costRate), 1000), limit = Math.max(a.minBid, Math.min(max(), fair));
+    const proposal = limit;
     let shown = 0;
     /** Wer nach einem Sprunggebot sichtbar aufgegeben hat. Stilles Aussteigen bleibt unsichtbar. */
     const gaveUp = new Set();
@@ -50,7 +51,7 @@ export const auction = {
           ['Objekt', facts(p)], ['Zustand', conditionText(p)], p.type !== 'plot' ? ['Vermietung', p.units > 1 ? `${p.occupied} von ${p.units} vermietet` : p.occupied ? 'vermietet' : 'leer'] : null,
           ['Schätzwert des Gerichts', eur(a.appraisal), { tip: TERMS.schaetz }], ['Deine Schätzung', `${eurShort(est.low)} bis ${eurShort(est.high)}`],
         ])),
-        h('section', h('h3', 'Dein Rahmen'), limitBox, lines([['Höchstens finanzierbar', eur(max()), { tip: 'Aus deinem Konto, dem Vadium und dem höchsten Kredit, den dir derzeit eine Bank gibt.' }], ['Hinterlegtes Vadium', eur(a.vadium), { tip: TERMS.vadium }]]), p.inspected < 2 ? tag('Mängel sind möglich, es gibt kein Gutachten', 'sun', 'warn') : null),
+        h('section', h('h3', 'Dein Rahmen'), limitBox, lines([['Höchstens finanzierbar', eur(max()), { tip: 'Aus deinem Konto, dem Vadium und dem höchsten Kredit, den dir derzeit eine Bank gibt.' }], ['Hinterlegtes Vadium', eur(a.vadium), { tip: TERMS.vadium }]]), h('p.muted.deal-limit-note', limit >= max() ? 'Weiter reicht dein Geld derzeit nicht. Mit etwas Glück genügt es, sicher ist hier nichts.' : proposal > fair ? 'Schon das geringste Gebot kostet mit Nebenkosten mehr, als das Haus nach deiner Schätzung wert ist. Zuschauen ist hier keine Schande.' : `Bei ${eur(proposal)} zahlst du mit Nebenkosten ungefähr, was das Haus nach deiner Schätzung wert ist. Oft bietet jemand mehr.`), p.inspected < 2 ? tag('Mängel sind möglich, es gibt kein Gutachten', 'sun', 'warn') : null),
         h('section.deal-entry-go', h('p', 'Geboten wird laut und schnell. Nach dem dritten Aufruf ohne neues Gebot fällt der Hammer. Jedes Gebot ist bindend.'),
           keyed(button('Saal betreten', enter, { icon: 'gavel', wide: true, reason: can ? null : `Du kannst derzeit nur ${eur(max())} finanzieren, das geringste Gebot ist ${eur(a.minBid)}.` }), 'enter'),
           can ? null : button('Zuschauen und Vadium zurückholen', () => { enter(); quit(); }, { kind: 'quiet', wide: true }),
@@ -146,7 +147,9 @@ export const auction = {
 
     // ── Zuschlag ──
     function finish(r) {
-      running = false; clearTimeout(timer); drawDesk(); if (live().leader) court.state(live().leader, 'bekommt es', { up: true }); court.countdown(0); court.lamps(3); court.hammer(1); app.audio.play('hammer');
+      running = false; clearTimeout(timer); drawDesk();
+      if (live().leader) for (const b of live().bidders) b.id === live().leader ? court.state(b.id, 'bekommt es', { up: true }) : court.state(b.id, 'geht leer aus', { out: true });
+      court.countdown(0); court.lamps(3); court.hammer(1); app.audio.play('hammer');
       const won = r.type === 'sold' && r.who === 'player', deal = won ? r.deal : null;
       say(r.type === 'unsold' ? 'Kein Gebot. Die Versteigerung ist gescheitert.' : won ? 'Und zum Dritten! Zuschlag an Nummer 7.' : `Und zum Dritten! Zuschlag bei ${eur(r.amount)}.`);
       court.board(r.type === 'unsold' ? 'Kein Zuschlag' : 'Zuschlag bei', r.type === 'unsold' ? '–' : eur(r.amount), won ? 'Nummer 7, das bist du' : r.name ?? 'niemand hat geboten');
@@ -157,9 +160,9 @@ export const auction = {
       desk.replaceChildren(...(won ? [stamp('Zuschlag', 'good'),
         h('div.deal-ending-text', h('h3', `Ersteigert um ${eur(r.amount)}`), h('p', `Das sind ${pct(r.amount / a.appraisal, 0)} des Schätzwerts. Mit Nebenkosten zahlst du ${eur(total)}, dein Vadium von ${eur(a.vadium)} wird angerechnet.`), h('p.muted', `Zahl bis ${until(deal.until)}, sonst verfällt das Vadium.`)),
         h('div.deal-ending-go', keyed(button('Jetzt finanzieren', () => { close({ dealId: deal.id }); app.openScene('finance', { dealId: deal.id }); }, { icon: 'bank' }), 'go'), button('Später', () => close({ dealId: deal.id }), { kind: 'quiet' }))]
-        : [h('div.deal-ending-text', h('h3', r.type === 'unsold' ? 'Niemand hat geboten' : `${r.name} bekommt den Zuschlag`), h('p', `Dein Vadium von ${eur(a.vadium)} ist wieder auf deinem Konto.`), r.type === 'unsold' ? null : h('p', gap >= 0 ? `${eur(r.amount)} waren ${gap < 1000 ? 'genau an deinem Limit' : `${eur(gap)} über deinem Limit`}. Richtig, dass du dort aufgehört hast.` : `Bis zu deinem Limit wären noch ${eur(-gap)} Luft gewesen.`)),
+        : [h('div.deal-ending-text', h('h3', r.type === 'unsold' ? 'Niemand hat geboten' : `${r.name} bekommt den Zuschlag`), h('p', `Dein Vadium von ${eur(a.vadium)} ist wieder auf deinem Konto.`), r.type === 'unsold' ? null : h('p', gap >= 0 ? `${eur(r.amount)} waren ${gap < 1000 ? 'genau an deinem Limit' : `${eur(gap)} über deinem Limit`}. Richtig, dass du dort aufgehört hast.` : r.amount + (live().step ?? 0) <= limit ? `Bis zu deinem Limit wären noch ${eur(-gap)} Luft gewesen.` : 'Der nächste Schritt wäre schon über deinem Limit gewesen. Knapp daneben, aber richtig aufgehört.')),
           h('div.deal-ending-go', keyed(button('Zurück zur Stadt', () => close({ lost: true })), 'go'))]));
-      desk.querySelector('[data-k=go]').focus({ preventScroll: true });
+      desk.querySelector('[data-k=go]').focus({ preventScroll: true }); app.shield();
     }
 
     /** Nach einem Klick ins Leere soll Enter trotzdem mitbieten. */

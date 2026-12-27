@@ -249,8 +249,9 @@ function bust(look, mood) {
 
 // ── Aussehen aus Zufallszahl und Rolle ──────────────────────────────────────
 
-const FEMALE = new Set('Anna Sophie Ivana Leyla Katharina Emma Amira Zeynep Magdalena Rosa Nina Maria Hedwig Aleksandra Lena Elif Birgit Theresa Sandra Greta Valentina Renate Nadja Selin Oma Frau Obfrau Eva Lisa Julia Sarah Laura Marie Johanna Barbara Elisabeth Christine Gabriele Ingrid Helga Margarete Brigitte Fatma Ayşe Jelena Milica Petra Claudia Martina Andrea Monika Sabine'.split(' '));
-const MALE = new Set('Mehmet Lukas Franz Georg Dragan Tobias Helmut David Andrei Felix Marko Ernst Karim Stefan Paul Johann Milan Konrad Viktor Alois Emir Leopold Sepp Otto Jonas Herr KR Hans Josef Karl Peter Michael Thomas Martin Andreas Wolfgang Walter Gerhard Heinz Kurt Max Simon Ali Mustafa Ahmed Luka Nikola Goran'.split(' '));
+// Jeder Vorname aus FIRST in tenants.js und jeder Verkäufer aus market.js muss in genau einer Liste stehen, sonst würfelt das Gesicht
+const FEMALE = new Set('Anna Sophie Ivana Leyla Katharina Emma Amira Zeynep Magdalena Rosa Nina Maria Hedwig Aleksandra Lena Elif Birgit Theresa Sandra Greta Valentina Renate Nadja Selin Oma Frau Obfrau Eva Lisa Julia Sarah Laura Marie Johanna Barbara Elisabeth Christine Gabriele Ingrid Helga Margarete Brigitte Fatma Ayşe Jelena Milica Petra Claudia Martina Andrea Monika Sabine Fatima Gerlinde Aylin'.split(' '));
+const MALE = new Set('Mehmet Lukas Franz Georg Dragan Tobias Helmut David Andrei Felix Marko Ernst Karim Stefan Paul Johann Milan Konrad Viktor Alois Emir Leopold Sepp Otto Jonas Herr KR Hans Josef Karl Peter Michael Thomas Martin Andreas Wolfgang Walter Gerhard Heinz Kurt Max Simon Ali Mustafa Ahmed Luka Nikola Goran Emre Johannes Matthias Rainer Jakob'.split(' '));
 function presentation(name) {
   for (const word of String(name ?? '').split(/[\s.,„“"]+/)) { if (FEMALE.has(word)) return true; if (MALE.has(word)) return false; }
   return null;

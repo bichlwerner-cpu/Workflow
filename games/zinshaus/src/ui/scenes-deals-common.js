@@ -5,6 +5,7 @@ import { BANKS, BUY_COSTS, LOAN_FEE, SELL_FEE, TAX_RATE } from '../sim/constants
 import { conditionWord, energyLabel, styleName, typeName } from '../sim/property.js';
 import { annuity } from '../sim/bank.js';
 import { eur, num, pct, monthName, yearOf } from '../sim/format.js';
+import { LOAN_YEARS } from './panels-kit.js';
 export { monthsDative } from '../sim/format.js';
 
 addIcons({
@@ -30,7 +31,7 @@ export const TERMS = {
   energy: 'Energieklasse A ist sparsam, G ein Loch in der Wand. Eine bessere Klasse hebt Miete und Wert.',
   richtwert: 'Im Altbau (vor 1945) deckelt das Mietrecht die Miete. Die Grenze hängt von Lage und Ausstattung ab, vereinfacht nach dem Richtwertsystem.',
   schaetz: 'Schätzwert des gerichtlichen Gutachters. Mängel, die er nicht gefunden hat, stehen nicht drin.',
-  tax: `${pct(TAX_RATE, 0)} Körperschaftsteuer auf den Jahresgewinn deiner GmbH. Verluste und Sanierungen drücken sie.`,
+  tax: `${pct(TAX_RATE, 0)} Steuer auf den Jahresgewinn deiner GmbH. Verluste und Sanierungen drücken sie.`,
   bullet: 'Endfällig: Du zahlst monatlich nur Zinsen. Am Schluss ist die ganze Kreditsumme auf einmal fällig.',
 };
 
@@ -147,6 +148,7 @@ export function loanTerms(offer, { amount, rateKind, years }, shock = 0) {
   return { rate, months, payment, interest: (amount * rate) / 12, bullet: offer.kind === 'bullet' };
 }
 export const clampYears = (offer, years) => Math.min(offer.years[1], Math.max(offer.years[0], years));
+export { LOAN_YEARS };
 
 /**
  * Bankenvergleich mit Reglern. choice = { bankId|null, amount, rateKind, years } wird direkt verändert, onchange danach gerufen.
@@ -201,5 +203,5 @@ export function loanPicker({ offers, choice, onchange, cash, columns = ['Bank', 
 /** Startwahl: günstigste Bank, die zusagt, sonst ohne Kredit. enough(offer) bevorzugt Banken, mit denen sich das Vorhaben auch ausgeht. */
 export function firstChoice(offers, { share = 1, enough = () => true } = {}) {
   const list = offers.filter((x) => x.approved && x.bankId !== 'blitz').sort((a, b) => a.rateVar - b.rateVar), o = list.find(enough) ?? list[0];
-  return { bankId: o?.bankId ?? null, amount: o ? Math.max(5000, Math.floor((o.max * share) / 1000) * 1000) : 0, rateKind: 'variable', years: o ? clampYears(o, 25) : 25, wish: undefined };
+  return { bankId: o?.bankId ?? null, amount: o ? Math.max(5000, Math.floor((o.max * share) / 1000) * 1000) : 0, rateKind: 'variable', years: o ? clampYears(o, LOAN_YEARS) : LOAN_YEARS, wish: undefined };
 }

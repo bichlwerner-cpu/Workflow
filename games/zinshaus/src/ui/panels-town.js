@@ -2,7 +2,7 @@
 import { h, s, icon } from './dom.js';
 import { sign, button, rows, meter, tag, note, lineChart, sparkline, segmented } from './components.js';
 import { sel } from '../sim/game.js';
-import { TEAM, DISTRICTS, PHASES, RIVALS, LEVELS, SELL_FEE, TAX_RATE, TYPES } from '../sim/constants.js';
+import { TEAM, DISTRICTS, PHASES, RIVALS, LEVELS, SELL_FEE, TAX_RATE } from '../sim/constants.js';
 import { GOALS } from '../sim/goals.js';
 import { clamp, hash01 } from '../sim/rng.js';
 import { num, dateLabel, monthsDative, monthsLabel } from '../sim/format.js';
@@ -17,7 +17,7 @@ function benefit(st, role) {
   if (role === 'manager') return units ? `Kümmert sich um ${plural(units, 'Einheit', 'Einheiten')}. Leere Häuser füllen sich um ein Fünftel schneller, die Stimmung steigt um 8 Punkte.` : 'Lohnt sich erst, wenn du etwas vermietest.';
   if (role === 'builder') { const spent = -(Math.min(pl.year.works ?? 0, last.works ?? 0)); return `Rechnet sich ab rund ${about(year / 0.1)} Bauvolumen im Jahr.${spent > 1 ? ` Zuletzt hast du ${about(spent)} verbaut, das wären ${about(spent * 0.1)} Ersparnis.` : ''}`; }
   if (role === 'broker') return `Spart beim Kauf 3,6 % Provision und beim Verkauf ${pct(SELL_FEE - 0.008)}. Rechnet sich ab rund ${about(year / SELL_FEE)} Umsatz im Jahr. Dazu kommen drei Inserate mehr am Markt.`;
-  if (role === 'tax') { const due = sel.taxDue(st); return `Rechnet sich ab rund ${about(year / (TAX_RATE * 0.2))} Gewinn im Jahr. ${due ? `Stand heute zahlst du heuer ${eur(due)} Steuer.` : 'Derzeit fällt keine Steuer an.'}`; }
+  if (role === 'tax') { const due = sel.taxDue(st); return `Rechnet sich ab rund ${about(year / (TAX_RATE * 0.2))} Gewinn im Jahr. ${due ? `Stand heute zahlst du heuer ${eur(due)} Steuer.` : 'Stand heute fällt für heuer keine an.'}`; }
   if (role === 'lawyer') return 'Nimmt vielen Ereignissen die Spitze: Mietstreit, Bescheide und Verträge enden billiger.';
   return 'Zeigt im Fenster „Stadt“ die nächste Marktphase, die Zinsrichtung und die Chancen der Stadtprojekte.';
 }
@@ -79,16 +79,18 @@ function projects(app) {
     const good = x.boost > 0, where = DISTRICTS[x.district].name, side = Object.keys(x.side).map((k) => DISTRICTS[k].name);
     const lobby = (against) => app.act('lobby', { projectId: x.id, against }), odds = (shift = 0) => clamp(x.chance + x.support + shift, 0.05, 0.97), say = (o) => (analyst ? pct(o, 0) : oddsWord(o));
     const effect = (against) => { const a = odds(), b = odds(against ? -LOBBY : LOBBY); return `Aussicht danach: ${say(b)}${say(a) === say(b) ? ', nur etwas ' + (against ? 'schlechter' : 'besser') : ''}`; };
-    const reason = st.player.level < 5 ? 'Einfluss im Gemeinderat hast du ab Stufe 5.' : st.player.cash < cost ? 'Dafür fehlt dir das Geld.' : Math.abs(x.support) >= 0.3 ? 'Mehr Einfluss geht nicht.' : null;
+    const reason = st.player.level < 5 ? 'Einfluss im Gemeinderat hast du ab Stufe 5.' : st.player.cash < cost ? 'Dafür fehlt dir das Geld.' : null;
+    /** Die Grenze gilt je Richtung: Wer sich umentscheidet, darf zurück. */
+    const maxed = (against) => (Math.abs(x.support + (against ? -LOBBY : LOBBY)) > 0.31 ? 'Mehr Einfluss geht nicht.' : null);
     return h('section.l-card',
-      h('div.row.between', h('h4', x.name), tag(...STAGE[x.stage])),
-      h('p', x.stage === 'rejected' ? `${where} muss ohne auskommen.` : `${good ? 'Hebt' : 'Drückt'} die Preise ${IN_DISTRICT[x.district]}${side.length ? `, etwas auch in: ${side.join(', ')}` : ''}.${analyst && x.stage !== 'done' ? ` Jonas Riedl rechnet mit ${pctSigned(x.boost, 0)} bis zur Fertigstellung.` : ''}`),
+      h('div.row.between', h('h4', x.name), tag(STAGE[x.stage][0], x.stage === 'rejected' && !good ? 'good' : STAGE[x.stage][1])),
+      h('p', x.stage === 'rejected' ? (good ? `${where} muss ohne auskommen.` : `${where} bleibt davon verschont. Den Preisen dort tut das gut.`) : `${good ? 'Hebt' : 'Drückt'} die Preise ${IN_DISTRICT[x.district]}${side.length ? `, etwas auch in: ${side.join(', ')}` : ''}.${analyst && x.stage !== 'done' ? ` Jonas Riedl rechnet mit ${pctSigned(x.boost, 0)} bis zur Fertigstellung.` : ''}`),
       x.stage === 'building' ? [meter(x.progress), h('p.k-line', `${pct(x.progress, 0)} fertig`, h('span', `noch rund ${monthsLabel(Math.max(1, Math.round((1 - x.progress) * x.months)))}`))] : null,
       x.stage === 'rumor' ? [
         h('p.k-line', 'Entscheidung', h('span', analyst ? dateLabel(x.decide) : 'in den nächsten Monaten')),
         h('p.k-line', 'Aussicht auf ein Ja', h('span', { tip: analyst ? null : 'Eine Marktanalyse nennt dir die Chance auf den Prozentpunkt genau.' }, `${analyst ? `${pct(odds(), 0)}, ` : ''}${oddsWord(odds())}`)),
         x.support ? h('p.k-line', 'Dein Einfluss', h('span', `${x.support > 0 ? '+' : '−'}${Math.round(Math.abs(x.support) * 100)} Prozentpunkte`)) : null,
-        h('div.l-lobby', [['Dafür werben', false], ['Dagegen werben', true]].map(([label, against]) => [button(label, () => lobby(against), { small: true, kind: 'quiet', reason, tip: `Kostet ${eur(cost)} und ${against ? 'senkt' : 'hebt'} die Chance um 15 Prozentpunkte.` }), h('small', effect(against))])),
+        h('div.l-lobby', [['Dafür werben', false], ['Dagegen werben', true]].map(([label, against]) => [button(label, () => lobby(against), { small: true, kind: 'quiet', reason: reason ?? maxed(against), tip: `Kostet ${eur(cost)} und ${against ? 'senkt' : 'hebt'} die Chance um 15 Prozentpunkte.` }), h('small', maxed(against) ?? effect(against))])),
         h('small', reason ?? `Jede Kampagne kostet ${eur(cost)} und verschiebt die Chance um 15 Prozentpunkte.`)] : null);
   });
 }
@@ -136,7 +138,7 @@ function rivalDetail(app, r, d, word, tone) {
     h('p', plans.text, plans.sites ? ` ${plural(plans.sites, 'Baustelle läuft', 'Baustellen laufen')}.` : ''),
     r.stress > 0.6 ? h('p.muted', 'Unter Druck wird verkauft. Eine Anfrage bei einem ihrer Häuser hat jetzt gute Chancen.') : null,
     h('p.muted', `Kauft am liebsten: ${d.likes.map((k) => DISTRICTS[k].name).join(', ')}.`), rows([['Immobilien', eurShort(q.assets)], ['Kassa', eurShort(q.cash)], ['Schulden', `−${eurShort(q.debt)}`], ['Übernahme kostet', eurShort(q.price), { sum: true, tip: 'Eigenkapital der Firma mit Aufschlag. Schulden und Kassa gehen mit über.' }]]),
-    h('div.l-list', list.slice(0, 5).map(({ p, est }) => houseRow(app, p, h('span.l-head', sign(p.address, true)), h('b.l-price', `rund ${eurShort(est.mid)}`), h('span.l-sub', `${TYPES[p.type].name}, ${DISTRICTS[p.district].name}`)))), list.length > 5 ? h('p.muted', `und ${list.length - 5} weitere`) : null,
+    h('div.l-list', list.slice(0, 5).map(({ p, est }) => houseRow(app, p, h('span.l-head', sign(p.address, true)), h('b.l-price', `rund ${eurShort(est.mid)}`), h('span.l-sub', `${sel.typeName(p)}, ${DISTRICTS[p.district].name}`)))), list.length > 5 ? h('p.muted', `und ${list.length - 5} weitere`) : null,
     button('Firma übernehmen', take, { small: true, reason }), reason ? h('small', reason) : null);
 }
 
@@ -184,10 +186,12 @@ const money = (g, x) => (g.value[1] >= 1000 ? eurShort(x) : num(x));
 export function renderGoals(body, app) {
   const st = app.state, done = st.goals.done, worth = sel.netWorth(st), level = st.player.level, next = sel.nextLevel(st), prize = st.scenario === 'sandbox' ? () => null : (g) => h('small', g.reward ? `Prämie ${eur(g.reward)}` : '');
   const guide = GOALS.filter((g) => g.kind === 'guide'), now = goalsNow(st)[0], current = guide.find((g) => g.id === now?.id), milestones = GOALS.filter((g) => g.kind === 'milestone').map((g) => ({ ...g, value: g.progress(st) })).sort((a, b) => (done[a.id] === undefined ? 0 : 1) - (done[b.id] === undefined ? 0 : 1) || b.value[0] / b.value[1] - a.value[0] / a.value[1]);
+  /** Schon erfüllt, aber noch nicht gutgeschrieben: gleiche Auskunft wie auf der Zielkarte. */
+  const met = (g) => done[g.id] === undefined && !!sel.goalDone?.(st, g.id), settled = () => h('p', h('span.good', h('b', 'Erledigt.'), ' Abgerechnet wird zum Monatswechsel.'));
   painter(body, () => [
     h('div.l-level', h('b.sign-no', level), h('div.grow', h('h3', LEVELS[level - 1].name), next ? [meter(Math.max(0, worth - LEVELS[level - 1].worth) / (next.worth - LEVELS[level - 1].worth), 'sun'), h('p.k-line', `${eurShort(worth)} Eigenkapital`, h('span', `${next.name} ab ${eurShort(next.worth)}`))] : h('p', 'Du hast alles erreicht, was Marienbruck zu bieten hat.'))),
-    current ? section('Erste Schritte', h('ol.l-goals', guide.map((g) => { const ok = done[g.id] !== undefined, [a, b] = g.progress(st); return h(`li${ok ? '.done' : g === current ? '.now' : ''}`, icon(ok ? 'check' : g === current ? 'right' : 'pOpen'), h('div.grow', h('b', g.title), g === current ? [h('p', g.text), b > 1 ? [meter(a / b), h('small', `${eur(a)} von ${eur(b)}`)] : null] : null), ok ? null : prize(g)); }))) : null,
-    section('Meilensteine', h('ol.l-goals', milestones.map((g) => { const ok = done[g.id] !== undefined, [a, b] = g.value; return h(`li${ok ? '.done' : ''}`, icon(ok ? 'check' : 'goals'), h('div.grow', h('b', g.title), ok ? h('small', `Geschafft im ${dateLabel(done[g.id])}`) : [h('p', g.text), b > 1 ? [meter(a / b), h('small', `${money(g, Math.min(a, b))} von ${money(g, b)}`)] : null]), ok ? null : prize(g)); }))),
+    current ? section('Erste Schritte', h('ol.l-goals', guide.map((g) => { const ok = done[g.id] !== undefined, [a, b] = g.progress(st); return h(`li${ok ? '.done' : g === current ? '.now' : ''}`, icon(ok || met(g) ? 'check' : g === current ? 'right' : 'pOpen'), h('div.grow', h('b', g.title), met(g) ? settled() : g === current ? [h('p', g.text), b > 1 ? [meter(a / b), h('small', `${eur(a)} von ${eur(b)}`)] : null] : null), ok ? null : prize(g)); }))) : null,
+    section('Meilensteine', h('ol.l-goals', milestones.map((g) => { const ok = done[g.id] !== undefined, [a, b] = g.value; return h(`li${ok ? '.done' : ''}`, icon(ok || met(g) ? 'check' : 'goals'), h('div.grow', h('b', g.title), ok ? h('small', `Geschafft im ${dateLabel(done[g.id])}`) : met(g) ? settled() : [h('p', g.text), b > 1 ? [meter(a / b), h('small', `${money(g, Math.min(a, b))} von ${money(g, b)}`)] : null]), ok ? null : prize(g)); }))),
     section('Stufen', h('ol.l-ladder', LEVELS.map((l) => h(`li${l.n < level ? '.done' : l.n === level ? '.now' : ''}`, h('b.sign-no', l.n), h('div.grow', h('b', l.name), h('small', l.unlock)), h('span', l.worth ? eurShort(l.worth) : 'Start'))))),
   ]);
 }

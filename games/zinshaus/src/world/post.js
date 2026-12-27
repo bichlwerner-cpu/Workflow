@@ -11,9 +11,9 @@ const LEVELS = 5;
 const TIERS = { low: { samples: 2, ao: 0, bloomDay: false }, medium: { samples: 4, ao: 8, bloomDay: true }, high: { samples: 4, ao: 14, bloomDay: true } };
 
 const AO_FRAG = (count) => `
-varying vec2 vUv; uniform highp sampler2D tDepth; uniform vec2 uRes; uniform vec2 uTan; uniform float uNear, uFar, uRadius;
+varying vec2 vUv; uniform highp sampler2D tDepth; uniform vec2 uRes; uniform vec2 uTan, uMid; uniform float uNear, uFar, uRadius;
 float viewZ(vec2 uv){ float d = texture2D(tDepth, uv).x; return (uNear * uFar) / (uFar - d * (uFar - uNear)); }
-vec3 viewPos(vec2 uv){ float z = viewZ(uv); return vec3((uv * 2.0 - 1.0) * uTan * z, -z); }
+vec3 viewPos(vec2 uv){ float z = viewZ(uv); return vec3((uv * 2.0 - 1.0 + uMid) * uTan * z, -z); } // uMid: seitlich verschobenes Bild
 void main(){
   vec3 p = viewPos(vUv); if (-p.z > uFar * 0.6) { gl_FragColor = vec4(1.0); return; }
   vec2 t = 1.0 / uRes;
@@ -95,7 +95,7 @@ export function createPost(renderer) {
     get target() { return target; },
     setQuality(q) {
       if (q === tier) return; tier = q; ao?.dispose(); ao = null;
-      if (TIERS[q].ao) ao = mat(AO_FRAG(TIERS[q].ao), { tDepth: null, uRes: V(), uTan: V(), uNear: 1, uFar: 1, uRadius: 5 });
+      if (TIERS[q].ao) ao = mat(AO_FRAG(TIERS[q].ao), { tDepth: null, uRes: V(), uTan: V(), uMid: V(), uNear: 1, uFar: 1, uRadius: 5 });
       if (w > 1) allocate();
     },
     /** Größe der Leinwand in Gerätepixeln; share = Verkleinerung des Szenenbilds. */
@@ -107,7 +107,7 @@ export function createPost(renderer) {
       f.tScene.value = target.texture; f.tAo.value = white; f.tBloom.value = black; f.uAo.value = 0;
       if (ao) {
         const a = ao.uniforms, tan = Math.tan((camera.fov * Math.PI) / 360);
-        a.tDepth.value = target.depthTexture; a.uRes.value.set(aoA.width, aoA.height); a.uTan.value.set(tan * camera.aspect, tan); a.uNear.value = camera.near; a.uFar.value = camera.far; a.uRadius.value = THREE.MathUtils.clamp(look.dist * 0.026, 3.2, 15);
+        a.tDepth.value = target.depthTexture; a.uRes.value.set(aoA.width, aoA.height); a.uTan.value.set(tan * camera.aspect, tan); a.uMid.value.set(camera.projectionMatrix.elements[8], camera.projectionMatrix.elements[9]); a.uNear.value = camera.near; a.uFar.value = camera.far; a.uRadius.value = THREE.MathUtils.clamp(look.dist * 0.026, 3.2, 15);
         pass(ao, aoA);
         blur.uniforms.tMap.value = aoA.texture; blur.uniforms.uDir.value.set(1 / aoA.width, 0); pass(blur, aoB);
         blur.uniforms.tMap.value = aoB.texture; blur.uniforms.uDir.value.set(0, 1 / aoA.height); pass(blur, aoA);

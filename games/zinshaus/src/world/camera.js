@@ -4,12 +4,15 @@
  * Ziehen (links/rechts) greift den Boden, Mittelziehen oder Umschalt+Ziehen dreht, Rad zoomt zum Mauszeiger,
  * WASD/Pfeile schieben, Q/E drehen, +/− zoomen. Die Neigung folgt der Entfernung: nah flach, fern steil.
  * `goal` ist die gewünschte, `cur` die geglättete Kamerastellung; Flüge (fly) und die Menüfahrt schreiben beide direkt.
+ * Verdecken Fenster einen Teil des Bildes (setInsets), rückt der Blickpunkt in die Mitte der freien Fläche: Das ganze Bild
+ * wird dafür seitlich verschoben (setViewOffset), Entfernung und Blickwinkel bleiben, wie sie sind.
  */
 import * as THREE from 'three';
 import { clamp, lerp } from '../sim/rng.js';
 
 const DEG = Math.PI / 180, MIN_DIST = 46, MAX_DIST = 980, CLICK_PX = 5, CELL = 5, WALL_GAP = 7;
-const PANEL_PX = 450; // Platz für die 430 px breiten Fenster links und rechts
+const PANEL_PX = 450; // Platz für die 430 px breiten Fenster, solange niemand die wirklich verdeckte Fläche gemeldet hat
+const MIN_ROOM = 150; // Ist weniger frei, liegt das Fenster praktisch über dem ganzen Bild: dann zählt wieder die Bildmitte
 const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const typing = (el) => el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable);
@@ -54,13 +57,13 @@ function createObstacles(plan, topOf) {
   };
   return {
     scan, rebuild, height: (x, z) => sample(wide, x, z),
-    /** Anteil 0..1 der Sichtlinie von (x, y, z) in Blickrichtung zur Kamera, der verdeckt ist; die ersten skip Meter gehören zum Haus selbst. */
-    hidden(x, y, z, yaw, pitch, dist, skip) { let n = 0; for (let k = 0; k < 24; k++) { const d = skip + (k / 24) * Math.min(dist, 110); if (sample(roofs, x + Math.sin(yaw) * d * Math.cos(pitch), z + Math.cos(yaw) * d * Math.cos(pitch)) > y + Math.sin(pitch) * d) n++; } return n / 24; },
+    /** Steht auf dem Weg von (x, y, z) in Blickrichtung zur Kamera etwas im Weg? Die ersten skip Meter gehören zum Haus selbst. */
+    blocks(x, y, z, yaw, pitch, dist, skip) { const sx = Math.sin(yaw) * Math.cos(pitch), sz = Math.cos(yaw) * Math.cos(pitch), sy = Math.sin(pitch), far = Math.min(dist, 110); for (let d = skip; d < far; d += 4.5) if (sample(roofs, x + sx * d, z + sz * d) > y + sy * d) return true; return false; },
   };
 }
 
 /**
- * hooks: { topOf(house) → Dachhöhe, onSelect(clientX, clientY), onHover(clientX, clientY | null) }
+ * hooks: { topOf(house) → Dachhöhe, onSelect(clientX, clientY), onHover(clientX, clientY | null), onSteer() sobald jemand selbst zugreift }
  */
 export function createCamera(canvas, plan, hooks) {
   const camera = new THREE.PerspectiveCamera(34, 1, 2, 9000);
@@ -71,6 +74,8 @@ export function createCamera(canvas, plan, hooks) {
   const center = { x: (plan.bounds.minX + plan.bounds.maxX) / 2, z: (plan.bounds.minZ + plan.bounds.maxZ) / 2 };
   const half = { x: (plan.bounds.maxX - plan.bounds.minX) / 2, z: (plan.bounds.maxZ - plan.bounds.minZ) / 2 };
   let mode = 'menu', lift = 0, flight = null, drag = null, anchor = null, view = { w: 1, h: 1 }, menuTime = 0, pitch = 0.7;
+  let insets = null, shown = null, after = null; // verdeckte Pixel; Ziel des letzten Flugs, solange niemand selbst steuert; Anschlussflug { wait, go }
+  const shift = { x: 0, y: 0, gx: 0, gy: 0, still: false }; // Verschiebung des Blickpunkts aus der Bildmitte in Pixeln, geglättet und gewünscht; still: Stadt bleibt dabei stehen
   const held = new Set();
 
   /** Bodenpunkt unter dem Mauszeiger in Höhe y; null über dem Horizont. */
@@ -107,7 +112,27 @@ export function createCamera(canvas, plan, hooks) {
     }
     lift += (need - lift) * (1 - Math.exp(-dt * (need > lift ? 7 : 1.6)));
   };
-  const stop = () => { if (!flight) return; flight = null; Object.assign(goal, cur); };
+  const stop = () => { shown = after = null; hooks.onSteer(); if (!flight) return; flight = null; Object.assign(goal, cur); };
+
+  // ── Verdeckte Ränder ──
+  const room = () => { const free = insets ? view.w - insets.left - insets.right : view.w - PANEL_PX * 2; return insets ? (free < MIN_ROOM ? view.w : free) : Math.max(420, free); };
+  const tall = () => { const free = view.h - (insets?.top ?? 0) - (insets?.bottom ?? 0); return free < MIN_ROOM ? view.h : free; };
+  /** Blickpunkt in die Mitte der freien Fläche; bei now ohne Übergang. */
+  const recenter = (now = false, still = false) => {
+    shift.still = still; shift.gx = insets && room() < view.w ? (insets.left - insets.right) / 2 : 0; shift.gy = insets && tall() < view.h ? (insets.top - insets.bottom) / 2 : 0;
+    if (now) { shift.x = shift.gx; shift.y = shift.gy; frame(); }
+  };
+  const frame = () => {
+    const on = Math.abs(shift.x) > 0.05 || Math.abs(shift.y) > 0.05;
+    if (on) camera.setViewOffset(view.w, view.h, -shift.x, -shift.y, view.w, view.h); else if (camera.view?.enabled) camera.clearViewOffset();
+  };
+  const slide = (dt) => {
+    if (Math.abs(shift.gx - shift.x) + Math.abs(shift.gy - shift.y) < 0.05) return;
+    const e = reduced.matches ? 1 : 1 - Math.exp(-dt * 4.5), { x, y } = shift; shift.x += (shift.gx - x) * e; shift.y += (shift.gy - y) * e; if (Math.abs(shift.gx - shift.x) + Math.abs(shift.gy - shift.y) < 0.3) { shift.x = shift.gx; shift.y = shift.gy; }
+    frame(); if (!shift.still) return;
+    const unit = (2 * Math.tan((camera.fov * DEG) / 2) * cur.dist) / view.h, side = (shift.x - x) * unit, back = ((shift.y - y) * unit) / Math.sin(pitch), c = Math.cos(cur.yaw), s = Math.sin(cur.yaw); // Meter je Pixel am Blickpunkt
+    for (const p of [cur, goal]) { p.x += c * side + s * back; p.z += -s * side + c * back; }
+  };
 
   // ── Eingaben ──
   const cursor = (name) => { if (canvas.style.cursor !== name) canvas.style.cursor = name; };
@@ -213,44 +238,80 @@ export function createCamera(canvas, plan, hooks) {
   /** Links stehen Titel und Menü: Der Blickpunkt rückt deshalb in die rechte Bildhälfte. */
   const menuPose = () => { const [px, pz, dist, yaw, deg] = tourAt(menuTime), k = dist * 0.1 * camera.aspect, x = px - Math.cos(yaw) * k, z = pz + Math.sin(yaw) * k; Object.assign(cur, { x, z, dist, yaw, tilt: deg * DEG - autoPitch(dist), y: 10 }); Object.assign(goal, cur); };
 
-  /** Blick auf ein Haus: Fassade zur Kamera, Größe passend zwischen linkes und rechtes Fenster. */
-  const focusHouse = (house, top) => {
-    const h = Math.max(6, top - house.center.y), r = Math.hypot(house.width, house.depth, h) / 2;
-    const room = Math.max(420, view.w - PANEL_PX * 2), share = Math.min(1, room / view.h, (view.h - 190) / view.h);
-    const dist = clamp((r * 1.45) / (Math.tan((camera.fov * DEG) / 2) * share), 78, 270);
-    // Unter allen Straßenfronten die Stellung mit freier Sicht und wenig Drehung
+  /** Entfernung, aus der ein Haus gut in die freie Fläche passt. */
+  const distFor = (house, top) => {
+    const h = Math.max(6, top - house.center.y), r = Math.hypot(house.width, house.depth, h) / 2, share = Math.min(1, room() / view.h, Math.max(0.3, (tall() - 190) / view.h));
+    return clamp((r * 1.45) / (Math.tan((camera.fov * DEG) / 2) * share), 78, 330);
+  };
+  const SIDES = [-1, -0.66, -0.33, 0, 0.33, 0.66, 1], TILTS = [0, 6, 12, 18], ACROSS = [0.15, 0.5, 0.85], UP = [0.15, 0.5];
+  /** Unter allen Straßenfronten die Stellung mit freier Sicht und wenig Drehung: sechs Strahlen von der Fassade zur Kamera, jeder verdeckte zählt voll. */
+  const viewOf = (house, h, dist) => {
     let best = Infinity, yaw = goal.yaw, tilt = 0;
     for (const e of house.frontEdges) {
-      const a = house.corners[e], b = house.corners[(e + 1) % 4], front = Math.atan2((a.x + b.x) / 2 - house.center.x, (a.z + b.z) / 2 - house.center.z), skip = Math.hypot((a.x + b.x) / 2 - house.center.x, (a.z + b.z) / 2 - house.center.z) + 1.5;
-      for (const side of [-1, -0.66, -0.33, 0, 0.33, 0.66, 1]) for (const up of [0, 6, 12, 18]) {
-        const y = front + side, blocked = obstacles.hidden(house.center.x, house.center.y + h * 0.45, house.center.z, y, autoPitch(dist) + up * DEG, dist, skip), cost = blocked * 5 + Math.abs(wrap(y - goal.yaw)) * 0.4 + Math.abs(Math.abs(side) - 0.4) * 0.35 + up * 0.03;
+      const a = house.corners[e], b = house.corners[(e + 1) % 4], front = Math.atan2((a.x + b.x) / 2 - house.center.x, (a.z + b.z) / 2 - house.center.z);
+      for (const side of SIDES) for (const up of TILTS) {
+        const y = front + side, p = autoPitch(dist) + up * DEG; let cost = Math.abs(wrap(y - goal.yaw)) * 0.4 + Math.abs(Math.abs(side) - 0.4) * 0.35 + up * 0.03;
+        for (const u of ACROSS) for (const v of UP) if (cost < best && obstacles.blocks(lerp(a.x, b.x, u), house.center.y + h * v, lerp(a.z, b.z, u), y, p, dist, 3)) cost += 0.5;
         if (cost < best) { best = cost; yaw = y; tilt = up * DEG; }
       }
     }
-    fly({ x: house.center.x, z: house.center.z, dist, yaw, tilt, y: h * 0.42 });
+    return { yaw, tilt };
+  };
+  /** Blick auf ein Haus: Fassade zur Kamera, Größe passend zur freien Fläche. calm: weiter weg und langsamer, für den Beginn einer Partie. */
+  const focusHouse = (house, top, calm = false) => {
+    const h = Math.max(6, top - house.center.y), dist = calm ? Math.max(190, distFor(house, top)) : distFor(house, top);
+    recenter(); fly({ x: house.center.x, z: house.center.z, dist, ...viewOf(house, h, dist), y: h * 0.42 }, calm ? 3.4 : undefined); shown = { house, top, calm };
   };
   const focusDistrict = (key) => {
     const list = plan.houses.filter((h) => h.district === key); if (!list.length) return;
     const xs = list.map((h) => h.center.x), zs = list.map((h) => h.center.z), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
-    fly({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, dist: clamp(Math.max((x1 - x0) * 0.95, (z1 - z0) * 1.35) + 110, 240, 560) });
+    recenter(); fly({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, dist: clamp(Math.max((x1 - x0) * 0.95, (z1 - z0) * 1.35) + 110, 240, 560) }); shown = {};
+  };
+  /** Entfernung nachziehen, wenn sich die freie Fläche ändert, während ein Haus gezeigt wird. */
+  const refit = () => {
+    if (!shown?.house || shown.calm) return;
+    const dist = distFor(shown.house, shown.top); if (Math.abs(dist / (flight?.to.dist ?? goal.dist) - 1) < 0.03) return;
+    if (!flight) goal.dist = dist; else if (flight.t < 0.12) flight.to.dist = dist; else fly({ ...flight.to, dist }, Math.max(0.7, (1 - flight.t) * flight.dur));
+  };
+  /**
+   * Fenster gehen auf oder zu. Ein gerade gezeigtes Haus rückt in die Mitte der freien Fläche. Steuert jemand selbst, bleibt die Stadt stehen
+   * und nur der Drehpunkt wandert, außer das neue Fenster deckt das gewählte Haus zu (picked = { house, top, clicked }): dann rückt es heraus.
+   * clicked: Das Haus wurde gerade in der Stadt angeklickt. Dann muss seine Mitte frei liegen, auch wenn vorher nur das Dach ins Bild ragte.
+   */
+  const setInsets = ({ left = 0, right = 0, top = 0, bottom = 0 }, picked = null) => {
+    const n = { left, right, top, bottom }, old = insets; for (const k in n) n[k] = Math.max(0, n[k] || 0);
+    if (old && (shown || !picked?.clicked) && Object.keys(n).every((k) => Math.abs(n[k] - old[k]) < 1)) return;
+    insets = n; if (mode !== 'play') return;
+    if (shown) { recenter(); refit(); return; }
+    let covered = false;
+    if (picked) {
+      const { center } = picked.house; hit.set(center.x, (center.y + picked.top) / 2, center.z).project(camera); const x = (hit.x + 1) * 0.5 * view.w, y = (1 - hit.y) * 0.5 * view.h;
+      const free = (i, m) => x > i.left + m && x < view.w - i.right - m && y > i.top + (i.top && m) && y < view.h - i.bottom - (i.bottom && m); covered = hit.z < 1 && (picked.clicked || free(old ?? { left: 0, right: 0, top: 0, bottom: 0 }, 0)) && !free(n, 40);
+    }
+    recenter(false, !covered); if (covered) { fly({ x: picked.house.center.x, z: picked.house.center.z, dist: goal.dist, yaw: goal.yaw, tilt: goal.tilt, y: goal.y }); shown = {}; }
   };
 
   return {
     camera, target, cur, goal,
     get mode() { return mode; }, get dragging() { return !!drag?.moved; }, get flying() { return !!flight; }, get pitch() { return pitch; },
-    setMode(next) {
-      if (next === mode && next === 'play') return;
-      mode = next; drag = null; anchor = null; held.clear();
-      if (next === 'menu') { flight = null; menuTime = 0; cursor('default'); }
-      else { cursor('grab'); fly({ x: dome.x - 6, z: dome.z + 22, dist: 300, yaw: -0.42, tilt: -5 * DEG }, 2.2); }
+    /** home = { house, top }: Der Flug beginnt am Dom und endet nach einer kurzen Rast beim eigenen Haus. */
+    setMode(to, home = null) {
+      if (to === mode && to === 'play' && !home) return;
+      mode = to; drag = null; anchor = null; after = shown = null; held.clear();
+      if (to === 'menu') { flight = null; menuTime = 0; cursor('default'); shift.still = false; shift.gx = shift.gy = 0; }
+      else { cursor('grab'); recenter(); fly({ x: dome.x - 6, z: dome.z + 22, dist: 300, yaw: -0.42, tilt: -5 * DEG }, 2.2); shown = {}; if (home) after = { wait: 0.7, go: () => focusHouse(home.house, home.top, true) }; }
     },
     hover(on) { over = on; if (!drag && mode === 'play') cursor(over ? 'pointer' : 'grab'); },
-    focusHouse, focusDistrict, rebuildObstacles: obstacles.rebuild, scanObstacles: obstacles.scan,
-    resize(w, h) { view = { w, h }; camera.aspect = w / h; camera.updateProjectionMatrix(); },
+    focusHouse(house, top) { after = null; focusHouse(house, top); }, focusDistrict(key) { after = null; focusDistrict(key); }, setInsets, rebuildObstacles: obstacles.rebuild, scanObstacles: obstacles.scan,
+    resize(w, h) {
+      view = { w, h }; camera.aspect = w / h; camera.updateProjectionMatrix(); if (mode === 'play') { recenter(true); refit(); }
+    },
     update(dt) {
+      slide(dt);
       if (mode === 'menu') { if (!reduced.matches) menuTime += dt; menuPose(); }
       else if (flight) advanceFlight(dt);
       else {
+        if (after && (after.wait -= dt) <= 0) { const { go } = after; after = null; go(); }
         keys(dt); limit(goal);
         const e = (k) => 1 - Math.exp(-dt * k);
         if (!drag?.moved || drag.orbit) { cur.x += (goal.x - cur.x) * e(9); cur.z += (goal.z - cur.z) * e(9); }

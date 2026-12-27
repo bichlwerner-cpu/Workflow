@@ -15,7 +15,7 @@ import { ARGUMENTS } from '../src/sim/constants.js';
 const mid = (s, p) => sel.estimate(s, p).mid;
 const own = (s) => sel.playerProperties(s);
 /** Womit ein aufmerksamer Mensch bei welchem Verkäufertyp punktet (steht sinngemäß in den Texten). */
-const PITCH = { heirs: ['fast', 'market'], distress: ['fast', 'market'], flipper: ['market', 'cash'], sentimental: ['personal'], developer: ['market'], bank: ['fast', 'market'], unwilling: ['personal'] };
+const PITCH = { heirs: ['personal', 'fast'], distress: ['fast', 'market'], flipper: ['market', 'cash'], sentimental: ['personal'], developer: ['market'], bank: ['market', 'fast'], unwilling: ['personal'] };
 
 // ── Handgriffe ──────────────────────────────────────────────────────────────
 

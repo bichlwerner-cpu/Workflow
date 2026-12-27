@@ -32,6 +32,8 @@ export function slider({ min, max, step = 1, value, oninput, label, id }) {
 }
 export const signed = (x) => h(`span.${x >= 0 ? 'good' : 'bad'}`, (x > 0 ? '+' : '') + eur(x));
 
+/** Breite der längsten Beschriftung, gemessen in der Schrift des Diagramms. */
+const textWidth = (list, box) => { const probe = h('span', { style: { position: 'absolute', visibility: 'hidden', whiteSpace: 'pre', fontSize: '13px' } }, list.join('\n')); box.append(probe); const w = probe.getBoundingClientRect().width; probe.remove(); return w; };
 /**
  * Liniendiagramm. series: [{ name, color, values: number[], width? }], labels: string[] (gleich lang) für die Zeitachse.
  * format: Zahl → Text. Zeigt Fadenkreuz mit Werten beim Überfahren.
@@ -39,21 +41,18 @@ export const signed = (x) => h(`span.${x >= 0 ? 'good' : 'bad'}`, (x > 0 ? '+' :
 export function lineChart({ series, labels = [], height = 180, format = eurShort, zero = false, area = true }) {
   const box = h('div.chart', { style: { position: 'relative', height: `${height}px` } });
   const draw = () => {
-    const w = box.clientWidth || 360, pad = { l: 8, r: 8, t: 12, b: 22 };
     const n = Math.max(...series.map((x) => x.values.length)); if (n < 2) { box.replaceChildren(h('p.empty', 'Noch zu wenig Daten. Lass ein paar Monate vergehen.')); return; }
     const all = series.flatMap((x) => x.values), lo0 = Math.min(...all, zero ? 0 : Infinity), hi0 = Math.max(...all, zero ? 0 : -Infinity), span = hi0 - lo0 || Math.abs(hi0) || 1, lo = lo0 - span * 0.06, hi = hi0 + span * 0.1;
+    // Die Achsenzahlen stehen links neben der Fläche, damit keine Kurve durch sie läuft
+    const ticks = [0, 1, 2, 3].map((k) => lo0 + (span * k) / 3), w = box.clientWidth || 360, pad = { l: Math.min(w * 0.4, Math.ceil(textWidth(ticks.map(format), box)) + 11), r: 8, t: 12, b: 22 };
     const X = (i) => pad.l + (i / (n - 1)) * (w - pad.l - pad.r), Y = (v) => pad.t + (1 - (v - lo) / (hi - lo)) * (height - pad.t - pad.b);
     const svg = s('svg', { width: w, height, viewBox: `0 0 ${w} ${height}`, style: 'display:block' });
-    const ticks = []; // Achsenzahlen liegen mit weißem Rand über der Kurve
-    // Unterste Zahl auf die Seite, auf der die Kurve weiter weg ist
-    const edge = Math.max(1, Math.ceil(n * 0.2)), low = (part) => Math.min(...series.flatMap((x) => part(x.values))), right = low((v) => v.slice(0, edge)) < low((v) => v.slice(-edge));
-    for (let k = 0; k <= 3; k++) { const v = lo0 + (span * k) / 3; svg.append(s('line', { x1: pad.l, x2: w - pad.r, y1: Y(v), y2: Y(v), stroke: '#dfe6f1' })); ticks.push(s('text', { x: !k && right ? w - pad.r : pad.l, 'text-anchor': !k && right ? 'end' : 'start', y: Y(v) - 5, fill: '#4a5876', 'font-size': 13, stroke: '#fff', 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, format(v))); }
+    for (const v of ticks) svg.append(s('line', { x1: pad.l, x2: w - pad.r, y1: Y(v), y2: Y(v), stroke: '#dfe6f1' }), s('text', { x: pad.l - 7, 'text-anchor': 'end', y: Y(v) + 4.5, fill: '#4a5876', 'font-size': 13 }, format(v)));
     for (const x of series) {
       const off = n - x.values.length, pts = x.values.map((v, i) => `${X(i + off).toFixed(1)},${Y(v).toFixed(1)}`);
       if (area && series.length === 1) svg.append(s('path', { d: `M${pts.join('L')}L${X(n - 1)},${Y(lo)}L${X(off)},${Y(lo)}Z`, fill: x.color, opacity: 0.12 }));
       svg.append(s('path', { d: `M${pts.join('L')}`, fill: 'none', stroke: x.color, 'stroke-width': x.width ?? 2.5, 'stroke-linejoin': 'round' }));
     }
-    svg.append(...ticks);
     if (labels.length) for (const [i, a] of [[0, 'start'], [n - 1, 'end']]) svg.append(s('text', { x: X(i), y: height - 5, 'text-anchor': a, fill: '#4a5876', 'font-size': 13 }, labels[i] ?? ''));
     const line = s('line', { y1: pad.t, y2: height - pad.b, stroke: '#14203a', 'stroke-width': 1, opacity: 0 }); svg.append(line);
     const tip = h('div', { style: { position: 'absolute', top: '4px', background: '#14203a', color: '#fff', borderRadius: '8px', padding: '6px 10px', fontSize: '13px', pointerEvents: 'none', opacity: 0, whiteSpace: 'nowrap' } });

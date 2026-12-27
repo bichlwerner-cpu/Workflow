@@ -80,7 +80,7 @@ export function renderObjects(body, app) {
 function objectRow(app, { p, value, net, step }) {
   const use = p.construction ? 'im Bau' : p.type === 'plot' ? 'Baugrund' : p.works && !p.occupied ? 'Umbau' : TYPES[p.type].single ? (p.occupied ? 'ja' : 'leer') : `${p.occupied}/${p.units}`;
   return h('div.l-obj',
-    houseRow(app, p, h('span.l-head', sign(p.address, true)), h('b.num', signed(net)), h('b.num', eurShort(value)), h(`span.num${sel.vacancy(p) > 0.2 && !p.works ? '.bad' : ''}`, use), h('span.l-sub', `${TYPES[p.type].name}, ${DISTRICTS[p.district].name}`)),
+    houseRow(app, p, h('span.l-head', sign(p.address, true)), h('b.num', signed(net)), h('b.num', eurShort(value)), h(`span.num${sel.vacancy(p) > 0.2 && !p.works ? '.bad' : ''}`, use), h('span.l-sub', `${sel.typeName(p)}, ${DISTRICTS[p.district].name}`)),
     h(`p.l-step${step.urgent ? '.urgent' : ''}`, icon(step.icon), h('span', step.text), step.urgent && step.action ? button(step.action, step.run ?? (() => app.select(p.id, { focus: true })), { small: true, kind: 'quiet' }) : null));
 }
 
@@ -95,7 +95,7 @@ export function renderAuctions(body, app) {
       locked && !open.length ? note([h('b', `Ab Stufe 2 (${LEVELS[1].name}). `), `Dafür brauchst du ${eur(LEVELS[1].worth)} Eigenkapital. Dir fehlen noch ${eur(Math.max(0, LEVELS[1].worth - sel.netWorth(st)))}.`]) : null,
       !locked && !open.length ? h('p.empty', 'Derzeit ist kein Termin angesetzt. In der Krise wird öfter versteigert.') : null,
       open.map((a) => auctionCard(app, a)),
-      done.length ? section('Zuletzt zugeschlagen', h('div.l-list', done.map((a) => { const p = st.properties[a.propertyId], est = eur(a.appraisal); return houseRow(app, p, h('span.l-head', sign(p.address, true)), h('b.l-price', a.result?.winner ? eur(a.result.price) : 'kein Gebot'), h('span.l-sub', a.result?.winner === 'player' ? 'Ersteigert von dir' : a.result?.winner ? `Ersteigert von ${a.result.winner}` : 'Nicht verkauft'), h('span.l-sub.end', `Schätzwert ${est}`)); }))) : null,
+      done.length ? section('Zuletzt zugeschlagen', h('div.l-list', done.map((a) => { const p = st.properties[a.propertyId], est = eur(a.appraisal); return houseRow(app, p, h('span.l-head', sign(p.address, true)), h('b.l-price', a.result?.winner ? eur(a.result.price) : 'kein Gebot'), h('span.l-sub', a.result?.winner === 'player' ? 'Ersteigert von dir' : a.result?.winner ? `Ersteigert von ${a.result.by ?? a.result.winner}` : 'Nicht verkauft'), h('span.l-sub.end', `Schätzwert ${est}`)); }))) : null,
     ];
   });
   return followSelection(app, run);

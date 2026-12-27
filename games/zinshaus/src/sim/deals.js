@@ -15,17 +15,47 @@ const FADING = [1, 0.7, 0.5, 0.35, 0.25, 0.2];
 
 // ── Verhandlung ─────────────────────────────────────────────────────────────
 
-const LINES = {
-  open: {
-    heirs: ['Wir sind zu dritt, und jeder will etwas anderes. Machen Sie uns ein ordentliches Angebot.', 'Mama hätte gewollt, dass es schnell geht.'],
-    distress: ['Ich sag es offen: Ich brauch das Geld. Aber verschenken kann ich es auch nicht.', 'Wenn Sie rasch sind, werden wir uns einig.'],
-    flipper: ['Schauen Sie sich um. Zu dem Preis finden Sie nichts Vergleichbares.', 'Ich hab noch zwei andere Interessenten, nur dass Sie es wissen.'],
-    sentimental: ['Hier hab ich Radfahren gelernt, im Hof unten. Passen Sie mir gut darauf auf?', 'Mir ist nicht egal, wer das bekommt.'],
-    developer: ['Der Preis ist kalkuliert. Zeigen Sie mir Ihre Zahlen.', 'Letzte Einheit im Projekt, wir wollen abschließen.'],
-    bank: ['Gebote bitte schriftlich. Der Akt liegt seit Monaten.', 'Wir verwerten im Auftrag der Gläubiger.'],
-    unwilling: ['Verkaufen? Eigentlich nicht. Aber reden kann man ja.', 'Da müssten Sie mir schon etwas bieten.'],
+/** Der erste Satz am Tisch: any passt überall, house nur, wo etwas steht, plot nur am Baugrund. */
+const OPENERS = {
+  heirs: {
+    any: ['Wir sind zu dritt, und jeder will etwas anderes. Machen Sie uns ein ordentliches Angebot.', 'Mama hätte gewollt, dass es schnell geht.', 'Meine Schwester sitzt in Graz, mein Bruder am Telefon. Reden Sie ruhig laut.', 'Wir haben uns heuer genau einmal geeinigt. Auf Sie als Termin um drei.'],
+    house: ['Das Geschirr ist schon aufgeteilt. Jetzt fehlt nur noch das Haus drumherum.', 'Seit der Verlassenschaft waren wir zweimal hier. Einmal davon hat der Schlüssel gepasst.'],
+    plot: ['Der Papa wollte immer bauen. Wir wollen immer noch nicht.', 'Drei Geschwister, eine Wiese. Mähen wollte sie nie jemand.'],
   },
-  insult: ['Das ist wohl ein Scherz.', 'Für das Geld bekommen Sie den Fahrradkeller.', 'So brauchen wir nicht weiterreden.'],
+  distress: {
+    any: ['Ich sag es offen: Ich brauch das Geld. Aber verschenken kann ich es auch nicht.', 'Wenn Sie rasch sind, werden wir uns einig.', 'Die Bank hat mir eine Frist gesetzt. Ich setz Ihnen keine, aber beeilen Sie sich.', 'Mein Anwalt sagt, ich soll nicht zeigen, dass es eilt. Es eilt.'],
+    house: ['Ich zieh am Ersten aus. So oder so.', 'Nehmen Sie die Vorhänge dazu, wenn es nur schnell geht.'],
+    plot: ['Der Grund war als Reserve gedacht. Jetzt ist die Reserve dran.', 'Ich wollte hier einmal ein Haus bauen. Jetzt will ich eine Überweisung.'],
+  },
+  flipper: {
+    any: ['Schauen Sie sich um. Zu dem Preis finden Sie nichts Vergleichbares.', 'Ich hab noch zwei andere Interessenten, nur dass Sie es wissen.', 'Lage, Lage, Lage. Das hab ich mir auf die Visitkarte drucken lassen.', 'Unter uns: In einem Jahr zahlen Sie das Doppelte. Sagt mein Bauch.'],
+    house: ['Neue Türschnallen, frisch gestrichen, praktisch ein anderes Haus.', 'Achten Sie auf das Licht. Das Licht war das Teuerste.'],
+    plot: ['Hier sehen Sie eine Wiese. Ich seh sechs Stockwerke.', 'Baugrund wächst nicht nach. Das Unkraut schon, aber das ist inklusive.'],
+  },
+  sentimental: {
+    any: ['Mir ist nicht egal, wer das bekommt.', 'Setzen Sie sich. Zuerst trinken wir einen Kaffee, dann reden wir über Geld.', 'Ich hab lange überlegt, ob ich überhaupt verkaufe. Eigentlich überleg ich noch.', 'Mein Großvater hat das gekauft. Er hat drei Tage lang gehandelt.'],
+    house: ['Hier hab ich Stiegensteigen gelernt. Passen Sie mir gut darauf auf?', 'Am Türstock sieht man noch, wie groß ich mit sieben war.'],
+    plot: ['Hier hab ich Radfahren gelernt, zwischen den Maulwurfshügeln. Passen Sie mir gut darauf auf?', 'Der Marillenbaum da hinten ist so alt wie ich. Er trägt noch.'],
+  },
+  developer: {
+    any: ['Der Preis ist kalkuliert. Zeigen Sie mir Ihre Zahlen.', 'Am Quartalsende will ich das aus den Büchern haben. Heute ist nicht Quartalsende.', 'Ich hab eine Tabelle, Sie haben hoffentlich auch eine.', 'Emotionen verrechnen wir extra.'],
+    house: ['Letzte Einheit im Projekt, wir wollen abschließen.', 'Zwei Jahre hat das am Plan besser ausgesehen. In echt ist es dafür da.'],
+    plot: ['Wir hätten hier selber gebaut, aber der Kran steht woanders.', 'Das Projekt dazu gab es schon. Die Finanzierung nicht.'],
+  },
+  bank: {
+    any: ['Gebote bitte schriftlich. Der Akt liegt seit Monaten.', 'Wir verwerten im Auftrag der Gläubiger.', 'Ich darf Ihnen keinen Kaffee anbieten, das wäre ein Naturalrabatt.', 'Mein Vorgesetzter möchte eine Zahl. Ich möchte Mittagspause.'],
+    house: ['Die Schlüssel sind im Kuvert. Welcher wofür, steht nicht im Akt.', 'Besichtigt haben wir es nie. Bewertet schon.'],
+    plot: ['Laut Akt steht hier ein Haus. Laut Foto nicht. Wir gehen vom Foto aus.', 'Eine Wiese macht im Depot nichts als Arbeit.'],
+  },
+  unwilling: {
+    any: ['Verkaufen? Eigentlich nicht. Aber reden kann man ja.', 'Da müssten Sie mir schon etwas bieten.', 'Sie sind heuer schon der Dritte. Die anderen zwei hab ich nicht hereingelassen.', 'Ich hör Ihnen zu. Das ist noch kein Ja.'],
+    house: ['Ich bin zufrieden hier. Überzeugen Sie mich vom Gegenteil.', 'Das Haus und ich, wir haben uns aneinander gewöhnt.'],
+    plot: ['Die Wiese isst kein Brot. Warum sollt ich sie hergeben?', 'Ich sitz da am Abend gern und schau. Was zahlt man heute fürs Schauen?'],
+  },
+};
+const opener = (state, motive, p) => pick(state, [...OPENERS[motive].any, ...OPENERS[motive][p.type === 'plot' ? 'plot' : 'house']]);
+const LINES = {
+  insult: ['Das ist wohl ein Scherz.', 'Für das Geld bekommen Sie den Zaun. Einen Teil davon.', 'So brauchen wir nicht weiterreden.', 'Das vergess ich jetzt freundlicherweise.'],
   counter: ['Da müssen Sie mir noch ein Stück entgegenkommen.', 'Wir kommen uns näher.', 'Mein letztes Wort ist das noch nicht.', 'Hm. Ich geh ein Stück mit.'],
   close: ['Fast. Noch ein kleiner Schritt.', 'Sie sind nah dran, ich spür es.'],
   accept: ['Einverstanden. Handschlag drauf!', 'Gut, dann machen wir das so.', 'Abgemacht. Der Notar meldet sich.'],
@@ -37,7 +67,7 @@ const LINES = {
 
 export function openTalk(state, listing) {
   if (listing.talk) return listing.talk;
-  listing.talk = { round: 0, mood: listing.motive === 'unwilling' ? 40 : 58, patience: listing.patience, startAsk: listing.ask, ask: listing.ask, reserve: listing.reserve, offers: [], used: [], cashOnly: false, over: false, log: [{ who: 'seller', text: pick(state, LINES.open[listing.motive]) }] };
+  listing.talk = { round: 0, mood: listing.motive === 'unwilling' ? 40 : 58, patience: listing.patience, startAsk: listing.ask, ask: listing.ask, reserve: listing.reserve, offers: [], used: [], cashOnly: false, over: false, log: [{ who: 'seller', text: opener(state, listing.motive, state.properties[listing.propertyId]) }] };
   return listing.talk;
 }
 
@@ -67,7 +97,7 @@ export function useArgument(state, listing, key) {
   talk.reserve = Math.min(talk.reserve * (1 - drop), talk.ask);
   talk.mood = clamp(talk.mood + mood, 0, 100);
   if (!good) talk.patience -= 1;
-  if (key === 'cash') talk.cashOnly = true;
+  if (key === 'cash' && good) talk.cashOnly = true; // ein Nein bindet niemanden
   if (good) talk.ask = Math.min(talk.ask, Math.max(round(talk.ask * (1 - drop * 0.6)), roundUp(talk.reserve)));
   const text = pick(state, good ? LINES.argGood : LINES.argBad);
   talk.log.push({ who: 'you', text: arg.text, argument: key }, { who: 'seller', text, good });
@@ -80,7 +110,8 @@ export function makeOffer(state, listing, price, final = false) {
   if (talk.over) return { ok: false, error: 'Das Gespräch ist beendet.' };
   price = Math.round(price);
   if (!(price > 0 && price < 1e10)) return { ok: false, error: 'Bitte einen Preis nennen.' };
-  if (talk.offers.length && price < talk.offers.at(-1)) return { ok: false, error: 'Unter dein letztes Angebot kannst du nicht gehen.' };
+  const asked = Math.round(talk.ask); // die Forderung annehmen geht immer, auch wenn sie inzwischen unter dem letzten Angebot liegt
+  if (talk.offers.length && price < talk.offers.at(-1) && price < asked) return { ok: false, error: 'Unter dein letztes Angebot kannst du nicht gehen.' };
   const last = talk.offers.at(-1), again = price === last, lazy = last != null && !final && price < last * 1.01; // kaum bewegt
   talk.round++;
   talk.offers.push(price);
@@ -93,7 +124,7 @@ export function makeOffer(state, listing, price, final = false) {
     const deal = createDeal(state, { propertyId: listing.propertyId, price: p, source: listing.private ? 'direct' : 'listing', seller: listing.seller, listingId: listing.id, cashOnly: talk.cashOnly });
     return { ok: true, status: 'accepted', price: p, text, deal, mood: talk.mood, ask: talk.ask };
   };
-  if (price >= talk.ask) return accept(Math.min(price, talk.ask));
+  if (price >= asked) return accept(asked);
   const ratio = price / talk.reserve;
   // Knapp über der Schmerzgrenze pokern Verkäufer noch, außer die Stimmung passt
   const room = clamp((price - talk.reserve) / Math.max(talk.ask - talk.reserve, talk.ask * 0.01), 0, 1);
@@ -304,7 +335,7 @@ export function stepAuctions(state) {
     if (a.registered) { a.status = 'ready'; live.push(a.id); } else resolveWithoutPlayer(state, a);
   }
   // Der erste leistbare Termin kommt spätestens drei Monate nach Stufe 2
-  if (state.player.level >= 2 && !state.flags.auctioned) { const a = announceAuction(state, null, null, true); if (a) a.month = state.month + int(state, 1, 2); }
+  if (state.player.level >= 2 && !state.flags.auctioned) announceAuction(state, null, null, { needed: true, delay: int(state, 1, 2) });
   const open = state.auctions.filter((a) => a.status === 'announced').length;
   const p = { crisis: 0.5, cooling: 0.3, stable: 0.2, boom: 0.13, recovery: 0.24 }[state.market.phase];
   if (state.player.level >= 2 && open < 3 && chance(state, p)) announceAuction(state);
@@ -319,8 +350,8 @@ function reachable(state, pool) {
   for (let i = 0; i < 60 && list.length; i++) { const [p] = list.splice(int(state, 0, list.length - 1), 1); if (winnable(state, p)) return p; }
   return null;
 }
-/** Ohne propertyId sucht das Gericht selbst aus, meist etwas, wo der Spieler mitbieten kann. needed: nur dann, sonst gar nichts. */
-export function announceAuction(state, propertyId = null, reason = null, needed = false) {
+/** Ohne propertyId sucht das Gericht selbst aus, meist etwas, wo der Spieler mitbieten kann. needed: nur dann, sonst gar nichts. delay: Monate bis zum Termin; er steht so auch in der Zeitung. */
+export function announceAuction(state, propertyId = null, reason = null, { needed = false, delay = int(state, 1, 3) } = {}) {
   const busy = new Set([...state.listings, ...state.deals].map((x) => x.propertyId).concat(state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)));
   const worth = Math.max(150_000, netWorth(state));
   let p = propertyId ? state.properties[propertyId] : null;
@@ -333,7 +364,7 @@ export function announceAuction(state, propertyId = null, reason = null, needed 
   if (!p) return null;
   if (!state.flags.auctioned && p.owner !== 'player' && winnable(state, p)) state.flags.auctioned = state.month;
   const appraisal = round(valueOf(state, p, { known: false }) * range(state, 0.95, 1.05), 1000);
-  const a = { id: `A${++state.serial}`, propertyId: p.id, appraisal, minBid: round(appraisal / 2, 1000), vadium: round(appraisal * 0.1, 1000), month: state.month + int(state, 1, 3), status: 'announced', registered: false, reason: reason ?? pick(state, ['Exekution nach Privatkonkurs', 'Insolvenz eines Bauträgers', 'Rückständige Kredite', 'Aufgelöste Verlassenschaft']), live: null, result: null };
+  const a = { id: `A${++state.serial}`, propertyId: p.id, appraisal, minBid: round(appraisal / 2, 1000), vadium: round(appraisal * 0.1, 1000), month: state.month + delay, status: 'announced', registered: false, reason: reason ?? pick(state, ['Exekution nach Privatkonkurs', 'Insolvenz eines Bauträgers', 'Rückständige Kredite', 'Aufgelöste Verlassenschaft']), live: null, result: null };
   state.auctions.push(a);
   addNews(state, [`Zwangsversteigerung: ${p.address}`, `Schätzwert ${eur(appraisal)}, geringstes Gebot die Hälfte. Termin ist im ${dateLabel(a.month)}, das Bezirksgericht bittet um Anmeldung.`, 'neutral'], p.district);
   return a;
@@ -361,7 +392,11 @@ const STRANGERS = [['Bieter mit Hut', 'einem Bieter mit Hut'], ['Dame in Grün',
 /** „Ersteigert von …“ (Dativ) */
 const byWhom = (name) => STRANGERS.find(([n]) => n === name)?.[1] ?? name;
 
-function bidders(state, a) {
+/** Beim allerersten Termin rechnen alle im Saal etwas vorsichtiger: Mit einem vernünftigen Limit gewinnt man etwa jedes zweite Mal. Danach gilt der Ernst der Sache. */
+const DEBUT = 0.957;
+const debut = (state) => !state.player.stats.courts && !state.player.stats.auctions;
+
+function bidders(state, a, tame = false) {
   const p = state.properties[a.propertyId], truth = valueOf(state, p), mood = 1 + state.market.sentiment * 0.07;
   const list = [];
   for (const r of state.rivals) {
@@ -371,6 +406,7 @@ function bidders(state, a) {
   }
   const n = int(state, 2, 4), off = int(state, 0, 5);
   for (let i = 0; i < n; i++) list.push({ id: `x${i}`, name: STRANGERS[(off + i) % STRANGERS.length][0], color: '#6b6f76', limit: truth * range(state, 0.72, 1) * mood, nerve: range(state, 0.2, 0.8), active: true });
+  if (tame) for (const b of list) b.limit *= DEBUT;
   return list;
 }
 
@@ -391,7 +427,7 @@ export function openAuction(state, a) {
   if (a.status === 'live') return a.live;
   if (a.status !== 'ready') return null;
   a.status = 'live';
-  a.live = { price: a.minBid, leader: null, going: 0, bidders: bidders(state, a), log: [], step: auctionStepSize(a.minBid) };
+  a.live = { price: a.minBid, leader: null, going: 0, bidders: bidders(state, a, debut(state)), log: [], step: auctionStepSize(a.minBid) };
   return a.live;
 }
 export const auctionStepSize = (price) => (price < 150_000 ? 2500 : price < 400_000 ? 5000 : price < 1_200_000 ? 10_000 : price < 4_000_000 ? 25_000 : 50_000);
@@ -410,6 +446,7 @@ export function playerBid(state, a, amount) {
   l.price = amount; l.leader = 'player'; l.going = 0; l.step = auctionStepSize(amount);
   // Ein Sprunggebot schüchtert nervöse Bieter ein
   for (const b of l.bidders) if (b.active && jump > 0.05 && chance(state, clamp(jump * 2.4 * (1 - b.nerve), 0, 0.5))) b.active = false;
+  if (!l.log.some((x) => x.who === 'player')) state.player.stats.courts = (state.player.stats.courts ?? 0) + 1;
   l.log.push({ who: 'player', name: 'Du', amount });
   return { ok: true };
 }

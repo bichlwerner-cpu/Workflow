@@ -33,7 +33,7 @@ function startPhase(env, month) {
 export class World {
   constructor(canvas, plan, { quality = 'auto' } = {}) {
     this.canvas = canvas; this.plan = plan; this.wish = quality; this.handlers = {}; this.views = new Map();
-    this.mode = 'menu'; this.hovered = null; this.selected = null; this.pointer = null; this.daytime = 'auto'; this.phase = null; this.month = 4; this.running = false;
+    this.mode = 'menu'; this.hovered = null; this.selected = null; this.clicked = null; this.pointer = null; this.daytime = 'auto'; this.phase = null; this.month = 4; this.running = false;
     this.tier = TIERS.includes(quality) ? quality : 'medium'; this.share = 1; this.w = 1; this.h = 1;
     this.meter = { since: 0, frames: 0, fps: 60, slow: 0, fast: 0, retries: 0, calls: 0, triangles: 0 };
   }
@@ -46,7 +46,7 @@ export class World {
     renderer.toneMapping = THREE.NoToneMapping; renderer.info.autoReset = false;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
     const scene = this.scene = new THREE.Scene(), env = this.env = createEnv(), { plan } = this;
-    this.cam = createCamera(this.canvas, plan, { topOf: (h) => this.top(h.id).y, onSelect: (x, y) => this.emit('select', this.pick(x, y)), onHover: (x, y) => { this.pointer = x == null ? null : [x, y]; this.pointerMoved = true; } });
+    this.cam = createCamera(this.canvas, plan, { topOf: (h) => this.top(h.id).y, onSelect: (x, y) => { this.clicked = this.pick(x, y); this.emit('select', this.clicked); }, onSteer: () => { this.clicked = null; }, onHover: (x, y) => { this.pointer = x == null ? null : [x, y]; this.pointerMoved = true; } });
     const ctx = this.ctx = { scene, plan, env, quality: this.tier, renderer, camera: this.cam.camera };
     this.sky = createSky(ctx);
     await step('Straßen und Donau werden angelegt …', 0.22);
@@ -54,8 +54,8 @@ export class World {
     await step('Häuser werden gebaut …', 0.45);
     this.buildings = await createBuildings(ctx);
     await step('Die Straßenbahn fährt los …', 0.7);
-    this.life = createLife(ctx, (id) => this.top(id));
-    this.markers = await createMarkers(ctx, (id) => this.top(id));
+    this.life = createLife(ctx, (id) => { const t = this.top(id), v = this.views.get(id); if (v && (v.type === 'plot' || v.construction)) t.y = -500; return t; }); // kein Rauch über Baugruben
+    this.markers = await createMarkers(ctx, (id, out) => this.top(id, out), (id) => this.buildings.foot(id));
     this.post = createPost(renderer);
     this.modules = [this.surroundings, this.buildings, this.life, this.markers, this.sky];
     for (const m of this.modules) scene.add(m.group);
@@ -114,19 +114,16 @@ export class World {
   }
 
   // ── Spielzustand ──
-  top(id) { return this.buildings.top(id); }
+  top(id, out) { return this.buildings.top(id, out); }
   sync(views, full = false) {
     if (full) { this.views.clear(); this.markers.clear(); }
     const before = this.views.size;
-    let shape = full;
-    for (const v of views) {
-      const old = this.views.get(v.id);
-      if (!old || old.floors !== v.floors || old.style !== v.style || old.type !== v.type || old.attic !== v.attic || !!old.construction !== !!v.construction || !!old.works !== !!v.works || (v.construction && old.construction.progress !== v.construction.progress)) shape = true;
-      this.views.set(v.id, v);
-    }
+    for (const v of views) this.views.set(v.id, v);
     this.buildings.sync(views, full); this.markers.sync(this.views);
-    if (shape || !before) { this.cam.rebuildObstacles(); this.life.sync(); this.sky.invalidateShadow(); }
+    if (full || !before) this.settle();
   }
+  /** Gebautes hat sich verändert: Höhenraster der Kamera, Rauchfänge und Schatten nachziehen. */
+  settle() { this.cam.rebuildObstacles(); this.life.sync(); this.sky.invalidateShadow(); }
   setProjects(list) {
     this.surroundings.setProjects(list);
     const key = list.map((p) => `${p.id}${p.stage}${Math.floor((p.progress ?? 0) * 4)}`).join(); if (key === this.projectKey) return;
@@ -136,9 +133,13 @@ export class World {
   select(id) { this.selected = id; this.markers.select(id); this.buildings.highlight(this.hovered, id); }
   focus(id) { const h = this.plan.houseById[id]; if (h) this.cam.focusHouse(h, this.top(id).y); }
   focusDistrict(key) { this.cam.focusDistrict(key); }
-  setMode(mode) {
+  /** Von Fenstern verdeckte Pixel an den Bildrändern: Der Blickpunkt rückt in die Mitte der freien Fläche. */
+  setInsets(left = 0, right = 0, top = 0, bottom = 0) { const house = this.plan.houseById[this.selected]; this.cam.setInsets({ left, right, top, bottom }, house ? { house, top: this.top(house.id).y, clicked: this.clicked === house.id } : null); }
+  /** homeId: eigenes Haus, zu dem der Eröffnungsflug nach dem Dom weiterzieht. */
+  setMode(mode, homeId = null) {
+    const house = mode === 'play' && homeId ? this.plan.houseById[homeId] : null;
     if (mode !== this.mode) this.phase = null; // jede Partie und das Menü beginnen im Abendlicht
-    this.mode = mode; this.pointer = null; this.setHover(null); this.cam.setMode(mode);
+    this.mode = mode; this.pointer = null; this.setHover(null); this.cam.setMode(mode, house ? { house, top: this.top(homeId).y } : null);
   }
 
   // ── Maus ──
@@ -170,7 +171,7 @@ export class World {
     } else this.env.set({ day: 11, evening: set - 1.35, night: 23.5 }[this.daytime] ?? rise + 2, this.shownMonth);
     this.env.tick(dt);
   }
-  burst(id, kind) { const h = id && this.plan.houseById[id]; this.markers.burst(id, kind, h ? this.top(id) : null, h ? Math.min(h.width, h.depth) / 2 : 10); }
+  burst(id, kind) { const h = id && this.plan.houseById[id]; this.markers.burst(id, kind, h ? this.top(id) : null, h ? Math.min(h.width, h.depth) / 2 : 10, h); }
 
   /** Alles außer dem Zeichnen: Uhr, Kamera, Licht, Bewegung, Schilder. */
   advance(dt) {
@@ -178,6 +179,8 @@ export class World {
     this.clock(dt); cam.update(dt);
     this.look = this.sky.update(dt, { x: cam.cur.x, z: cam.cur.z, dist: cam.cur.dist, yaw: cam.cur.yaw, camera: cam.camera, px: this.ratio * this.share });
     for (const m of [this.surroundings, this.buildings, this.life]) m.update(dt);
+    for (const id of this.buildings.razed()) this.burst(id, 'raze');
+    if (this.buildings.settled()) this.settle();
     this.markers.update(dt, cam.cur.dist, clamp(1.02 - env.night * 0.45, 0, 1), this.mode === 'play');
   }
   update(dt) {
@@ -186,6 +189,7 @@ export class World {
     if (this.mode === 'play' && !cam.dragging && (this.pointerMoved || cam.flying)) { this.pointerMoved = false; this.setHover(this.pointer ? this.pick(...this.pointer) : null); }
     renderer.info.reset();
     this.post.render(this.scene, cam.camera, { exposure: this.look.exp, night: env.night, golden: env.golden, dist: cam.cur.dist });
+    this.buildings.drawOutline(renderer, cam.camera, this.post.target.depthTexture);
     renderer.autoClear = false; renderer.render(this.markers.overlay, cam.camera); renderer.autoClear = true;
     this.meter.calls = renderer.info.render.calls; this.meter.triangles = renderer.info.render.triangles;
   }

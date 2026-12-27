@@ -4,7 +4,7 @@ import { sign, button, rows, meter, note, lineChart, segmented, signed } from '.
 import { sel } from '../sim/game.js';
 import { BANKS, OVERDRAFT_RATE, TAX_RATE } from '../sim/constants.js';
 import { num, dateLabel, monthsLabel } from '../sim/format.js';
-import { eur, eurShort, pct, eurSigned, fact, facts, tabs, avatar, section, plural, about, FLOWS, surplus } from './panels-kit.js';
+import { eur, eurShort, pct, eurSigned, fact, facts, tabs, avatar, section, plural, about, callsOf, FLOWS, surplus } from './panels-kit.js';
 import { painter, houseRow } from './panels-trade.js';
 
 // ── Bank ────────────────────────────────────────────────────────────────────
@@ -43,14 +43,17 @@ function credit(app) {
 function loans(app) {
   const st = app.state, list = [...st.player.loans].sort((a, b) => b.balance - a.balance);
   if (!list.length) return h('p.empty', 'Keine Kredite. Schulden machst du beim Kauf oder indem du ein eigenes Objekt beleihst.');
+  const calls = callsOf(st), called = calls.reduce((a, c) => a + c.amount, 0), homes = new Set(calls.map((c) => c.propertyId)).size;
   const interest = sel.monthlyInterest(st), variable = list.filter((l) => !(l.kind === 'fix' && st.month < l.fixUntil)).reduce((a, l) => a + l.balance, 0);
   return [
+    calls.length ? note([h('b', `Nachschuss ${eur(called)} bis Ende ${dateLabel(calls[0].month - 1)}. `), `${homes === 1 ? 'Ein Haus ist' : `${homes} Häuser sind`} weniger wert als der Kredit darauf. ${st.player.cash < called ? `Am Konto fehlen dafür ${eur(called - st.player.cash)}. Was fehlt, geht ins Minus.` : 'Das Geld liegt am Konto und wird von selbst abgebucht.'}`], 'bad') : null,
     variable ? note(`${eurShort(variable)} hängen am variablen Zins. Steigt er um einen Prozentpunkt, zahlst du rund ${about(variable * 0.01 / 12)} mehr im Monat.`) : note('Alle Zinsen sind fix. Steigende Leitzinsen treffen dich derzeit nicht.', 'good'),
     h('p.k-line', { style: { marginTop: '12px' } }, 'Davon reine Zinsen', h('span', `${eur(interest)} im Monat`)),
     list.map((l) => {
-      const p = st.properties[l.propertyId], fixed = l.kind === 'fix' && st.month < l.fixUntil, penalty = fixed ? Math.round(l.balance * 0.01) : 0, need = l.balance + penalty - st.player.cash;
+      const p = st.properties[l.propertyId], fixed = l.kind === 'fix' && st.month < l.fixUntil, penalty = fixed ? Math.round(l.balance * 0.01) : 0, need = l.balance + penalty - st.player.cash, call = calls.find((c) => c.loanId === l.id);
       return h('section.l-card',
         houseRow(app, p, h('span.l-head', sign(p.address, true)), h('b.l-price', eur(l.balance)), h('span.l-sub', BANKS[l.bankId].name), h('span.l-sub.end', `von ${eurShort(l.amount)}, noch ${monthsLabel(l.left)}`)),
+        call ? h('div.l-call', icon('warn'), h('p', h('b', `Nachschuss ${eur(call.amount)}`), ` wird mit dem Monatswechsel auf ${dateLabel(call.month)} abgebucht.`), button('Jetzt tilgen', () => app.act('repay', { loanId: l.id, amount: call.amount }, { sound: 'cash' }), { small: true, kind: 'danger', reason: st.player.cash < call.amount + (fixed ? Math.round(call.amount * 0.01) : 0) ? `Dafür fehlen dir ${eur(Math.max(1, call.amount + (fixed ? Math.round(call.amount * 0.01) : 0) - st.player.cash))}.` : null, tip: fixed ? 'Bei Fixzins kostet freiwilliges Tilgen 1 % extra. Die Abbuchung durch die Bank nicht.' : 'Senkt auch gleich die Rate.' })) : null,
         h('div', { tip: `${pct(1 - l.balance / l.amount, 0)} schon getilgt` }, meter(1 - l.balance / l.amount, 'good')),
         rows([
           ['Rate', `${eur(l.payment)} im Monat${l.type === 'bullet' ? ', nur Zinsen' : ''}`],

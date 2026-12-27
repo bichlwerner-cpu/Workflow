@@ -77,7 +77,7 @@ export const finance = {
 /** Der Moment, für den man das macht: Dein Name steht im Grundbuch. */
 function deed(root, app, p, deal, loan, close) {
   const { state } = app, ez = 100 + Math.floor(hash01(p.id, 3) * 1900), kg = { altstadt: '01', josefigrund: '02', bahnhof: '03', neustift: '04', donaulaende: '05', suedfeld: '06', gewerbepark: '07' }[p.district];
-  const done = () => { close({ propertyId: p.id, bought: true }); app.select(p.id, { focus: true }); setTimeout(() => app.world.burst?.(p.id, 'buy'), 500); };
+  const done = () => { close({ propertyId: p.id, bought: true }); if (app.panel?.name === 'market') app.closePanel(); /* sonst verdeckt der Markt Ziel und Tipp */ app.select(p.id, { focus: true }); setTimeout(() => app.world.burst?.(p.id, 'buy'), 500); };
   root.className = 'scene plate deal deal-deed'; root.style.setProperty('--scene-w', '680px');
   root.replaceChildren(
     h('div.deal-deed-paper',
@@ -89,6 +89,6 @@ function deed(root, app, p, deal, loan, close) {
       stamp('Eingetragen', 'good')),
     h('p.deal-deed-next', nextStep(p)),
     h('footer', keyed(button('Objekt ansehen', done, { icon: 'key' }), 'go')));
-  root.querySelector('[data-k=go]').focus({ preventScroll: true });
+  root.querySelector('[data-k=go]').focus({ preventScroll: true }); app.shield();
 }
 const nextStep = (p) => (p.type === 'plot' ? 'Baugrund kostet Geld, solange nichts darauf steht. Plane als Nächstes den Neubau.' : p.occupied ? 'Die Mieterschaft bleibt, die Miete kommt ab nächstem Monat auf dein Konto.' : p.units > 1 ? 'Freie Wohnungen werden laufend vergeben. Ein besserer Zustand füllt sie schneller.' : 'Das Objekt steht leer und kostet jeden Monat. Such gleich Mieter oder saniere vorher.');

@@ -31,11 +31,11 @@ export function newGame({ seed = (Date.now() ^ 0x5f3759df) >>> 0, scenario = 'in
   const state = {
     version: SAVE_VERSION, seed, rng: seed >>> 0, serial: 100, scenario, difficulty, month: START_MONTH, begun: START_MONTH,
     properties: {}, listings: [], auctions: [], deals: [], rivals: [], news: [], notices: [], watch: [],
-    events: { active: [], queue: [], last: {}, log: [] }, goals: { done: {} }, flags: {}, over: null,
+    events: { active: [], queue: [], last: {}, log: [] }, goals: { done: {}, set: goals.GOAL_SET }, flags: {}, over: null,
     player: {
       companyName, cash: Math.round(sc.cash * diff.cash), salary: sc.salary, reputation: 50, credit: 55, level: sc.level ?? 1, missed: 0, loans: [], team: {},
       flow: {}, lastFlow: {}, lastActions: {}, year: { fee: 0 }, yearGain: 0, yearAfa: 0, lossCarry: 0, history: [], years: [],
-      stats: { bought: 0, sold: 0, works: 0, built: 0, leases: 0, visits: 0, haggled: 0, auctions: 0, invested: 0, saleGain: 0, bestFlip: 0, bestDeal: 0 },
+      stats: { bought: 0, sold: 0, works: 0, built: 0, leases: 0, visits: 0, haggled: 0, auctions: 0, haggled5: 0, courts: 0, solid: 0, hired: 0, refinanced: 0, invested: 0, saleGain: 0, bestFlip: 0, bestDeal: 0 },
     },
   };
   state.market = market.createMarket(state, sc.phase);
@@ -78,7 +78,7 @@ export function advanceMonth(state) {
   const finished = works.stepWorks(state);
   for (const p of Object.values(state.properties)) {
     const d = prop.ageProperty(state, p);
-    if (d) notify(state, 'bad', `Böse Überraschung in ${p.address}: ${prop.defectName(d)}. Kosten rund ${eur(d.cost)}.`, p.id);
+    if (d) notify(state, 'bad', `Böse Überraschung: ${p.address}. ${prop.defectName(d)}, Kosten rund ${eur(d.cost)}.`, p.id);
   }
   tenants.stepTenants(state);
   if (pl.salary) bank.book(state, 'salary', pl.salary);
@@ -118,30 +118,42 @@ function yearEnd(state) {
 
 function checkSolvency(state) {
   const pl = state.player;
-  if (pl.cash >= 0) { pl.missed = 0; pl.red = 0; return; }
+  if (pl.cash >= 0) { pl.missed = 0; pl.red = 0; pl.cut = false; return; }
   pl.red = (pl.red ?? 0) + 1;
   const limit = bank.overdraftLimit(state);
-  if (pl.red === 7) notify(state, 'bad', `Seit einem halben Jahr im Minus: Die Bank kürzt deinen Kontorahmen auf ${eur(limit)}.`);
   if (pl.cash >= -limit) {
     if (pl.missed > 0) pl.missed--;
+    // Gekürzt wird erst nach der Prüfung und nie, solange eine Frist läuft: Ab nächstem Monat gilt der kleinere Rahmen
+    else if (pl.red > 6 && !pl.cut) { pl.cut = true; notify(state, 'bad', `Seit einem halben Jahr im Minus: Die Bank kürzt deinen Kontorahmen auf ${eur(bank.overdraftLimit(state))}. Das gilt ab nächstem Monat.`); }
     if (!(state.flags.redSince > state.month - 4)) { state.flags.redSince = state.month; notify(state, 'bad', `Dein Konto ist im Minus. Die Bank duldet bis zu ${eur(limit)}, das kostet 9,9 % Zinsen.`); }
     return;
   }
   pl.missed++;
   pl.credit = clamp(pl.credit - 12, 0, 100);
-  if (pl.missed < 3) { notify(state, 'bad', `Kontorahmen überschritten. Noch ${3 - pl.missed} Monat${pl.missed === 2 ? '' : 'e'}, dann verwertet die Bank.`); return; }
-  // Notverkauf, bis das Konto ausgeglichen ist: zuerst, was am wenigsten belastet ist
-  const list = bank.playerProperties(state).map((p) => ({ p, free: equity(state, p) / Math.max(1, prop.valueOf(state, p, { known: false })) })).sort((a, b) => b.free - a.free).map((x) => x.p);
-  const cut = ['crisis', 'cooling'].includes(state.market.phase) ? 0.72 : 0.8; // Wer in der Krise muss, bekommt noch weniger
-  for (const p of list) {
-    if (pl.cash >= 0 || equity(state, p) <= 0) break;
-    const price = Math.round(prop.valueOf(state, p, { known: false }) * cut / 1000) * 1000;
-    if (deals.sellProperty(state, p, price, 'private', { forced: true }).ok) notify(state, 'bad', `Notverkauf durch die Bank: ${p.address} um ${eur(price)}.`, p.id);
+  if (pl.missed < 3) { notify(state, 'bad', `Kontorahmen überschritten. Noch ${3 - pl.missed} Monat${pl.missed === 2 ? '' : 'e'}, dann ${bank.playerProperties(state).length ? 'verwertet die Bank' : 'ist Schluss'}.`); return; }
+  // Notverkauf, bis das Konto ausgeglichen ist. Was nach Gebühr und Kredit nichts übrig lässt, hilft niemandem
+  const list = bank.playerProperties(state).map((p) => { const value = Math.max(1, prop.valueOf(state, p, { known: false })), price = forcedPrice(state, p), q = deals.saleQuote(state, p, price); return { p, price, payout: q.payout, loss: value + (p.works?.paid ?? 0) - q.debt - q.payout }; }).filter((x) => x.payout > 0);
+  let forced = 0;
+  for (const { p, price } of forcedChoice(list, -pl.cash)) {
+    if (!deals.sellProperty(state, p, price, 'private', { forced: true }).ok) continue;
+    forced++; notify(state, 'bad', `Notverkauf durch die Bank: ${p.address} um ${eur(price)}.`, p.id);
   }
-  if (pl.cash < -limit) state.over = { type: 'bankrupt', month: state.month, netWorth: Math.round(bank.netWorth(state)) };
+  if (pl.cash < -limit) state.over = { type: 'bankrupt', month: state.month, netWorth: Math.round(bank.netWorth(state)), forced };
   else pl.missed = 0;
 }
-const equity = (state, p) => prop.valueOf(state, p, { known: false }) * 0.7 - bank.debtOn(state, p.id);
+/** Welche Häuser weg müssen, damit need hereinkommt: die Auswahl mit dem kleinsten Verlust. Ein einzelnes Haus geht vor, solange es nicht um die Hälfte mehr kostet als mehrere kleine. Reicht nichts, gehen alle. */
+function forcedChoice(list, need) {
+  const cost = (set) => set.reduce((a, x) => a + x.loss, 0), sum = (set) => set.reduce((a, x) => a + x.payout, 0), small = [...list].sort((a, b) => a.loss - b.loss);
+  const collect = (order) => { let set = []; for (const x of order) if (sum(set) < need) set.push(x); for (const x of [...set].sort((a, b) => b.loss - a.loss)) if (sum(set) - x.payout >= need) set = set.filter((y) => y !== x); return set; };
+  const several = [small, [...list].sort((a, b) => a.loss / a.payout - b.loss / b.payout)].map(collect).reduce((a, b) => (cost(b) < cost(a) ? b : a)), one = small.find((x) => x.payout >= need);
+  return one && one.loss <= cost(several) * 1.5 ? [one] : several;
+}
+/** Was die Bank im Notverkauf erzielt: vier Fünftel des Werts, in der Krise weniger. Steckt mehr Kredit im Haus, verhandelt sie besser, es ist dann ihr Geld. */
+function forcedPrice(state, p) {
+  const value = Math.max(1, prop.valueOf(state, p, { known: false })), q = deals.saleQuote(state, p, value);
+  const cover = (q.debt + q.penalty) / (value - q.fee);
+  return Math.round(value * clamp(cover + 0.08, ['crisis', 'cooling'].includes(state.market.phase) ? 0.72 : 0.8, 0.86) / 1000) * 1000;
+}
 
 function checkLevel(state) {
   const worth = bank.netWorth(state);
@@ -201,7 +213,9 @@ export const act = {
     const l = byId(state.listings, listingId, 'Das Inserat ist weg.'); if (l.missing) return l.missing;
     const r = deals.makeOffer(state, l, price, final);
     // Gezählt wird, was am Tisch herausgeholt wurde, nicht eine frühere oder spätere Preissenkung im Inserat
-    if (r.status === 'accepted' && r.price <= Math.min(l.talk.startAsk ?? l.ask, l.ask) * 0.97) state.player.stats.haggled++;
+    const start = Math.min(l.talk.startAsk ?? l.ask, l.ask), count = (key) => { state.player.stats[key] = (state.player.stats[key] ?? 0) + 1; };
+    if (r.status === 'accepted' && r.price <= start * 0.97) count('haggled');
+    if (r.status === 'accepted' && r.price <= start * 0.95) count('haggled5');
     return r;
   },
   approach: any((state, p) => deals.approachOwner(state, p)),
@@ -233,7 +247,7 @@ export const act = {
   setRentLevel: mine((s, p, { level }) => { p.rentLevel = clamp(Number(level) || 1, 0.8, 1.3); return { ok: true }; }),
   setUpkeep: mine((s, p, { upkeep }) => { if (!['low', 'normal', 'high'].includes(upkeep)) return { ok: false, error: 'Unbekannt.' }; p.upkeep = upkeep; return { ok: true }; }),
   setDontRenew: mine((s, p, { on }) => { p.dontRenew = !!on; return { ok: true }; }),
-  topUp: mine((s, p, { bankId, amount, rateKind, years }) => borrow(s, p, 'topup', { bankId, amount, rateKind, years })),
+  topUp: mine((s, p, { bankId, amount, rateKind, years }) => { const r = borrow(s, p, 'topup', { bankId, amount, rateKind, years }); if (r.ok) s.player.stats.refinanced = (s.player.stats.refinanced ?? 0) + 1; return r; }),
   buildLoan: mine((s, p, { bankId, amount, rateKind, years, cost }) => (p.type === 'plot' ? borrow(s, p, 'build', { bankId, amount, rateKind, years, price: cost }) : { ok: false, error: 'Einen Baukredit gibt es nur für Baugrund.' })),
   repay(state, { loanId, amount }) {
     const l = state.player.loans.find((x) => x.id === loanId);
@@ -249,7 +263,7 @@ export const act = {
     if (!t) return { ok: false, error: 'Unbekannt.' };
     if (state.player.level < t.level) return { ok: false, error: `Ab Stufe ${t.level}.` };
     if (state.player.team[role]) return { ok: false, error: 'Arbeitet schon für dich.' };
-    state.player.team[role] = { since: state.month };
+    state.player.team[role] = { since: state.month }; state.player.stats.hired = (state.player.stats.hired ?? 0) + 1;
     return { ok: true, text: `${t.person} fängt morgen an.` };
   },
   fire(state, { role }) {
@@ -296,7 +310,7 @@ export const sel = {
   worksQuote: works.worksQuote, buildQuote: works.buildQuote, demolishQuote: works.demolishQuote,
   buyoutQuote: tenants.buyoutQuote, traitInfo: tenants.traitInfo, isCommercial: tenants.isCommercial, letting: tenants.letting, rentCut: tenants.rentCut,
   rivalProperties: rivals.rivalProperties, rivalWorth: rivals.rivalWorth,
-  describeEvent: events.describeEvent, currentGoals: goals.currentGoals, teamCost, severance,
+  describeEvent: events.describeEvent, currentGoals: goals.currentGoals, goalDone: goals.goalDone, calls: bank.openCalls, teamCost, severance,
   listingFor: (state, id) => state.listings.find((l) => l.propertyId === id && !l.closed) ?? null,
   auctionFor: (state, id) => state.auctions.find((a) => a.propertyId === id && a.status !== 'done') ?? null,
   dealFor: (state, id) => state.deals.find((d) => d.propertyId === id) ?? null,
@@ -319,7 +333,7 @@ export const sel = {
   projects: (state) => state.market.projects.filter((p) => p.stage !== 'idle').map((p) => ({ ...p, ...PROJECTS[p.id] , id: p.id })),
   /** Zustand je Haus für die 3D-Welt. */
   worldView(state) {
-    const listed = new Set(state.listings.filter((l) => !l.closed).map((l) => l.propertyId)), auction = new Set(state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId));
+    const listed = new Set(state.listings.filter((l) => !l.closed).map((l) => l.propertyId)), auction = new Set(state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)), watched = new Set(state.watch);
     return Object.values(state.properties).map((p) => ({
       id: p.id, type: p.type, style: p.style, floors: p.construction ? p.construction.floors : p.floors, owner: p.owner,
       ownerColor: p.owner === 'player' ? '#1f4fa3' : p.owner === 'private' ? null : RIVALS[p.owner]?.color ?? null,
@@ -327,7 +341,7 @@ export const sel = {
       vacant: prop.vacancy(p), attic: p.atticArea > 0, solar: !!p.features.solar, unitFloor: p.floor,
       works: p.works ? { kind: p.works.kind, progress: p.works.monthsDone / p.works.monthsTotal } : null,
       construction: p.construction ? { key: p.construction.key, floors: p.construction.floors, progress: p.construction.monthsDone / p.construction.monthsTotal } : null,
-      sale: !!p.sale, attention: p.owner === 'player' && (p.applicants.length > 0 || (p.sale?.offers.length ?? 0) > 0),
+      sale: !!p.sale, watched: watched.has(p.id), attention: p.owner === 'player' && (p.applicants.length > 0 || (p.sale?.offers.length ?? 0) > 0),
     }));
   },
   /** Karten-Ebenen: Wert 0..1 je Haus samt Legende. key: price | yield | condition | demand */
@@ -353,9 +367,10 @@ export function deserialize(text) {
 }
 /** Ergänzt Felder, die ältere Spielstände noch nicht kennen. */
 export function attach(state) {
-  state.begun ??= 0; state.events.queue ??= []; state.player.yearAfa ??= 0; state.player.lastActions ??= {};
+  state.begun ??= 0; state.events.queue ??= []; state.player.yearAfa ??= 0; state.player.lastActions ??= {}; state.player.cut ??= state.player.red > 6;
   for (const p of Object.values(state.properties)) { p.lastWorks ??= {}; p.soldAt ??= -99; p.depreciated ??= 0; p.total ??= 0; }
   for (const r of state.rivals) rivals.prepareRival(state, r);
+  goals.prepareGoals(state);
   return state;
 }
 export { TYPES, BANKS, WORKS, BUILDINGS, TEAM, LEVELS, DISTRICTS, SCENARIOS, DIFFICULTY, range };

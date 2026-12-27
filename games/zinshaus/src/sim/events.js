@@ -9,7 +9,8 @@
  *   minLevel?, maxLevel?, once?,
  *   when(state, ctx?) → ctx | null,  // ctx muss JSON-fähig sein (IDs statt Objekte). Folgeereignisse bekommen ihren alten ctx und dürfen absagen
  *   text(state, ctx) → string,
- *   choices: [{ label, detail?(state, ctx) → string, need?(state, ctx) → string|null (Hinderungsgrund), run(state, ctx) → Ergebnistext }]
+ *   choices: [{ label, show?(state, ctx) → boolean (sonst fehlt die Auswahl), detail?(state, ctx) → string, need?(state, ctx) → string|null (Hinderungsgrund),
+ *              run(state, ctx) → Ergebnistext oder { text, propertyId }, wenn die Oberfläche „Haus zeigen“ anbieten soll }]
  * }
  * Mindestens eine Auswahl hat nie einen Hinderungsgrund. Bleibt ein Ereignis drei Monate liegen, gilt die letzte freie Auswahl.
  * silence?: stattdessen diese Auswahl (Index) oder 'lapse', wenn sich die Sache ohne Antwort einfach erledigt.
@@ -37,7 +38,7 @@ export function stepEvents(state) {
     else if (state.month - x.month >= 3) {
       const silence = byId[x.id].silence, d = describeEvent(state, x);
       if (silence === 'lapse') { ev.active = ev.active.filter((y) => y !== x); notify(state, 'info', `„${d.title}“: Du hast nicht geantwortet, die Sache hat sich erledigt.`, x.ctx.propertyId ?? null); continue; }
-      const c = [d.choices[silence], ...[...d.choices].reverse()].find((y) => y && !y.blocked);
+      const c = [d.choices.find((y) => y.index === silence), ...[...d.choices].reverse()].find((y) => y && !y.blocked);
       const r = resolveEvent(state, x.uid, c.index);
       notify(state, 'info', `Du hast nicht geantwortet, also galt „${c.label}“. ${r.text}`, x.ctx.propertyId ?? null);
     }
@@ -83,25 +84,25 @@ export function describeEvent(state, ev) {
   }
   return {
     uid: ev.uid, id: ev.id, title: text(e.title, state, ev.ctx), category: e.category, propertyId: ev.ctx.propertyId ?? null, text: e.text(state, ev.ctx),
-    choices: e.choices.map((c, index) => ({ index, label: text(c.label, state, ev.ctx), detail: c.detail ? c.detail(state, ev.ctx) : '', blocked: c.need?.(state, ev.ctx) || null })),
+    choices: e.choices.map((c, index) => ({ c, index })).filter(({ c }) => !c.show || c.show(state, ev.ctx)).map(({ c, index }) => ({ index, label: text(c.label, state, ev.ctx), detail: c.detail ? c.detail(state, ev.ctx) : '', blocked: c.need?.(state, ev.ctx) || null })),
   };
 }
 
-/** Führt eine Auswahl aus. effect fasst zusammen, was sich dadurch sofort geändert hat. */
+/** Führt eine Auswahl aus. effect fasst zusammen, was sich dadurch sofort geändert hat. propertyId (oder null): Haus, das dabei neu auf den Tisch gekommen ist. */
 export function resolveEvent(state, uid, index) {
   const ev = state.events.active.find((x) => x.uid === uid);
   if (!ev) return { ok: false, error: 'Dieses Ereignis ist schon erledigt.' };
   const done = () => { state.events.active = state.events.active.filter((x) => x !== ev); };
   if (stale(state, ev.ctx)) { const r = sold(state, ev.ctx) ? 'Weitergeleitet.' : 'Abgelegt.'; done(); return { ok: true, text: r, effect: { cash: 0, reputation: 0, credit: 0, worth: 0 } }; }
   const c = byId[ev.id]?.choices[index];
-  if (!c) return { ok: false, error: 'Unbekannte Auswahl.' };
+  if (!c || (c.show && !c.show(state, ev.ctx))) return { ok: false, error: 'Unbekannte Auswahl.' };
   const blocked = c.need?.(state, ev.ctx);
   if (blocked) return { ok: false, error: blocked };
   const pl = state.player, before = { cash: pl.cash, reputation: pl.reputation, credit: pl.credit, worth: netWorth(state) }, title = text(byId[ev.id].title, state, ev.ctx);
-  const result = c.run(state, ev.ctx) ?? '';
+  const out = c.run(state, ev.ctx) ?? '', result = out.text ?? out;
   done();
   state.events.log.unshift({ month: state.month, id: ev.id, title, choice: index, text: result });
   if (state.events.log.length > 40) state.events.log.length = 40;
-  return { ok: true, text: result, effect: { cash: Math.round(pl.cash - before.cash), reputation: Math.round(pl.reputation - before.reputation), credit: Math.round(pl.credit - before.credit), worth: Math.round(netWorth(state) - before.worth) } };
+  return { ok: true, text: result, propertyId: out.propertyId ?? null, effect: { cash: Math.round(pl.cash - before.cash), reputation: Math.round(pl.reputation - before.reputation), credit: Math.round(pl.credit - before.credit), worth: Math.round(netWorth(state) - before.worth) } };
 }
 export const eventCount = EVENTS.length;

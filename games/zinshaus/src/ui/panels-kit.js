@@ -3,8 +3,7 @@ import { h, s, icon, addIcons } from './dom.js';
 import { button, segmented } from './components.js';
 import { portrait, portraitFor } from './portrait.js';
 import { sel } from '../sim/game.js';
-import { WORKS, TYPES } from '../sim/constants.js';
-import { GOALS } from '../sim/goals.js';
+import { BANKS, WORKS, TYPES } from '../sim/constants.js';
 import { hash01 } from '../sim/rng.js';
 import { num, dateLabel, monthsDative, eur, eurShort, eurSigned, pct } from '../sim/format.js';
 
@@ -36,11 +35,8 @@ export const lettable = (p) => p.owner === 'player' && p.type !== 'plot' && TYPE
 export const idle = (p) => lettable(p) && !p.advertised && !p.applicants.length;
 /** Hat dieser Eigentümer hier schon bauen lassen? Vorarbeiten des Vorbesitzers zählen nicht. */
 export const renovated = (p) => Object.values(p.lastWorks ?? {}).some((m) => m >= (p.purchase?.month ?? 0));
-/** Ziele in der Reihenfolge, in der sie gerade Sinn haben: Steht etwas leer, kommt der Mieter vor der Sanierung. */
-export function goalsNow(state) {
-  const list = sel.currentGoals(state), next = GOALS.find((g) => g.id === 'first-tenant');
-  return list[0]?.id === 'fix-first' && state.goals.done[next.id] === undefined && sel.playerProperties(state).some(lettable) ? [{ ...next, value: next.progress(state) }, ...list.slice(1)] : list;
-}
+/** Ziele in der Reihenfolge, in der sie gerade Sinn haben. */
+export const goalsNow = (state) => sel.currentGoals(state);
 
 /** Warum eine Anmeldung zur Versteigerung gerade nicht geht oder nichts bringt (null: geht). */
 export const auctionHurdle = (state, a) => (state.player.cash < a.vadium ? `Für das Vadium fehlen dir ${eur(a.vadium - state.player.cash)}.` : sel.auctionHurdle?.(state, a) ?? null);
@@ -55,6 +51,11 @@ export function surplus(state) {
   const lines = [line('Mieten', c.rent), line('Dein Gehalt', c.salary), line('Laufende Kosten', -c.costs), line('Kreditraten', -c.service), line('Team', -c.team), ['Überschuss', eurSigned(c.total), { sum: true, tone: c.total < 0 ? 'bad' : 'good' }]].filter(Boolean);
   return { total: c.total, sites: c.sites, lines, text: c.sites >= 0.5 ? `Dazu gehen derzeit ${eur(c.sites)} im Monat an deine Baustellen, bis sie fertig sind. Käufe, Steuern und Ereignisse kommen extra.` : 'Käufe, Steuern, Baustellen und Ereignisse kommen extra.' };
 }
+
+/** Offene Nachschussforderungen der Banken: [{ loanId, propertyId, bank, amount, month }], die früheste zuerst. */
+export const callsOf = (state) => (sel.calls?.(state) ?? state.player.loans.filter((l) => l.call).map((l) => ({ loanId: l.id, propertyId: l.propertyId, bank: BANKS[l.bankId].short, amount: l.call.amount, month: l.call.due }))).filter((c) => c.amount >= 1).sort((a, b) => a.month - b.month);
+/** „fällig im März 2028“; der Betrag wird mit dem Monatswechsel abgebucht. */
+export const callText = (c) => `${c.bank} verlangt ${eur(c.amount)} Nachschuss, fällig im ${dateLabel(c.month)}.`;
 
 // ── Bausteine ───────────────────────────────────────────────────────────────
 
@@ -113,12 +114,15 @@ export function priceScale(est, ask, { mini = false, askLabel = 'verlangt' } = {
     h('div.track', band, h('i.mid', { style: { left: `${at(est.mid)}%` } }), pin),
     h('div.below', right - left < 45 ? h('span', { style: edge }, `${eurShort(est.low)} bis ${eurShort(est.high)}`) : [h('span', { style: { left: `${left}%` } }, eurShort(est.low)), h('span', { style: { right: `${100 - right}%` } }, eurShort(est.high))]));
 }
+/** Übliche Laufzeit neuer Kredite in Jahren, überall dieselbe Vorgabe. */
+export const LOAN_YEARS = 25;
+const usualYears = (o) => Math.min(o.years[1], Math.max(o.years[0], LOAN_YEARS));
 /** Günstigster Kredit, mit dem dieses Objekt zu diesem Preis finanzierbar ist, samt Folgen pro Monat. */
 export function purchasePlan(state, p, price, source) {
   const deal = { propertyId: p.id, price, source }, plain = sel.dealQuote(state, deal), full = { ...p, occupied: p.units };
   const offer = plain.offers.filter((o) => o.approved && o.bankId !== 'blitz').sort((a, b) => b.max - a.max)[0] ?? null;
   const loan = offer ? Math.min(offer.max, price) : 0, q = loan ? sel.dealQuote(state, deal, loan) : plain;
-  const payment = !loan ? 0 : offer.kind === 'bullet' ? (loan * offer.rateVar) / 12 : sel.annuity(loan, offer.rateVar, offer.years[1] * 12);
+  const payment = !loan ? 0 : offer.kind === 'bullet' ? (loan * offer.rateVar) / 12 : sel.annuity(loan, offer.rateVar, usualYears(offer) * 12);
   const rented = p.type === 'plot' ? 0 : p.occupied ? sel.monthlyRent(state, p) : sel.potentialRent(state, p), costs = sel.monthlyCosts(state, TYPES[p.type].single ? full : p);
   return { ...q, offer, loan, payment, rent: rented, runningCosts: costs, monthly: rented - costs - payment, netYield: ((rented - costs) * 12) / (price + q.costSum), short: q.equity - state.player.cash };
 }
@@ -144,6 +148,8 @@ export const contender = (state, l) => (l.rival && (l.rival.seen || l.talk || st
 export function nextStep(app, p) {
   const st = app.state, single = TYPES[p.type].single, scene = (name, extra) => () => app.openScene(name, { propertyId: p.id, ...extra });
   const known = p.defects.filter((d) => d.known), job = p.works ?? p.construction, best = potentials(st, p).filter((q) => q.gain > q.net * 0.08 && !q.blocked.length && st.player.cash > q.net * 1.5)[0];
+  const call = callsOf(st).find((c) => c.propertyId === p.id);
+  if (call) return { urgent: true, icon: 'warn', text: `${callText(call)} ${st.player.cash < call.amount ? `Am Konto fehlen dafür ${eur(call.amount - st.player.cash)}. Verkauf etwas oder schuld woanders um.` : 'Tilgst du vorher, ist sie erledigt.'}`, action: 'Kredit ansehen', run: scene('loan', { mode: 'repay' }) };
   if (p.sale?.offers.length) return { urgent: true, icon: 'coin', text: `${plural(p.sale.offers.length, 'Kaufangebot liegt', 'Kaufangebote liegen')} am Tisch, das beste über ${about(Math.max(...p.sale.offers.map((o) => o.price)))}.`, action: 'Angebote ansehen', run: scene('sell') };
   if (p.applicants.length) return { urgent: true, icon: 'people', text: `${plural(p.applicants.length, 'Bewerbung wartet', 'Bewerbungen warten')} auf dich.`, action: 'Bewerbungen ansehen', run: scene('applicants') };
   if (job) { const left = Math.max(1, job.monthsTotal - job.monthsDone); return { icon: 'crane', text: `${job.name}: fertig in rund ${monthsDative(left)}. Bis dahin sind noch ${about(job.cost - job.paid)} fällig.` }; }

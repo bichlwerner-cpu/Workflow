@@ -200,7 +200,7 @@ function collapse(state, r) {
   state.listings = state.listings.filter((l) => !own.some((p) => p.id === l.propertyId));
   for (const l of state.listings) if (l.rival?.id === r.id) delete l.rival;
   for (const p of own) { p.owner = 'private'; p.works = null; }
-  sold.forEach((p, i) => { announceAuction(state, p.id, `Insolvenz ${r.name}`).month += i; });
+  sold.forEach((p, i) => { announceAuction(state, p.id, `Insolvenz ${r.name}`, { delay: int(state, 1, 3) + i }); });
   for (const p of Object.values(state.properties)) if (p.owner === r.id) p.owner = 'private';
   r.cash = 0; r.debt = 0;
 }

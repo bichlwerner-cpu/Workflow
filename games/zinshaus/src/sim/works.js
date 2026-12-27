@@ -1,10 +1,13 @@
 /** Bauen: Sanierung, Mängelbehebung, Dachausbau, Neubau, Abriss. */
 import { WORKS, CONTRACTORS, BUILDINGS, ZONING, DEFECTS, TYPES, START_YEAR } from './constants.js';
 import { chance, range, clamp, pick } from './rng.js';
-import { totalArea, valueOf, potentialRent, rentCeiling, buildableArea, fitOut, monthlyCosts, razeCost } from './property.js';
-import { book, debtOn } from './bank.js';
+import { totalArea, valueOf, potentialRent, rentCeiling, buildableArea, fitOut, monthlyCosts, razeCost, worksName } from './property.js';
+import { book, debtOn, excessBuildLoan, loanOf, repayLoan } from './bank.js';
 import { notify, addNews } from './news.js';
 import { eur, monthsDative } from './format.js';
+
+/** Häuser mit Flachdach: Hier gibt es keinen Dachboden, den man ausbauen könnte. Dazu gehört alles, was heute neu gebaut wird. */
+const FLAT_ROOF = ['slab', 'modern', 'tower', 'office'];
 
 /** Kosten, Dauer, Wirkung und mögliche Hinderungsgründe einer Sanierung. */
 export function worksQuote(state, p, kind, contractor = 'solid') {
@@ -31,7 +34,7 @@ export function worksQuote(state, p, kind, contractor = 'solid') {
   if (w.noProtected && p.protected) blocked.push('Denkmalschutz');
   if (w.feature && p.features[w.feature]) blocked.push('Schon vorhanden');
   if (kind === 'lift' && p.floors < 3) blocked.push('Zu wenige Stockwerke');
-  if (kind === 'attic' && (!['tenement', 'apartments'].includes(p.type) || p.style === 'slab')) blocked.push('Dach nicht geeignet');
+  if (kind === 'attic' && (!['tenement', 'apartments'].includes(p.type) || FLAT_ROOF.includes(p.style))) blocked.push('Dach nicht geeignet');
   if (kind === 'defects' && !known.length) blocked.push('Keine bekannten Mängel');
   if (since < (w.again ?? 0)) blocked.push(`Wurde erst gemacht, lohnt sich wieder in ${monthsDative(w.again - since)}`);
   if (w.dCond && kind !== 'defects' && kind !== 'attic' && kind !== 'lift' && !w.dEnergy && p.condition >= w.maxCond - 1) blocked.push('Bringt in diesem Zustand nichts mehr');
@@ -39,7 +42,7 @@ export function worksQuote(state, p, kind, contractor = 'solid') {
   // Vorschau: Wert und Miete nach Abschluss
   const after = applyEffect({ ...p, features: { ...p.features }, defects: p.defects.map((d) => ({ ...d })) }, kind, c.quality, atticArea, true);
   return {
-    kind, contractor, name: w.name, cost: Math.round(cost), subsidy, net: Math.round(cost) - subsidy, months, blocked, atticArea,
+    kind, contractor, name: worksName(kind, p), cost: Math.round(cost), subsidy, net: Math.round(cost) - subsidy, months, blocked, atticArea,
     valueNow: valueOf(state, p, { known: false }), valueAfter: valueOf(state, after, { known: false }),
     rentNow: potentialRent(state, p), rentAfter: potentialRent(state, after), costsNow: monthlyCosts(state, p), costsAfter: monthlyCosts(state, after),
     conditionAfter: after.condition, energyAfter: after.energy,
@@ -90,7 +93,9 @@ export function stepWorks(state) {
       if (player) notify(state, 'bad', `Baustelle ${p.address}: ein Monat Verzug, ${eur(extra)} Mehrkosten.`, p.id);
     }
     if (++w.monthsDone >= w.monthsTotal) {
+      const before = p.condition;
       applyEffect(p, w.kind, c.quality, w.atticArea);
+      if (player && before < 52 && p.condition >= 52) state.player.stats.solid = (state.player.stats.solid ?? 0) + 1; // „solide“ laut conditionWord
       p.mood = clamp(p.mood + Math.max(0, WORKS[w.kind].mood) * 2 + 4, 0, 100);
       if (chance(state, c.defect)) { const id = pick(state, ['mold', 'electric', 'roof']); if (!p.defects.some((d) => d.id === id)) p.defects.push({ id, cost: Math.round(DEFECTS[id].cost * p.area * 0.6 / 100) * 100, known: false }); }
       p.works = null;
@@ -121,7 +126,7 @@ export function buildQuote(state, p, key, floors) {
 function finished(p, key, floors, area, state) {
   const b = BUILDINGS[key];
   const unit = { apartments: 62, office: 220, hotel: area }[b.type];
-  return { ...p, type: b.type, label: key === 'tower' ? null : b.name, style: b.style, floors, area, atticArea: 0, units: Math.max(1, Math.round(area / unit)), occupied: 0, condition: 99, energy: 0, protected: false, regulated: false, features: { lift: true, attic: false, solar: true }, defects: [], construction: null, works: null, rent: 0, mood: 75, lastWorks: {}, dontRenew: false, year: START_YEAR + Math.floor(state.month / 12), visualFresh: 1 };
+  return { ...p, type: b.type, label: b.name, style: b.style, floors, area, atticArea: 0, units: Math.max(1, Math.round(area / unit)), occupied: 0, condition: 99, energy: 0, protected: false, regulated: false, features: { lift: true, attic: false, solar: true }, defects: [], construction: null, works: null, rent: 0, mood: 75, lastWorks: {}, dontRenew: false, year: START_YEAR + Math.floor(state.month / 12), visualFresh: 1 };
 }
 
 export function startConstruction(state, p, key, floors) {
@@ -130,11 +135,16 @@ export function startConstruction(state, p, key, floors) {
   if (q.blocked.length) return { ok: false, error: q.blocked[0] };
   const deposit = Math.round(q.cost * 0.12);
   if (state.player.cash < deposit) return { ok: false, error: `Für den Baubeginn brauchst du ${eur(deposit)}.` };
+  // Bewilligt für den Turm, gebaut wird die kleine Anlage? Der Rest geht an die Bank zurück
+  const excess = excessBuildLoan(state, p, q.cost);
+  if (state.player.cash < deposit + excess) return { ok: false, error: `Der Baukredit ist für ein größeres Projekt bewilligt. ${eur(excess)} davon müssten zurück an die Bank, und die liegen nicht am Konto.` };
+  let rest = excess;
+  for (const l of loanOf(state, p.id).filter((x) => x.purpose === 'build')) if (rest > 0) { const part = Math.min(rest, l.balance); repayLoan(state, l, part, { free: true }); rest -= part; }
   book(state, 'works', -deposit, p.id);
   p.basis += deposit; state.player.stats.invested += deposit;
   p.construction = { key, name: q.name, floors: q.floors, area: q.area, cost: q.cost, paid: deposit, monthsTotal: q.months, monthsDone: 0, delayed: 0 };
   p.floors = q.floors; p.style = BUILDINGS[key].style;
-  return { ok: true, text: `Spatenstich! ${q.name}, ${q.floors} Stockwerke, ${q.months} Monate.` };
+  return { ok: true, text: `Spatenstich! ${q.name}, ${q.floors} Stockwerke, ${q.months} Monate.${excess ? ` Der Baukredit war größer als das Projekt, ${eur(excess)} gehen an die Bank zurück.` : ''}` };
 }
 
 function stepConstruction(state, p, done) {
@@ -180,6 +190,8 @@ export function demolish(state, p) {
   if (q.blocked.length) return { ok: false, error: q.blocked[0] };
   if (state.player.cash < q.cost) return { ok: false, error: 'Für den Abriss fehlt dir das Geld.' };
   book(state, 'works', -q.cost, p.id); p.basis += q.cost;
+  // Geschichten aus dem alten Haus enden mit dem Haus
+  for (const key of ['active', 'queue']) state.events[key] = state.events[key].filter((e) => e.ctx?.propertyId !== p.id);
   Object.assign(p, { type: 'plot', label: null, style: 'plot', floors: 0, area: p.footprint, units: 1, occupied: 0, rent: 0, tenant: null, applicants: [], advertised: false, dontRenew: false, lastWorks: {}, condition: 0, energy: 3, defects: [], atticArea: 0, regulated: false, protected: false, features: { lift: false, attic: false, solar: false }, works: null });
   state.player.reputation = clamp(state.player.reputation - 6, 0, 100);
   return { ok: true, text: 'Der Bagger war da. Übrig ist Baugrund.' };

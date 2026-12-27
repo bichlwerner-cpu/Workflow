@@ -8,6 +8,7 @@ import { registerScene } from './app.js';
 import { canFullscreen, toggleFullscreen } from './fullscreen.js';
 import { h, addIcons, icon } from './dom.js';
 import { button, iconButton, rows, segmented, slider, note } from './components.js';
+import { deserialize } from '../sim/game.js';
 import { eur, pct, monthsLabel } from '../sim/format.js';
 import { SCENARIOS, DIFFICULTY, PHASES, LEVELS, BUY_COSTS, SELL_FEE } from '../sim/constants.js';
 
@@ -88,7 +89,10 @@ function savesPage(box, app, refresh) {
   };
   const remove = async (slot, meta) => { if (await app.confirm({ title: 'Spielstand löschen?', text: `${meta.company}, ${meta.date}, ${meta.worth}. Das lässt sich nicht rückgängig machen.`, ok: 'Löschen', tone: 'danger' })) { app.deleteSave(slot); refresh(); } };
   const importText = async (text) => {
-    let r; try { r = app.importSave(await unpackSave(text)); } catch { r = { ok: false }; }
+    let r, save; try { save = await unpackSave(text); const s = deserialize(save); r = { ok: !!s?.player }; } catch { r = { ok: false }; }
+    // Erst lesen, dann fragen: Bei kaputtem Text geht es um nichts
+    if (r.ok && playing && !(await app.confirm({ title: 'Spielstand laden?', text: 'Alles seit der letzten Speicherung deines laufenden Spiels geht verloren.', ok: 'Laden' }))) return;
+    if (r.ok) r = app.importSave(save);
     if (r.ok) { draft.paste = ''; app.toast('good', 'Spielstand geladen.'); } else app.toast('bad', 'Dieser Text ist kein vollständiger Spielstand. Kopiere ihn noch einmal von Anfang bis Ende.');
   };
   const paste = h('textarea', { rows: 3, 'aria-label': 'Spielstand als Text einfügen', placeholder: 'Hier einfügen', value: draft.paste, oninput: (e) => { draft.paste = e.target.value; } });
@@ -121,9 +125,9 @@ function settingsPage(box, app, refresh) {
     line('Musik', 'Lautstärke der Hintergrundmusik.', volume('music', 'Musik')),
     line('Klang', 'Lautstärke von Knöpfen, Baustellen und Kassa.', volume('sound', 'Klang')),
     line('Bei Entscheidungen anhalten', 'Aus: Entscheidungen warten als Hinweis oben, die Zeit läuft weiter.', segmented(onOff, S.pauseOnEvent, set('pauseOnEvent'), 'Bei Entscheidungen anhalten')),
-    line('Bei wichtigen Ereignissen anhalten', 'Die Zeit steht, wenn ein Neubau fertig ist oder nächsten Monat eine Versteigerung ansteht, bei der du angemeldet bist.', segmented(onOff, S.pauseOnNews, set('pauseOnNews'), 'Bei wichtigen Ereignissen anhalten')),
-    line('Automatisch speichern', 'Alle drei Monate und beim Verlassen.', segmented(onOff, S.autosave, set('autosave'), 'Automatisch speichern')),
-    line('Ziele und Tipps anzeigen', 'Die Karte links unten und die Hinweise für den Einstieg.', segmented(onOff, S.tutorial, set('tutorial'), 'Ziele und Tipps anzeigen'))));
+    line('Bei wichtigen Ereignissen anhalten', 'Die Zeit steht, wenn ein Neubau fertig ist, eine Versteigerung ansteht, bei der du angemeldet bist, oder die Bank Geld will, das nicht am Konto liegt.', segmented(onOff, S.pauseOnNews, set('pauseOnNews'), 'Bei wichtigen Ereignissen anhalten')),
+    line('Automatisch speichern', 'Alle drei Monate, beim Verlassen und bevor es eng wird. Ein Konkurs überschreibt nie den letzten Stand.', segmented(onOff, S.autosave, set('autosave'), 'Automatisch speichern')),
+    line('Ziele und Tipps anzeigen', 'Die Karte links unten und die Hinweise für den Einstieg.', segmented(onOff, S.tutorial, (v) => { if (v) app.settings.seenTips = []; set('tutorial')(v); }, 'Ziele und Tipps anzeigen'))));
 }
 
 function helpPage(box, app) {

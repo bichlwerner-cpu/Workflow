@@ -43,7 +43,7 @@ export const negotiate = {
     /** Vorschlag im Betragsfeld: beim ersten Mal zehn Prozent darunter, danach ein Stück auf die Forderung zu. */
     function suggest() {
       const previous = talk.offers.at(-1);
-      const sane = snap(start * (0.8 + reduced * 0.8), 500); // darunter wird es frech
+      const sane = Math.max(snap(start * (0.8 + reduced * 0.8), 500), insulted ? Math.ceil(Math.max(start * (0.825 + reduced * 0.8), insulted * 1.045) / 500) * 500 : 0); // darunter wird es frech, nach einer Beleidigung reicht nur ein übliches Gebot
       return Math.min(talk.ask, previous ? Math.max(Math.ceil(previous * 1.012 / 500) * 500, snap(previous + (talk.ask - previous) * 0.25, 500), sane) : Math.max(snap(talk.ask * 0.9, step), sane));
     }
 
@@ -177,7 +177,13 @@ export const negotiate = {
     }
     const argue = (argument) => play(() => app.act('argue', { listingId, argument }, { silent: true }));
     // Ein Argument kann die Forderung unter dein letztes Gebot drücken: Dann gilt der tiefere Preis, der Kern will nur kein kleineres Gebot sehen
-    const offer = (final, price = draft) => play(() => app.act('offer', { listingId, price: Math.max(price, talk.offers.at(-1) ?? 0), final }, { silent: true }));
+    const say = (final, price) => play(() => app.act('offer', { listingId, price: Math.max(price, talk.offers.at(-1) ?? 0), final }, { silent: true }));
+    const offer = async (final, price = draft) => {
+      if (busy || talk.over) return;
+      // Ohne ein einziges Angebot gleich den vollen Preis zu nehmen ist selten Absicht
+      if (!final && price >= talk.ask && !talk.offers.length && !await app.confirm({ title: `Gleich ${eur(talk.ask)} zahlen?`, text: 'Das ist die volle Forderung, und du hast noch kein Angebot gemacht. Ein paar Prozent gehen fast immer. Nimmst du an, ist der Kauf vereinbart.', ok: 'Annehmen', cancel: 'Weiterreden' })) { bid.focus({ preventScroll: true }); return; }
+      say(final, price);
+    };
     async function ultimatum() {
       const price = draft, yes = await app.confirm({ title: `${eur(price)} als letztes Angebot?`, text: `Sagt ${listing.seller} Nein, ist das Gespräch vorbei und das Objekt für dich weg.`, ok: 'Letztes Angebot machen', cancel: 'Weiterreden' });
       if (yes) offer(true, price);
@@ -194,7 +200,7 @@ export const negotiate = {
         ending.replaceChildren(stamp('Handschlag', 'good'), h('div.deal-ending-text', h('h3', `Einig bei ${eur(deal.price)}`), h('p', saved > 0 ? `Das sind ${eur(saved)} oder ${pct(saved / start)} weniger als verlangt.` : 'Du hast den vollen Preis bezahlt. Dafür ging es schnell.', ` Mit Nebenkosten kommst du auf ${eur(deal.price + o.costSum)}.`), h('p.muted', `Bis ${until(deal.until)} muss die Finanzierung stehen, sonst platzt der Kauf.`)),
           h('div.deal-ending-go', keyed(button('Jetzt finanzieren', () => { close({ dealId: deal.id }); app.openScene('finance', { dealId: deal.id }); }, { icon: 'bank' }), 'go'), button('Später', () => close({ dealId: deal.id }), { kind: 'quiet' })));
       } else ending.replaceChildren(h('div.deal-ending-text', h('h3', `${listing.seller} verkauft nicht an dich`), h('p', whyLost())), h('div.deal-ending-go', keyed(button('Zurück zur Stadt', () => close({ lost: true })), 'go')));
-      if (!ending.isConnected) { root.append(ending); ending.querySelector('[data-k=go]').focus({ preventScroll: true }); }
+      if (!ending.isConnected) { root.append(ending); ending.querySelector('[data-k=go]').focus({ preventScroll: true }); app.shield(); }
     }
     function whyLost() {
       const lastYou = [...talk.log].reverse().find((e) => e.who === 'you');

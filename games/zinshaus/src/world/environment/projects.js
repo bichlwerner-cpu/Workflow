@@ -13,6 +13,7 @@ import { turnOf, tree, put, rounded, uv } from './blocks.js';
 import { curve, trace, viaduct, train, track, DECK } from './station.js';
 import { quayPoint, WALL, LEDGE } from './river.js';
 import { HILL } from './countryside.js';
+import { orchard } from './outskirts.js';
 
 const STEPS = 6; // so viele sichtbare Bauabschnitte
 
@@ -126,6 +127,7 @@ export function createProjects(x, mats, { rail, fair, glow }) {
     const c = layout.keep.find((s) => s.id === 'campus'), ry = turnOf([layout.node(6, 8), layout.node(7, 8), layout.node(7, 8), layout.node(6, 8)]), F = field(c, ry), all = rect(F, 132, 74), R = (a0, b0, a1, b1, r = 3) => rounded([F(a0, b0), F(a1, b0), F(a1, b1), F(a0, b1)], 0, 0, 1, 1, r), greens = [R(-62, -33, -30, -6), R(-22, -33, 30, -8, 6), R(38, -33, 62, -10), R(-62, 29, 62, 34, 2)];
     return {
       sign: () => [F(-20, -34), ry + Math.PI], lights: [-40, 0, 40].map((a) => ({ ...F(a, -4), r: 26, power: 0.42, color: '255,214,160' })),
+      before() { orchard(x, c); },
       plant() {
         for (let i = 0; i < 18; i++) { const p = F(rng.range(-60, 60), rng.range(-32, -10)); if ([greens[0], greens[1], greens[2]].some((g) => inside(g, p))) tree(x, rng.pick(['birke', 'linde', 'linde', 'busch']), p, rng.range(0.7, 1.05), 2.2); } for (let i = 0; i < 12; i++) tree(x, 'birke', F(-58 + i * 10.4, 31.5), 0.85, 1.2);
         for (const a of [-26, 0, 34]) for (const b of [-32, -4]) { const p = F(a, b); x.props.add('leuchte', p.x, LIFT, p.z, ry, undefined, 0.62); } for (let i = 0; i < 6; i++) { const p = F(-18 + i * 8.6, -5.4); x.props.add('bank', p.x, LIFT, p.z, ry + Math.PI); } for (let i = 0; i < 14; i++) { const p = F(38 + i * 0.8, -6.5); x.props.add('rad', p.x, LIFT, p.z, ry + Math.PI / 2, rng.pick(['#c94f3d', '#2f5f8f', '#e0b040', '#4f7a4a'])); }
@@ -163,6 +165,7 @@ export function createProjects(x, mats, { rail, fair, glow }) {
     const c = layout.keep.find((s) => s.id === 'incinerator'), ry = turnOf([layout.node(8, 8), layout.node(9, 8), layout.node(9, 8), layout.node(8, 8)]), F = field(c, ry), all = rect(F, 88, 60), top = 74, stack = F(27, 10);
     return {
       sign: () => [F(-28, -28), ry + Math.PI], lights: [{ ...F(0, 0), r: 40, power: 0.35, color: '255,205,150' }], steam: { x: stack.x, y: top + 1, z: stack.z },
+      before() { orchard(x, c); },
       plant() { for (let i = 0; i < 5; i++) { const p = F(-30 + i * 6, -19); x.props.add('lkw', p.x, LIFT, p.z, ry + Math.PI / 2 + 0.05 * i, i % 2 ? '#e07b2a' : '#4f7a4a', 0.9); } for (const a of [-38, -10, 18, 40]) { const p = F(a, -26); x.props.add('leuchte', p.x, LIFT, p.z, ry); } for (let i = 0; i < 14; i++) tree(x, i % 3 ? 'pappel' : 'birke', F(-42 + i * 6.4, 27.5), 0.8, 1); },
       build(m, share) {
         const { k, g } = m; g.h = layout.land;

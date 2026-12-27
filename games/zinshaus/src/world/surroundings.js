@@ -20,6 +20,7 @@ import { railRoute, buildStation } from './environment/station.js';
 import { buildFairground } from './environment/fairground.js';
 import { furnishStreets } from './environment/streetscape.js';
 import { buildCountryside, HILL } from './environment/countryside.js';
+import { buildOutskirts } from './environment/outskirts.js';
 import { createGlowMap } from './environment/glow.js';
 import { createProjects } from './environment/projects.js';
 
@@ -42,7 +43,7 @@ export function createSurroundings(ctx) {
   // Wahrzeichen zuerst: sie belegen Flächen, die alles Weitere meidet
   buildCathedralSquare(x, block('cathedral'));
   const rail = buildStation(x, block('station'), route), fair = buildFairground(x, block('fairground'), mats);
-  buildBlocks(x, x.reserved); furnishStreets(x, strips); buildCountryside({ ...x, k: rural }, land);
+  buildBlocks(x, x.reserved); furnishStreets(x, strips); buildCountryside({ ...x, k: rural }, land); buildOutskirts(x, rural, land);
 
   // Stadtprojekte: Plätze, Bepflanzung und Bauteile auf Abruf
   const glow = createGlowMap(plan, shared), projects = createProjects(x, mats, { rail: route, fair, glow });
