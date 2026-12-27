@@ -1,0 +1,28 @@
+/* Kleine Fenster, etwa die eingebettete Ansicht: Alles Wichtige bleibt erreichbar. Wird zuletzt geladen. */
+
+/* Der Knopf am Ende einer Menüseite steht immer im Bild, egal wie weit man scrollt */
+.menu-page-body > footer { position: sticky; bottom: 0; z-index: 2; margin-top: 10px; padding-top: 10px; background: #fff; box-shadow: 0 -10px 12px -8px #fff; }
+.menu-page-body > footer .btn { margin-bottom: 0; }
+.menu-start .rows dd { flex-shrink: 0; }
+
+@media (max-width: 1100px) {
+  .menu-new { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .menu-settings li { grid-template-columns: minmax(0, 1fr); gap: 6px; } .menu-settings .seg { justify-self: start; }
+  .menu-keys { columns: 1; }
+  .hud-top { gap: 8px; } .hud-firm { width: 160px; padding-inline: 13px; } .hud-firm b { font-size: 17px; }
+  .hud-figures { padding-inline: 5px; } .fig { flex: 1 1 auto; padding-inline: 7px; } .fig b { font-size: 18px; } .fig-label { font-size: 13px; } .hud-figures > .fig:nth-child(4) { display: none; }
+  .hud-time { gap: 6px; padding-inline: 11px 7px; } .hud-date { width: 66px; } .hud-date b { font-size: 18px; } .hud-speed .iconbtn { width: 29px; }
+}
+@media (max-width: 820px) {
+  /* Menüseite über die ganze Breite, zurück geht es mit dem X */
+  .menu-page { left: var(--edge); padding-left: 24px; } .has-page .menu-head, .has-page.menu > .menu-nav { display: none; }
+  /* Kopfleiste in zwei Zeilen */
+  .hud-top { height: auto; grid-template: 68px 56px / minmax(0, 1fr) auto; } .hud-firm { width: auto; } .hud-figures { grid-row: 2; grid-column: 1 / -1; max-width: none; padding-block: 4px; } .fig { padding-top: 2px; }
+  .hud-dock { top: 158px; max-height: calc(100% - 172px); } .hud-alerts { top: 158px; } .panel { top: 158px; bottom: 14px; width: min(430px, calc(100% - 118px)); } .panel.right { right: 14px; }
+  .scene-wrap { padding: 10px; }
+}
+@media (max-height: 640px) {
+  .hud-dock { gap: 0; padding-block: 6px; } .dock-item { min-height: 30px; } .dock-item > .icon { width: 20px; height: 20px; } .dock-item > span:not(.dock-badge) { font-size: 13px; line-height: 14px; } .dock-item kbd { display: none; }
+  .panel { bottom: 12px; padding-top: 14px; } .scene-wrap { padding: 10px; } .scene { padding-block: 16px 14px; }
+}
+@media (max-height: 520px) { .has-page .menu-plaque { display: none; } .hud-dock { overflow-y: auto; scrollbar-width: none; } .dock-item { flex-shrink: 0; } }

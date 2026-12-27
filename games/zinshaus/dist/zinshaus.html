@@ -629,6 +629,35 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .story-person-top .portrait { width: 68px; height: 68px; } .scene.story-applicants > .story-foot { margin-top: 9px; } .story-person-top h3 { margin-top: 5px; } .story-trait { margin-top: 7px; padding-top: 6px; } .story-trait .row { margin-top: 5px; } .story-rent { margin-top: 7px; } .story-sub { margin-bottom: 8px; } .story-person .rows { margin-top: 4px; } .story-person .rows > div { padding: 3px 0; } .story-impression { margin: 5px 0 8px; } .story-entry { padding: 14px 22px; font-size: 18px; margin-bottom: 14px; }
 }
 /* ── Ende Geschichten ── */
+
+/* Kleine Fenster, etwa die eingebettete Ansicht: Alles Wichtige bleibt erreichbar. Wird zuletzt geladen. */
+
+/* Der Knopf am Ende einer Menüseite steht immer im Bild, egal wie weit man scrollt */
+.menu-page-body > footer { position: sticky; bottom: 0; z-index: 2; margin-top: 10px; padding-top: 10px; background: #fff; box-shadow: 0 -10px 12px -8px #fff; }
+.menu-page-body > footer .btn { margin-bottom: 0; }
+.menu-start .rows dd { flex-shrink: 0; }
+
+@media (max-width: 1100px) {
+  .menu-new { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .menu-settings li { grid-template-columns: minmax(0, 1fr); gap: 6px; } .menu-settings .seg { justify-self: start; }
+  .menu-keys { columns: 1; }
+  .hud-top { gap: 8px; } .hud-firm { width: 160px; padding-inline: 13px; } .hud-firm b { font-size: 17px; }
+  .hud-figures { padding-inline: 5px; } .fig { flex: 1 1 auto; padding-inline: 7px; } .fig b { font-size: 18px; } .fig-label { font-size: 13px; } .hud-figures > .fig:nth-child(4) { display: none; }
+  .hud-time { gap: 6px; padding-inline: 11px 7px; } .hud-date { width: 66px; } .hud-date b { font-size: 18px; } .hud-speed .iconbtn { width: 29px; }
+}
+@media (max-width: 820px) {
+  /* Menüseite über die ganze Breite, zurück geht es mit dem X */
+  .menu-page { left: var(--edge); padding-left: 24px; } .has-page .menu-head, .has-page.menu > .menu-nav { display: none; }
+  /* Kopfleiste in zwei Zeilen */
+  .hud-top { height: auto; grid-template: 68px 56px / minmax(0, 1fr) auto; } .hud-firm { width: auto; } .hud-figures { grid-row: 2; grid-column: 1 / -1; max-width: none; padding-block: 4px; } .fig { padding-top: 2px; }
+  .hud-dock { top: 158px; max-height: calc(100% - 172px); } .hud-alerts { top: 158px; } .panel { top: 158px; bottom: 14px; width: min(430px, calc(100% - 118px)); } .panel.right { right: 14px; }
+  .scene-wrap { padding: 10px; }
+}
+@media (max-height: 640px) {
+  .hud-dock { gap: 0; padding-block: 6px; } .dock-item { min-height: 30px; } .dock-item > .icon { width: 20px; height: 20px; } .dock-item > span:not(.dock-badge) { font-size: 13px; line-height: 14px; } .dock-item kbd { display: none; }
+  .panel { bottom: 12px; padding-top: 14px; } .scene-wrap { padding: 10px; } .scene { padding-block: 16px 14px; }
+}
+@media (max-height: 520px) { .has-page .menu-plaque { display: none; } .hud-dock { overflow-y: auto; scrollbar-width: none; } .dock-item { flex-shrink: 0; } }
 </style>
 </head>
 <body>
@@ -1144,7 +1173,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
     }
   });
 
-  // node_modules/three/build/three.core.min.js
+  // ../../../../../../../../home/user/Workflow/games/zinshaus/node_modules/three/build/three.core.min.js
   function $i(t2) {
     return ArrayBuffer.isView(t2) && !(t2 instanceof DataView);
   }
@@ -1835,7 +1864,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   }
   var t, s2, r, n2, h2, l, c, u, d2, p, m, y, g, f, x, b, w, M, S, _, A, T2, z, C2, I, B, k, O, P3, R2, N, V, E2, L2, F, j, D, U, W3, q, J, X, Y, H2, Z, G2, $2, Q, K2, tt, et, it, st, rt, nt, ht, lt, ct, ut, dt, pt, mt, yt, gt, ft, xt, vt, Mt, St, At, zt, Ct, It, Bt, kt, Ot, Pt, Rt, Nt, Vt, Et, Lt, Ft, jt, Dt, Ut, Wt, qt, Jt, Xt, Yt, Ht, Gt, $t, Qt, Kt, te, ee, ie, se, re, ne, ae, oe, he, le, ce, ue, de, pe, me, ye, ge, fe, xe, be, ve, we, Me, Se, _e, Ae, Te, ze, Ce, Ie, Be, ke, Oe, Ve, Ee, Le, Fe, je, De, Ue, Qe, Ke, ti, ei, ii, si, ri, li, _i, Ai, Ti, zi, Ci, Ii, Bi, ki, Oi, Pi, Ui, Wi, qi, ts, es, us, ds, ps, ms, ys, gs, Ss, _s, As, Ts, zs, Cs, Is, Bs, ks, Os, Rs, Es, Ls, Fs, js, Us, Ws, qs, Js, Xs, Ys, Hs, Gs, Qs, Ks, tr, er, ir, sr, rr, nr, ar, or, hr, lr, cr, ur, dr, pr, mr, yr, gr, fr, xr, br, vr, wr, Mr, Sr, _r, Ar, Tr, zr, Cr, Ir, Br, kr, Pr, Rr, Vr, Er, Lr, Fr, jr, Dr, Ur, Wr, qr, Jr, Xr, Yr, Hr, Zr, Gr, $r, Qr, Kr, tn, en, sn, rn, nn, an, on, hn, ln, cn, un, dn, mn, bn, vn, wn, Mn, zn, In, kn, On, Pn, Rn, Nn, Vn, En, Ln, Fn, jn, Dn, Un, Wn, qn, Jn, Xn, Yn, Hn, Zn, Gn, $n, Qn, Kn, ta, ea, ia, sa, ra, na, aa, oa, ha, la, ua, da, ma, ya, ga, fa, xa, ba, va, wa, Ma, Sa, _a, Aa, Ta, za, Ca, Ia, Ba, ka, Oa, Pa, Ra, Va, Ea, La, Fa, ja, Da, Ua, Wa, qa, Ya, Ha, Za, $a, Qa, Ka, to, eo, io, so, ro, no, ao, oo, ho, lo, co, uo, po, mo, yo, go, fo, wo, Mo, So, _o, Ao, To, zo, Co, Io, Bo, ko, Oo, Po, Vo, Eo, Lo, Fo, jo, Do, Uo, Wo, qo, Jo, Yo, Ho, Zo, $o, Qo, Ko, th, eh, ih, ch, uh, ph, mh, yh, gh, fh, xh, bh, vh, wh, Mh, Sh, _h, Ah, Th, zh, Ch, Ih, Bh, Oh, Ph, Rh, Nh, Vh, Eh, Dh, Uh, Wh, qh, Jh, Xh, Yh, Hh, Zh, Gh, $h, _l, Al, Cl, Il, Bl, kl, Ol, Pl, Rl, Nl, Vl, El, Ll, Fl, jl, Dl, Wl, Zl, Gl, $l, Ql, sc, rc, nc, pc, mc, yc, gc, fc, xc, bc, vc, wc, Mc, Sc, _c, Ac, Bc, kc, Oc, Wc, qc, Jc, Xc, Yc, Hc, Zc, Gc, $c, Qc, Kc, tu, eu, iu, ou, hu, lu, gu, Cu, Iu, Bu, Ou, Pu, Ru, Eu, Lu, Fu, ju, Du, qu, Ju, Xu, Yu, $u, Qu, Ku, td, ed, id, sd, ad, md, yd, wd, Md, _d, Ad, Td, zd, Cd, Id, Bd, Od, Rd, Nd, Vd, jd, Dd, Ud, Xd, Yd, Hd, Gd, $d, tp, rp;
   var init_three_core_min = __esm({
-    "node_modules/three/build/three.core.min.js"() {
+    "../../../../../../../../home/user/Workflow/games/zinshaus/node_modules/three/build/three.core.min.js"() {
       /**
        * @license
        * Copyright 2010-2026 Three.js Authors
@@ -8459,7 +8488,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
     }
   });
 
-  // node_modules/three/build/three.module.min.js
+  // ../../../../../../../../home/user/Workflow/games/zinshaus/node_modules/three/build/three.module.min.js
   function On2() {
     let e2 = null, t2 = false, n3 = null, i2 = null;
     function r2(t3, a2) {
@@ -10946,7 +10975,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   }
   var Bn2, Gn2, Hn2, Vn2, Wn2, zn2, jn2, Zn2, $n2, Qn2, Jn2, ei2, ti2, ni2, ii2, ri2, di2, vi2, Si2, Ti2, Mi2, xi2, Ai2, Ri2, bi2, Ci2, Pi2, Li2, vr2, Er2, Sr2, Tr2, Ar2, br2, Cr2, Ur2, wr2, Fr2, Gr2, Vr2, Xr2, Kr2, Yr2, qr2, Zr2, $r2, Qr2, oa2, ua2, fa2, pa2, ma2, ha2, Sa2, Ta2, Ma2, xa2, ba2, Ca2, Pa2;
   var init_three_module_min = __esm({
-    "node_modules/three/build/three.module.min.js"() {
+    "../../../../../../../../home/user/Workflow/games/zinshaus/node_modules/three/build/three.module.min.js"() {
       init_three_core_min();
       init_three_core_min();
       /**
@@ -21200,7 +21229,7 @@ ${final}`);
     }
   });
 
-  // node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
+  // ../../../../../../../../home/user/Workflow/games/zinshaus/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js
   function mergeGeometries(geometries, useGroups = false) {
     const isIndexed = geometries[0].index !== null;
     const attributesUsed = new Set(Object.keys(geometries[0].attributes));
@@ -21350,7 +21379,7 @@ ${final}`);
     return result;
   }
   var init_BufferGeometryUtils = __esm({
-    "node_modules/three/examples/jsm/utils/BufferGeometryUtils.js"() {
+    "../../../../../../../../home/user/Workflow/games/zinshaus/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js"() {
       init_three_module_min();
     }
   });
