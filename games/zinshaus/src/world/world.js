@@ -107,7 +107,7 @@ export class World {
     } else if (m.fast >= 12 && m.retries < 3 && this.share < 1) { m.fast = 0; this.share = Math.min(1, this.share + 0.15); this.resize(); }
   }
   resize() {
-    const w = this.w = this.canvas.clientWidth || innerWidth, h = this.h = this.canvas.clientHeight || innerHeight, ratio = this.ratio = Math.min(devicePixelRatio || 1, MAX_RATIO[this.tier]);
+    const w = this.w = this.canvas.clientWidth || innerWidth || 1, h = this.h = this.canvas.clientHeight || innerHeight || 1, ratio = this.ratio = Math.min(devicePixelRatio || 1, MAX_RATIO[this.tier]);
     this.renderer.setPixelRatio(ratio); this.renderer.setSize(w, h, false);
     this.post.resize(Math.round(w * ratio), Math.round(h * ratio), this.share);
     this.cam.resize(w, h); this.markers.resize(w, h);

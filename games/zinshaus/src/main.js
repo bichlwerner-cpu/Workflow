@@ -3,6 +3,7 @@ import { plan } from './sim/game.js';
 import { app, mountPanels, mountTips } from './ui/app.js';
 import { h } from './ui/dom.js';
 import { mountHud } from './ui/hud.js';
+import { mountFullscreen } from './ui/fullscreen.js';
 import { registerMenus } from './ui/menus.js';
 import { registerPropertyViews } from './ui/panels-property.js';
 import { registerBusinessPanels } from './ui/panels-business.js';
@@ -37,11 +38,12 @@ async function boot() {
   try { app.audio = createAudio(app.settings); } catch (e) { console.error('Ton nicht verfügbar', e); }
   ui.append(h('div', { id: 'toasts', 'aria-live': 'polite' }));
   registerMenus(app); registerPropertyViews(app); registerBusinessPanels(app); registerDealScenes(app); registerStoryScenes(app);
-  mountPanels(); mountHud(app); mountTips();
+  mountPanels(); mountHud(app); mountTips(); mountFullscreen(app);
   app.world.on('select', (id) => { if (app.mode === 'play' && !app.sceneStack.length) app.select(id); });
   app.on('settings', (key) => { if (key === 'quality') app.world.setQuality(app.settings.quality); if (key === 'daytime') app.world.setDaytime(app.settings.daytime); });
   app.world.setDaytime(app.settings.daytime);
-  addEventListener('resize', () => app.world.resize());
+  // Eingebettet bekommt die Seite ihre Größe manchmal erst nach dem Laden; angepasst wird im nächsten Bild, damit nichts flackert
+  let resized = false; new ResizeObserver(() => { resized = true; }).observe(document.getElementById('city')); addEventListener('resize', () => { resized = true; });
   addEventListener('beforeunload', () => { if (app.mode === 'play' && app.settings.autosave) app.save('auto'); });
   // Musik folgt der Konjunktur, Stadtgeräusche folgen Tageszeit und Schnee
   const setMood = () => { const phase = app.state?.market.phase; app.audio.setMood?.(app.mode === 'menu' ? 'menu' : { boom: 'boom', crisis: 'crisis' }[phase] ?? 'calm'); };
@@ -50,7 +52,7 @@ async function boot() {
   let last = performance.now();
   const frame = (now) => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    try { app.tick(dt); app.world.setTime({ month: (app.state?.month ?? 4) + app.progress, running: app.speed > 0 }); app.world.update(dt); } catch (e) { if (!frame.failed) { frame.failed = true; console.error('Fehler in der Hauptschleife', e); } }
+    try { if (resized) { resized = false; app.world.resize(); } app.tick(dt); app.world.setTime({ month: (app.state?.month ?? 4) + app.progress, running: app.speed > 0 }); app.world.update(dt); } catch (e) { if (!frame.failed) { frame.failed = true; console.error('Fehler in der Hauptschleife', e); } }
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

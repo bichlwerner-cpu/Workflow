@@ -5,7 +5,8 @@
  * die ihren Inhalt in `box` schreibt; `refresh` zeichnet sie neu. Entwürfe (Szenario, Firmenname, eingefügter Text) liegen in `draft`.
  */
 import { registerScene } from './app.js';
-import { h, addIcons } from './dom.js';
+import { canFullscreen, toggleFullscreen } from './fullscreen.js';
+import { h, addIcons, icon } from './dom.js';
 import { button, iconButton, rows, segmented, slider, note } from './components.js';
 import { eur, pct, monthsLabel } from '../sim/format.js';
 import { SCENARIOS, DIFFICULTY, PHASES, LEVELS, BUY_COSTS, SELL_FEE } from '../sim/constants.js';
@@ -153,12 +154,13 @@ export function registerMenus(app) {
     nav.replaceChildren(...[
       last && h('button.primary', { type: 'button', onclick: () => { const r = app.load('auto'); if (!r.ok) app.toast('bad', r.error); } }, 'Weiterspielen', h('span', last.company), h('span', `${last.date}, ${last.worth}`)),
       ...Object.entries(PAGES).map(([key, [title]]) => h(`button${key === 'new' && !last ? '.primary' : ''}`, { type: 'button', 'aria-current': page === key ? 'page' : null, onclick: () => open(page === key ? null : key) }, title)),
+      canFullscreen() && h('button.menu-full', { type: 'button', onclick: toggleFullscreen }, icon('expand'), 'Vollbild'),
     ].filter(Boolean));
   };
   function open(next) {
     const before = page; page = next; menu.classList.toggle('has-page', !!page); box.scrollTop = 0; drawNav();
     if (page) { drawPage(); (nav.querySelector('[aria-current]') ?? nav.firstChild).focus({ preventScroll: true }); }
-    else { box.replaceChildren(); if (before) nav.children[Object.keys(PAGES).indexOf(before) + (nav.children.length - Object.keys(PAGES).length)]?.focus({ preventScroll: true }); }
+    else { box.replaceChildren(); if (before) nav.children[Object.keys(PAGES).indexOf(before) + (app.saves()[0].meta ? 1 : 0)]?.focus({ preventScroll: true }); }
   }
   document.getElementById('ui').append(menu);
   menu.hidden = true;

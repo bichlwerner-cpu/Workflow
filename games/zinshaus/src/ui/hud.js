@@ -6,6 +6,7 @@
  */
 import { h, icon, addIcons } from './dom.js';
 import { sign, button, iconButton, rows, meter, segmented, sparkline } from './components.js';
+import { fullscreenButton } from './fullscreen.js';
 import { eur, eurShort, eurSigned, pct, num, monthName, yearOf, dateLabel } from '../sim/format.js';
 import { LEVELS, DISTRICTS, OVERDRAFT_RATE } from '../sim/constants.js';
 import { OVERLAY_RAMP } from '../world/architecture/kinds.js';
@@ -130,7 +131,7 @@ export function mountHud(app) {
   const soundButton = iconButton('sound', 'Ton', () => app.setSetting('muted', !app.settings.muted));
   const relabel = (el, name, label) => { el.replaceChildren(icon(name)); el.dataset.tip = label; el.setAttribute('aria-label', label); };
   const time = h('div.hud-time.plate', h('div.hud-date', { 'aria-live': 'off' }, dateMonth, dateYear, h('span.hud-date-bar', dateBar)), h('div.hud-speed', { role: 'group', 'aria-label': 'Geschwindigkeit' }, speeds),
-    h('div.hud-tools', iconButton('locate', 'Zurück zur Altstadt', () => app.world.focusDistrict('altstadt')), dayButton, soundButton, iconButton('menu', 'Menü: speichern, laden, Einstellungen (Esc)', () => openScene('pause'))));
+    h('div.hud-tools', iconButton('locate', 'Zurück zur Altstadt', () => app.world.focusDistrict('altstadt')), dayButton, soundButton, fullscreenButton(), iconButton('menu', 'Menü: speichern, laden, Einstellungen (Esc)', () => openScene('pause'))));
   const updateSpeed = () => speeds.forEach((b, n) => b.setAttribute('aria-pressed', String(app.speed === n)));
   const updateSettings = () => {
     const [name, label] = DAY[app.settings.daytime] ?? DAY.auto; relabel(dayButton, name, `Tageszeit: ${label}`);

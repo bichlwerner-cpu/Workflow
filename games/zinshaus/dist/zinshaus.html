@@ -658,6 +658,17 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
   .panel { bottom: 12px; padding-top: 14px; } .scene-wrap { padding: 10px; } .scene { padding-block: 16px 14px; }
 }
 @media (max-height: 520px) { .has-page .menu-plaque { display: none; } .hud-dock { overflow-y: auto; scrollbar-width: none; } .dock-item { flex-shrink: 0; } }
+
+/* Vollbild */
+.menu-nav .menu-full { display: flex; align-items: center; gap: 10px; }
+.too-small { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 14px; background: var(--enamel); color: #fff; text-align: center; font-size: 16px; } .too-small[hidden] { display: none; }
+.too-small b { font: 800 30px/1 var(--sign); } .too-small p { max-width: 44ch; } .too-small .row { flex-wrap: wrap; justify-content: center; } .too-small .btn { background: #fff; color: var(--enamel-deep); }
+@media (max-width: 1240px) { .hud-tools:has(> :nth-child(5)) { grid-template-columns: repeat(3, 30px); } .hud-tools:has(> :nth-child(5)) .iconbtn { width: 30px; } }
+@media (max-width: 820px) and (min-height: 640px) {
+  /* Fenster nur unten, damit die Stadt darüber zu sehen bleibt */
+  .panel, .panel.left, .panel.right { top: auto; left: 104px; right: 14px; width: auto; height: 50%; }
+}
+.too-small .btn[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -22188,7 +22199,7 @@ ${final}`);
           }
         }
         resize() {
-          const w2 = this.w = this.canvas.clientWidth || innerWidth, h3 = this.h = this.canvas.clientHeight || innerHeight, ratio2 = this.ratio = Math.min(devicePixelRatio || 1, MAX_RATIO[this.tier]);
+          const w2 = this.w = this.canvas.clientWidth || innerWidth || 1, h3 = this.h = this.canvas.clientHeight || innerHeight || 1, ratio2 = this.ratio = Math.min(devicePixelRatio || 1, MAX_RATIO[this.tier]);
           this.renderer.setPixelRatio(ratio2);
           this.renderer.setSize(w2, h3, false);
           this.post.resize(Math.round(w2 * ratio2), Math.round(h3 * ratio2), this.share);
@@ -27991,13 +28002,13 @@ ${final}`);
     }
   }
   var uiRoot = () => document.getElementById("ui");
-  registerScene("confirm", { width: 480, render(root, _2, { title, text: text3, ok = "Ja", cancel = "Abbrechen", tone: tone2 }, close) {
-    root.append(h("header", h("h2", title)), h("p", text3), h("footer", button(cancel, () => close(false), { kind: "quiet" }), button(ok, () => close(true), { kind: tone2 })));
+  registerScene("confirm", { width: 480, render(root2, _2, { title, text: text3, ok = "Ja", cancel = "Abbrechen", tone: tone2 }, close) {
+    root2.append(h("header", h("h2", title)), h("p", text3), h("footer", button(cancel, () => close(false), { kind: "quiet" }), button(ok, () => close(true), { kind: tone2 })));
   } });
   function mountPanels() {
     const ui3 = uiRoot();
     let left = null, right = null, leftClean = null;
-    const renderLeft = (enter) => {
+    const renderLeft = (enter2) => {
       const def = app.panel && panels[app.panel.name];
       const top = left?.querySelector(".body")?.scrollTop ?? 0, same = left?.dataset.name === app.panel?.name;
       leftClean?.();
@@ -28008,14 +28019,14 @@ ${final}`);
         return;
       }
       const body = h("div.body");
-      const next = h(`aside.panel.left.plate${enter && !same ? ".enter-left" : ""}`, { "aria-label": def.title }, h("header", h("h2", def.title), iconButton("close", "Schließen", () => app.closePanel())), body);
+      const next = h(`aside.panel.left.plate${enter2 && !same ? ".enter-left" : ""}`, { "aria-label": def.title }, h("header", h("h2", def.title), iconButton("close", "Schließen", () => app.closePanel())), body);
       next.dataset.name = app.panel.name;
       leftClean = def.render(body, app, app.panel.params) ?? null;
       left ? left.replaceWith(next) : ui3.append(next);
       left = next;
       if (same) body.scrollTop = top;
     };
-    const renderRight = (enter) => {
+    const renderRight = (enter2) => {
       const p2 = app.state?.properties[app.selected], top = right?.querySelector(".body")?.scrollTop ?? 0, same = right?.dataset.id === app.selected;
       document.getElementById("game").classList.toggle("panel-open-right", !!p2);
       if (!p2 || app.mode !== "play") {
@@ -28024,7 +28035,7 @@ ${final}`);
         return;
       }
       const body = h("div.body"), header = h("header");
-      const next = h(`aside.panel.right.plate${enter && !same ? ".enter-right" : ""}`, { "aria-label": p2.address }, header, body);
+      const next = h(`aside.panel.right.plate${enter2 && !same ? ".enter-right" : ""}`, { "aria-label": p2.address }, header, body);
       next.dataset.id = app.selected;
       inspector?.(body, header, app, p2);
       right ? right.replaceWith(next) : ui3.append(next);
@@ -28064,6 +28075,54 @@ ${final}`);
     document.addEventListener("pointerdown", () => {
       tip.classList.remove("on");
       current = null;
+    });
+  }
+
+  // src/ui/fullscreen.js
+  addIcons({ expand: "M4 9.500V4h5.500M14.500 4H20v5.500M20 14.500V20h-5.500M9.500 20H4v-5.500" });
+  var root = document.documentElement;
+  var cramped = () => innerWidth < 1e3 || innerHeight < 600;
+  var hopeless = () => innerWidth < 420 || innerHeight < 380;
+  var canFullscreen = () => !!document.fullscreenEnabled;
+  var enter = async () => {
+    try {
+      await root.requestFullscreen({ navigationUI: "hide" });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  var toggleFullscreen = () => document.fullscreenElement ? document.exitFullscreen().catch(() => {
+  }) : enter();
+  var fullscreenButton = () => canFullscreen() ? iconButton("expand", "Vollbild ein oder aus (F)", toggleFullscreen) : null;
+  function mountFullscreen(app2) {
+    let ignored = false;
+    const text3 = h("p"), go2 = button("Im Vollbild spielen", async () => {
+      if (!await enter()) {
+        go2.hidden = true;
+        explain(false);
+      }
+    }, { icon: "expand" });
+    const explain = (possible) => {
+      text3.textContent = possible ? "In diesem kleinen Fenster hat das Spiel keinen Platz." : "In diesem kleinen Fenster hat das Spiel keinen Platz. Zieh es größer oder öffne die Seite in einem eigenen Tab.";
+    };
+    const hint = h("div.too-small", { role: "alert" }, h("b", "Zinshaus"), text3, h("div.row", go2, button("Trotzdem anzeigen", () => {
+      ignored = true;
+      check();
+    }, { kind: "quiet" })));
+    explain(canFullscreen());
+    go2.hidden = !canFullscreen();
+    const check = () => {
+      hint.hidden = ignored || !hopeless();
+    };
+    document.body.append(hint);
+    check();
+    addEventListener("resize", check);
+    app2.on("game", () => {
+      if (cramped() && canFullscreen() && !document.fullscreenElement && navigator.userActivation?.isActive !== false) enter();
+    });
+    addEventListener("keydown", (e2) => {
+      if (e2.key.toLowerCase() === "f" && !e2.ctrlKey && !e2.metaKey && !e2.altKey && !e2.repeat && canFullscreen() && !e2.target.closest?.("input, textarea, select")) toggleFullscreen();
     });
   }
 
@@ -28434,7 +28493,7 @@ ${final}`);
       "div.hud-time.plate",
       h("div.hud-date", { "aria-live": "off" }, dateMonth, dateYear, h("span.hud-date-bar", dateBar)),
       h("div.hud-speed", { role: "group", "aria-label": "Geschwindigkeit" }, speeds),
-      h("div.hud-tools", iconButton("locate", "Zurück zur Altstadt", () => app2.world.focusDistrict("altstadt")), dayButton, soundButton, iconButton("menu", "Menü: speichern, laden, Einstellungen (Esc)", () => openScene("pause")))
+      h("div.hud-tools", iconButton("locate", "Zurück zur Altstadt", () => app2.world.focusDistrict("altstadt")), dayButton, soundButton, fullscreenButton(), iconButton("menu", "Menü: speichern, laden, Einstellungen (Esc)", () => openScene("pause")))
     );
     const updateSpeed = () => speeds.forEach((b2, n3) => b2.setAttribute("aria-pressed", String(app2.speed === n3)));
     const updateSettings = () => {
@@ -28523,7 +28582,7 @@ ${final}`);
     const updateGoal = (s3) => {
       const g2 = sel2.currentGoals(s3)[0], off = !g2 || hiddenGoals.has(g2.id) || app2.settings.tutorial === false;
       const step2 = off ? null : goalStep(s3, g2.id), key = off ? "" : `${g2.id}|${g2.value}|${step2?.[0]}`;
-      root.classList.toggle("no-goal", off);
+      root2.classList.toggle("no-goal", off);
       if (key === goalKey) return;
       goalKey = key;
       if (off) {
@@ -28633,7 +28692,7 @@ ${final}`);
       hoverId = id2;
       updateHover();
     });
-    const root = h(
+    const root2 = h(
       "div.hud",
       { hidden: true },
       h("div.hud-top", firm2, h("div.hud-figures.plate", figures.map((f2) => f2.el)), time),
@@ -28641,11 +28700,11 @@ ${final}`);
       alerts,
       h("div.hud-bottom", h("div.hud-bottom-row", goalBox, h("div.hud-strip-wrap", h("div.hud-strip.plate", legend, log, h("span.hud-strip-label", { tip: "Karte einfärben" }, icon("layers")), layerSwitch, news, logButton))))
     );
-    ui3.append(root, pop, hover);
+    ui3.append(root2, pop, hover);
     const updateAll = () => {
       const s3 = app2.state;
-      root.hidden = app2.mode !== "play" || !s3;
-      if (root.hidden) {
+      root2.hidden = app2.mode !== "play" || !s3;
+      if (root2.hidden) {
         showPop(null);
         updateHover();
         return;
@@ -28788,7 +28847,7 @@ ${final}`);
       requestAnimationFrame(frame2);
     };
     requestAnimationFrame(frame2);
-    root.addEventListener("click", (e2) => {
+    root2.addEventListener("click", (e2) => {
       if (e2.detail) document.activeElement?.blur();
     });
     const typing2 = (el2) => /^(TEXTAREA|SELECT)$/.test(el2?.tagName) || el2?.tagName === "INPUT" && !/^(range|checkbox|radio|button|file)$/.test(el2.type);
@@ -29118,7 +29177,8 @@ ${final}`);
           const r2 = app2.load("auto");
           if (!r2.ok) app2.toast("bad", r2.error);
         } }, "Weiterspielen", h("span", last.company), h("span", `${last.date}, ${last.worth}`)),
-        ...Object.entries(PAGES).map(([key, [title]]) => h(`button${key === "new" && !last ? ".primary" : ""}`, { type: "button", "aria-current": page === key ? "page" : null, onclick: () => open(page === key ? null : key) }, title))
+        ...Object.entries(PAGES).map(([key, [title]]) => h(`button${key === "new" && !last ? ".primary" : ""}`, { type: "button", "aria-current": page === key ? "page" : null, onclick: () => open(page === key ? null : key) }, title)),
+        canFullscreen() && h("button.menu-full", { type: "button", onclick: toggleFullscreen }, icon("expand"), "Vollbild")
       ].filter(Boolean));
     };
     function open(next) {
@@ -29132,7 +29192,7 @@ ${final}`);
         (nav.querySelector("[aria-current]") ?? nav.firstChild).focus({ preventScroll: true });
       } else {
         box.replaceChildren();
-        if (before) nav.children[Object.keys(PAGES).indexOf(before) + (nav.children.length - Object.keys(PAGES).length)]?.focus({ preventScroll: true });
+        if (before) nav.children[Object.keys(PAGES).indexOf(before) + (app2.saves()[0].meta ? 1 : 0)]?.focus({ preventScroll: true });
       }
     }
     document.getElementById("ui").append(menu);
@@ -29164,7 +29224,7 @@ ${final}`);
       list[i2 < 0 ? d3 > 0 ? 0 : list.length - 1 : (i2 + d3 + list.length) % list.length].focus();
     });
     let tab3 = "saves";
-    registerScene("pause", { width: 1e3, render(root, _2, params2, close) {
+    registerScene("pause", { width: 1e3, render(root2, _2, params2, close) {
       draft.exported = null;
       document.getElementById("toasts").replaceChildren();
       tab3 = params2.page ?? "saves";
@@ -29192,8 +29252,8 @@ ${final}`);
           h("p.small", `${DIFFICULTY[s3.difficulty].name}, ${SCENARIOS[s3.scenario].name}, gespielt: ${monthsLabel(app2.sel.played(s3))}`)
         );
       };
-      root.classList.add("pause");
-      root.append(side, body);
+      root2.classList.add("pause");
+      root2.append(side, body);
       draw();
     } });
   }
@@ -29660,12 +29720,12 @@ ${final}`);
     return box;
   }
   var label = (el2) => el2.getAttribute("aria-label") ?? el2.textContent;
-  function keepFocus(root) {
+  function keepFocus(root2) {
     const a2 = document.activeElement, old = a2?.tagName === "BUTTON" && a2.closest(".panel");
     if (!old) return;
     const key = label(a2), at3 = [...old.querySelectorAll("button")].filter((b2) => label(b2) === key).indexOf(a2);
     queueMicrotask(() => {
-      const now = root.closest(".panel");
+      const now = root2.closest(".panel");
       if (document.activeElement !== document.body || !now || now.classList.contains("left") !== old.classList.contains("left")) return;
       [...now.querySelectorAll("button")].filter((b2) => label(b2) === key)[at3]?.focus({ preventScroll: true });
     });
@@ -30788,9 +30848,9 @@ ${final}`);
   function head(title, p2, onclose, extra) {
     return h("header.deal-head", h("div.grow", h("h2", title), h("div.deal-head-line", p2 ? sign(p2.address, true) : null, extra ?? (p2 ? h("span.muted", facts2(p2)) : null))), onclose ? iconButton("close", "Schließen", onclose) : null);
   }
-  function gone2(root, close, title, text3) {
-    root.classList.add("deal", "deal-gone");
-    root.append(head(title, null, null), h("p", text3), h("footer", button("Zurück zur Stadt", () => close(null))));
+  function gone2(root2, close, title, text3) {
+    root2.classList.add("deal", "deal-gone");
+    root2.append(head(title, null, null), h("p", text3), h("footer", button("Zurück zur Stadt", () => close(null))));
   }
   function redraw(box, ...children) {
     const key = box.contains(document.activeElement) ? document.activeElement.dataset.k : null;
@@ -31001,16 +31061,16 @@ ${final}`);
   var notes = /* @__PURE__ */ new Map();
   var negotiate = {
     width: 1160,
-    render(root, app2, { listingId }, close) {
+    render(root2, app2, { listingId }, close) {
       const { state, sel: sel2 } = app2, listing = state.listings.find((l2) => l2.id === listingId);
-      if (!listing || listing.closed && !listing.talk) return gone2(root, close, "Inserat nicht mehr da", "Dieses Objekt ist inzwischen verkauft oder vom Markt genommen.");
+      if (!listing || listing.closed && !listing.talk) return gone2(root2, close, "Inserat nicht mehr da", "Dieses Objekt ist inzwischen verkauft oder vom Markt genommen.");
       const p2 = state.properties[listing.propertyId], source = listing.private ? "direct" : "listing", motive = MOTIVES[listing.motive];
       const talk = app2.act("openTalk", { listingId }, { silent: true }).talk, est = sel2.estimate(state, p2), step2 = niceStep(listing.firstAsk);
       const note2 = (i2) => notes.get(`${state.seed}:${listingId}:${i2}`);
       const snapshot2 = () => ({ ask: talk.ask, mood: talk.mood, patience: Math.max(0, talk.patience), log: talk.log.length, over: talk.over });
       let view = snapshot2(), busy = false, timer = 0, reaction = null;
       let draft2 = talk.offers.at(-1) ?? Math.min(talk.ask, snap(talk.ask * 0.9, step2));
-      root.classList.add("deal", "deal-negotiate");
+      root2.classList.add("deal", "deal-negotiate");
       const face2 = h("div.deal-face"), mood2 = h("div.deal-mood"), cups = h("div.deal-cups");
       const person = h("aside.deal-person", face2, h("div", h("h3", listing.seller), h("p.deal-motive", motive.text)), mood2, cups);
       function drawPerson() {
@@ -31132,7 +31192,7 @@ ${final}`);
       const table = h("section.deal-table"), ending = h("section.deal-ending");
       function drawEnding() {
         const deal = sel2.dealFor(state, p2.id), won = !!deal;
-        root.classList.add("over");
+        root2.classList.add("over");
         table.remove();
         cards.parentNode.classList.add("done");
         if (won) {
@@ -31147,7 +31207,7 @@ ${final}`);
           );
         } else ending.replaceChildren(h("div.deal-ending-text", h("h3", `${listing.seller} verkauft nicht an dich`), h("p", whyLost())), h("div.deal-ending-go", keyed(button("Zurück zur Stadt", () => close({ lost: true })), "go")));
         if (!ending.isConnected) {
-          root.append(ending);
+          root2.append(ending);
           ending.querySelector("[data-k=go]").focus({ preventScroll: true });
         }
       }
@@ -31158,7 +31218,7 @@ ${final}`);
         if (talk.mood <= 20) return "Die Stimmung war im Keller. Schau dir an, wer dir gegenübersitzt, und wähl die Argumente danach aus.";
         return "Die Geduld war aufgebraucht, bevor ihr euch getroffen habt. Größere Schritte sparen Runden.";
       }
-      root.append(
+      root2.append(
         head(listing.private ? "Anfrage beim Eigentümer" : "Kaufverhandlung", p2, () => close(null), [h("span.muted", facts2(p2)), p2.inspected < 1 ? tag("noch nicht besichtigt", "sun", "eye") : null, listing.rival?.seen ? tag(`${listing.rival.name} bietet mit, nächsten Monat kann es weg sein`, "sun", "warn") : null]),
         h("div.deal-room", person, log, h("div.deal-args-wrap", h("div.deal-args-head", h("h3", "Argumente"), h("small", "Ein gutes senkt den Preis, ein falsches kostet Geduld. Jedes weitere zieht schwächer.")), cards)),
         table
@@ -31182,12 +31242,12 @@ ${final}`);
   var COST_TIP = { grest: TERMS.grest, grundbuch: TERMS.grundbuch, vertrag: TERMS.vertrag, makler: TERMS.makler };
   var finance = {
     width: 1160,
-    render(root, app2, { dealId }, close) {
+    render(root2, app2, { dealId }, close) {
       const { state, sel: sel2 } = app2, deal = state.deals.find((d3) => d3.id === dealId);
-      if (!deal) return gone2(root, close, "Dieser Kauf ist nicht mehr offen", "Die Frist ist abgelaufen oder der Kauf wurde schon abgeschlossen.");
+      if (!deal) return gone2(root2, close, "Dieser Kauf ist nicht mehr offen", "Die Frist ist abgelaufen oder der Kauf wurde schon abgeschlossen.");
       const p2 = state.properties[deal.propertyId], base2 = sel2.dealQuote(state, deal), offers = base2.offers;
       const choice = firstChoice(offers);
-      root.classList.add("deal", "deal-finance");
+      root2.classList.add("deal", "deal-finance");
       const picker = loanPicker({ offers, choice, onchange: draw, cash: { label: "Bar bezahlen", text: deal.cashOnly ? "So hast du es im Gespräch zugesagt." : "Ohne Bank und ohne Zinsen." }, columns: ["Bank", "Leiht höchstens", "Zinsen", "Rate dafür"] });
       const month2 = h("section"), cost = h("section"), sums = h("div.deal-sums"), shock = h("div");
       const sign2 = liveButton(() => buy2(), { icon: "doc", autofocus: true });
@@ -31244,14 +31304,14 @@ ${final}`);
           return;
         }
         app2.audio.play("win");
-        deed(root, app2, p2, deal, loan2, close);
+        deed(root2, app2, p2, deal, loan2, close);
       }
       async function withdraw() {
         const drop = deal.vadium ? 12 : 4;
         const yes = await app2.confirm({ title: "Vom Kauf zurücktreten?", text: `${deal.vadium ? `Dein Vadium von ${eur(deal.vadium)} ist dann verloren. ` : ""}Deine Bonität sinkt um ${drop} Punkte auf ${Math.max(0, Math.round(state.player.credit - drop))}, und das Objekt ist weg.`, ok: "Zurücktreten", cancel: "Weiter überlegen", tone: "danger" });
         if (yes && app2.act("cancelDeal", { dealId }).ok) close({ cancelled: true });
       }
-      root.append(
+      root2.append(
         head("Kauf finanzieren", p2, () => close(null), h("span.muted", `${facts2(p2)}. Frist: ${until(deal.until)}`)),
         h("div.body.deal-cols", h("div.deal-col", deal.cashOnly ? note("Du hast Barzahlung zugesagt. Banken sind bei diesem Kauf nicht dabei.", "sun") : null, picker.list, picker.controls, shock), h("div.deal-col", month2, cost)),
         h("footer.deal-foot", sums, h("div.deal-foot-go", sign2, h("div.row", keyed(button("Später entscheiden", () => close(null), { kind: "quiet", small: true, tip: `Der Kauf bleibt bis ${until(deal.until)} reserviert.` }), "later"), keyed(button("Vom Kauf zurücktreten", withdraw, { kind: "quiet", small: true }), "withdraw"))))
@@ -31259,16 +31319,16 @@ ${final}`);
       draw();
     }
   };
-  function deed(root, app2, p2, deal, loan2, close) {
+  function deed(root2, app2, p2, deal, loan2, close) {
     const { state } = app2, ez = 100 + Math.floor(hash01(p2.id, 3) * 1900), kg = { altstadt: "01", josefigrund: "02", bahnhof: "03", neustift: "04", donaulaende: "05", suedfeld: "06", gewerbepark: "07" }[p2.district];
     const done = () => {
       close({ propertyId: p2.id, bought: true });
       app2.select(p2.id, { focus: true });
       setTimeout(() => app2.world.burst?.(p2.id, "buy"), 500);
     };
-    root.className = "scene plate deal deal-deed";
-    root.style.setProperty("--scene-w", "680px");
-    root.replaceChildren(
+    root2.className = "scene plate deal deal-deed";
+    root2.style.setProperty("--scene-w", "680px");
+    root2.replaceChildren(
       h(
         "div.deal-deed-paper",
         h("div.deal-deed-top", h("div", h("p", "Bezirksgericht Marienbruck"), h("h2", "Grundbuchsauszug")), h("p.deal-deed-ez", `Katastralgemeinde 010${kg}`, h("br"), `Einlagezahl ${ez}`)),
@@ -31283,7 +31343,7 @@ ${final}`);
       h("p.deal-deed-next", nextStep2(p2)),
       h("footer", keyed(button("Objekt ansehen", done, { icon: "key" }), "go"))
     );
-    root.querySelector("[data-k=go]").focus({ preventScroll: true });
+    root2.querySelector("[data-k=go]").focus({ preventScroll: true });
   }
   var nextStep2 = (p2) => p2.type === "plot" ? "Baugrund kostet Geld, solange nichts darauf steht. Plane als Nächstes den Neubau." : p2.occupied ? "Die Mieterschaft bleibt, die Miete kommt ab nächstem Monat auf dein Konto." : p2.units > 1 ? "Freie Wohnungen werden laufend vergeben. Ein besserer Zustand füllt sie schneller." : "Das Objekt steht leer und kostet jeden Monat. Such gleich Mieter oder saniere vorher.";
 
@@ -31456,23 +31516,23 @@ ${final}`);
     get dismissable() {
       return !running;
     },
-    render(root, app2, { auctionId }, close) {
+    render(root2, app2, { auctionId }, close) {
       const { state, sel: sel2 } = app2, a2 = state.auctions.find((x2) => x2.id === auctionId);
-      if (!a2) return gone2(root, close, "Dieser Termin ist vorbei", "Das Gericht hat die Versteigerung schon abgeschlossen.");
-      if (a2.status === "announced") return waiting(root, app2, a2, close);
-      if (a2.status === "done") return gone2(root, close, "Der Hammer ist gefallen", a2.result?.winner ? `${a2.result.winner === "player" ? "Du hast" : `${a2.result.winner} hat`} den Zuschlag bei ${eur(a2.result.price)} bekommen.` : "Es gab kein Gebot.");
+      if (!a2) return gone2(root2, close, "Dieser Termin ist vorbei", "Das Gericht hat die Versteigerung schon abgeschlossen.");
+      if (a2.status === "announced") return waiting(root2, app2, a2, close);
+      if (a2.status === "done") return gone2(root2, close, "Der Hammer ist gefallen", a2.result?.winner ? `${a2.result.winner === "player" ? "Du hast" : `${a2.result.winner} hat`} den Zuschlag bei ${eur(a2.result.price)} bekommen.` : "Es gab kein Gebot.");
       const p2 = state.properties[a2.propertyId], est = sel2.estimate(state, p2), costRate = buyingCostRate(state, "auction");
       const max = () => sel2.auctionMaxBid(state, a2), court = createCourt(), live = () => a2.live;
       let timer = 0, alive = true, quitting = false, limit = Math.max(a2.minBid, Math.min(max(), snap(est.mid / (1 + costRate), 1e3)));
       let shown2 = 0;
       const gaveUp = /* @__PURE__ */ new Set();
-      root.classList.add("deal", "deal-auction");
+      root2.classList.add("deal", "deal-auction");
       const desk = h("div.deal-desk"), voice2 = h("p.deal-voice", { "aria-live": "polite" }), picture2 = h("div.deal-court-box", court.svg);
       const say = (t2) => {
         court.say(t2);
         voice2.textContent = t2;
       };
-      root.append(head("Versteigerung im Bezirksgericht", p2, null, h("span.muted", a2.reason)), picture2, voice2, desk);
+      root2.append(head("Versteigerung im Bezirksgericht", p2, null, h("span.muted", a2.reason)), picture2, voice2, desk);
       const limitOut = h("b.deal-limit-value"), limitText = h("small");
       const limitRange = slider({ min: a2.minBid, max: Math.max(a2.minBid + 1e3, limit, Math.min(max(), snap(a2.appraisal * 1.4, 1e3))), step: Math.min(5e3, niceStep(a2.appraisal)), value: limit, label: "Dein Limit", oninput: (v2) => {
         limit = v2;
@@ -31504,9 +31564,9 @@ ${final}`);
           h(
             "section.deal-entry-go",
             h("p", "Geboten wird laut und schnell. Nach dem dritten Aufruf ohne neues Gebot fällt der Hammer. Jedes Gebot ist bindend."),
-            keyed(button("Saal betreten", enter, { icon: "gavel", wide: true, reason: can ? null : `Du kannst derzeit nur ${eur(max())} finanzieren, das geringste Gebot ist ${eur(a2.minBid)}.` }), "enter"),
+            keyed(button("Saal betreten", enter2, { icon: "gavel", wide: true, reason: can ? null : `Du kannst derzeit nur ${eur(max())} finanzieren, das geringste Gebot ist ${eur(a2.minBid)}.` }), "enter"),
             can ? null : button("Zuschauen und Vadium zurückholen", () => {
-              enter();
+              enter2();
               quit();
             }, { kind: "quiet", wide: true }),
             button("Noch einmal hinaus", () => {
@@ -31575,7 +31635,7 @@ ${final}`);
         }
         court.mine(leads);
       }
-      function enter() {
+      function enter2() {
         if (running || a2.status === "live") return;
         const r2 = app2.act("openAuction", { auctionId }, { silent: true });
         if (!r2.ok || !r2.live) {
@@ -31669,7 +31729,7 @@ ${final}`);
         say(r2.type === "unsold" ? "Kein Gebot. Die Versteigerung ist gescheitert." : won ? "Und zum Dritten! Zuschlag an Nummer 7." : `Und zum Dritten! Zuschlag bei ${eur(r2.amount)}.`);
         court.board(r2.type === "unsold" ? "Kein Zuschlag" : "Zuschlag bei", r2.type === "unsold" ? "–" : eur(r2.amount), won ? "Nummer 7, das bist du" : r2.name ?? "niemand hat geboten");
         setTimeout(() => app2.audio.play(won ? "win" : "lose"), 420);
-        root.classList.add("over");
+        root2.classList.add("over");
         const total = won ? sel2.dealQuote(state, deal).costSum + r2.amount : 0, gap = r2.amount - limit;
         desk.className = "deal-ending";
         desk.replaceChildren(...won ? [
@@ -31708,11 +31768,11 @@ ${final}`);
       };
     }
   };
-  function waiting(root, app2, a2, close) {
+  function waiting(root2, app2, a2, close) {
     const { state, sel: sel2 } = app2, p2 = state.properties[a2.propertyId], est = sel2.estimate(state, p2), left = Math.max(1, a2.month - state.month);
-    root.classList.add("deal", "deal-gone");
-    root.style.setProperty("--scene-w", "640px");
-    root.append(
+    root2.classList.add("deal", "deal-gone");
+    root2.style.setProperty("--scene-w", "640px");
+    root2.append(
       head("Zwangsversteigerung", p2, () => close(null), h("span.muted", a2.reason)),
       h("div.body.stack", lines([["Objekt", facts2(p2)], ["Zustand", conditionText(p2)], ["Termin", `in ${monthsDative(left)}`], ["Schätzwert des Gerichts", eur(a2.appraisal), { tip: TERMS.schaetz }], ["Geringstes Gebot", eur(a2.minBid)], ["Deine Schätzung", `${eurShort(est.low)} bis ${eurShort(est.high)}`], ["Vadium", eur(a2.vadium), { tip: TERMS.vadium }]])),
       h("p", a2.registered ? "Du bist angemeldet. Das Gericht ruft dich, sobald der Termin da ist." : "Wer mitbieten will, hinterlegt vorher das Vadium. Wer nicht gewinnt, bekommt es zurück."),
@@ -31731,11 +31791,11 @@ ${final}`);
   var WHERE = { "Objekt ist vermietet": "Solange jemand drin wohnt, geht das nicht. Warte den Auszug ab oder biete eine Ablöse an.", "Objekt steht zum Verkauf": "Nimm das Objekt zuerst vom Markt." };
   var works2 = {
     width: 1160,
-    render(root, app2, { propertyId, kind: wanted }, close) {
+    render(root2, app2, { propertyId, kind: wanted }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone2(root, close, "Nicht dein Haus", "Sanieren kannst du nur, was dir gehört.");
-      if (p2.works || p2.construction) return gone2(root, close, "Hier wird schon gebaut", `${(p2.works ?? p2.construction).name} läuft noch ${monthsLabel(Math.max(1, (p2.works ?? p2.construction).monthsTotal - (p2.works ?? p2.construction).monthsDone))}. Danach kannst du weiterplanen.`);
-      root.classList.add("deal", "deal-works");
+      if (p2?.owner !== "player") return gone2(root2, close, "Nicht dein Haus", "Sanieren kannst du nur, was dir gehört.");
+      if (p2.works || p2.construction) return gone2(root2, close, "Hier wird schon gebaut", `${(p2.works ?? p2.construction).name} läuft noch ${monthsLabel(Math.max(1, (p2.works ?? p2.construction).monthsTotal - (p2.works ?? p2.construction).monthsDone))}. Danach kannst du weiterplanen.`);
+      root2.classList.add("deal", "deal-works");
       const seen3 = { ...p2, defects: p2.defects.filter((d3) => d3.known) }, single2 = TYPES[p2.type].single;
       const quote2 = (k2) => {
         const q2 = sel2.worksQuote(state, seen3, k2, contractor), rent = q2.rentAfter - q2.rentNow, saved = q2.costsNow - q2.costsAfter, monthly = rent + saved, value = q2.valueAfter - q2.valueNow;
@@ -31804,7 +31864,7 @@ ${final}`);
         [...seg.children].forEach((b2, i2) => b2.setAttribute("aria-pressed", String(["gain", "rent", "cost"][i2] === v2)));
         draw();
       }, "Sortieren nach");
-      root.append(
+      root2.append(
         head("Sanierung planen", p2, () => close(null), h("span.muted", `${facts2(p2)}. Zustand: ${conditionText(p2)}`)),
         h("div.deal-works-bar", firms, h("div.deal-sort", h("small", "Sortiert nach"), seg)),
         h("div.body", table, p2.regulated ? note("Altbau: Die Miete ist gesetzlich gedeckelt. Ab Zustand 40 und ab 60 springt die erlaubte Miete eine Stufe hinauf.") : null),
@@ -31821,11 +31881,11 @@ ${final}`);
   var withLoan = true;
   var build = {
     width: 1160,
-    render(root, app2, { propertyId }, close) {
+    render(root2, app2, { propertyId }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone2(root, close, "Nicht dein Grund", "Bauen kannst du nur auf Grund, der dir gehört.");
-      if (p2.type !== "plot" || p2.construction) return gone2(root, close, "Hier ist kein Platz", p2.construction ? "Auf diesem Grund wird schon gebaut." : "Hier steht schon ein Haus. Erst nach einem Abriss kannst du neu bauen.");
-      root.classList.add("deal", "deal-build");
+      if (p2?.owner !== "player") return gone2(root2, close, "Nicht dein Grund", "Bauen kannst du nur auf Grund, der dir gehört.");
+      if (p2.type !== "plot" || p2.construction) return gone2(root2, close, "Hier ist kein Platz", p2.construction ? "Auf diesem Grund wird schon gebaut." : "Hier steht schon ein Haus. Erst nach einem Abriss kannst du neu bauen.");
+      root2.classList.add("deal", "deal-build");
       const all = Object.keys(BUILDINGS), quote2 = (k2, f2) => sel2.buildQuote(state, p2, k2, f2);
       let key = all.filter((k2) => !quote2(k2).blocked.length).sort((a2, b2) => margin(quote2(b2)) - margin(quote2(a2)))[0] ?? "housing", floors = quote2(key).floors, picker = null, q2 = quote2(key, floors), end = 0;
       const types = h("div.deal-types", { role: "radiogroup", "aria-label": "Gebäudetyp" }), view = h("div.deal-elevation"), slot = h("div"), sums = h("section"), loanBox = h("section.deal-build-loan"), feet = h("div.deal-sums"), go2 = liveButton(() => start(), { icon: "crane", autofocus: true });
@@ -31907,7 +31967,7 @@ ${final}`);
         }
         if (app2.act("build", { propertyId, building: key, floors: q2.floors }, { sound: "build" }).ok) close({ started: key });
       }
-      root.append(
+      root2.append(
         head("Neu bauen", p2, () => close(null), h("span.muted", `${facts2(p2)}, ${DISTRICTS[p2.district].name}`)),
         types,
         h("div.body.deal-build-grid", h("div.deal-col", slot, view), sums, loanBox),
@@ -31974,11 +32034,11 @@ ${final}`);
   };
   var sell = {
     width: 1060,
-    render(root, app2, { propertyId }, close) {
+    render(root2, app2, { propertyId }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone2(root, close, "Nicht mehr dein Objekt", "Dieses Objekt gehört dir nicht oder nicht mehr.");
-      if (p2.works || p2.construction) return gone2(root, close, "Erst fertig bauen", "Während der Bauarbeiten kauft das niemand. Sobald die Handwerker weg sind, kannst du verkaufen.");
-      root.classList.add("deal", "deal-sell");
+      if (p2?.owner !== "player") return gone2(root2, close, "Nicht mehr dein Objekt", "Dieses Objekt gehört dir nicht oder nicht mehr.");
+      if (p2.works || p2.construction) return gone2(root2, close, "Erst fertig bauen", "Während der Bauarbeiten kauft das niemand. Sobald die Handwerker weg sind, kannst du verkaufen.");
+      root2.classList.add("deal", "deal-sell");
       const value = marketValue(app2, p2), step2 = niceStep(value), lo2 = snap(value * 0.8, step2), hi3 = snap(value * 1.35, step2), quick = sel2.quickSalePrice(state, p2), q0 = sel2.saleQuote(state, p2, quick);
       let ask = p2.sale?.ask ?? snap(value * 1.03, step2);
       const offers = h("div.deal-offers"), left = h("section"), right = h("section.deal-quick"), feel = h("div.deal-sell-feel"), go2 = liveButton(() => list(), { icon: "market", autofocus: !p2.sale });
@@ -32051,17 +32111,17 @@ ${final}`);
           close({ sold: true });
           app2.world.burst?.(p2.id, "sell");
         };
-        root.classList.add("deal-sold");
-        root.style.setProperty("--scene-w", "640px");
+        root2.classList.add("deal-sold");
+        root2.style.setProperty("--scene-w", "640px");
         redraw(
-          root,
+          root2,
           head("Verkauft", p2, null),
           h("p", `${buyer[0].toUpperCase()}${buyer.slice(1)} zahlt ${eur(price)}.${debt ? ` Der Kredit über ${eur(debt)} ist abgelöst.` : ""}`),
           h("div.deal-sums", figure(q2.payout < 0 ? "Vom Konto" : "Aufs Konto", eur(Math.abs(q2.payout)), `Neuer Stand ${eur(state.player.cash)}`, { big: true }), figure(q2.gain >= 0 ? "Gewinn" : "Verlust", eur(Math.abs(q2.gain)), held ? `nach ${monthsDative(held)}` : "noch im selben Monat", { tone: q2.gain >= 0 ? "good" : "bad" }), stamp("Verkauft", q2.gain >= 0 ? "good" : "")),
           taxOf(q2) > 0 ? h("p.muted", `Leg etwas zur Seite: Im Jänner können darauf bis zu ${eur(taxOf(q2))} Steuer anfallen.`) : null,
           h("footer", keyed(button("Zurück zur Stadt", done), "go"))
         );
-        root.querySelector("[data-k=go]").focus({ preventScroll: true });
+        root2.querySelector("[data-k=go]").focus({ preventScroll: true });
       }
       const footer = h("footer");
       function foot() {
@@ -32073,7 +32133,7 @@ ${final}`);
           }
         }, { kind: "quiet" }), "unlist") : null, go2);
       }
-      root.append(
+      root2.append(
         head("Verkaufen", p2, () => close(null), [h("span.muted", facts2(p2)), p2.occupied && p2.type === "condo" ? tag("vermietet, das drückt den Preis", "sun") : null]),
         h("div.body.stack", offers, h("div.deal-sell-ask", h("div.deal-sell-price", field("Dein Preis", money3, range2)), feel), h("div.deal-sell-cols", left, right)),
         footer
@@ -32088,10 +32148,10 @@ ${final}`);
   var tab2 = "topup";
   var loan = {
     width: 980,
-    render(root, app2, { propertyId, mode }, close) {
+    render(root2, app2, { propertyId, mode }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone2(root, close, "Nicht dein Objekt", "Kredite gibt es nur auf Objekte, die dir gehören.");
-      root.classList.add("deal", "deal-loans");
+      if (p2?.owner !== "player") return gone2(root2, close, "Nicht dein Objekt", "Kredite gibt es nur auf Objekte, die dir gehören.");
+      root2.classList.add("deal", "deal-loans");
       if (mode) tab2 = mode;
       if (tab2 === "repay" && !sel2.loanOf(state, p2.id).length) tab2 = "topup";
       const body = h("div.body.stack"), foot = h("footer.deal-foot"), top = h("div");
@@ -32177,7 +32237,7 @@ ${final}`);
         foot.replaceChildren(sums, h("div.deal-foot-go", go2));
         numbers();
       }
-      root.append(head("Kredit", p2, () => close(null), h("span.muted", facts2(p2))), body, foot);
+      root2.append(head("Kredit", p2, () => close(null), h("span.muted", facts2(p2))), body, foot);
       draw();
     }
   };
@@ -32585,12 +32645,12 @@ ${final}`);
   var span = (months) => monthsLabel(months).replace(/e$/, "en");
   var picture = (category, id2, ...over) => h("figure.story-pic", illustration(category, id2), over);
   var heading = (title, side) => h("header.story-head", h("h2", { tabIndex: -1 }, title), side);
-  var calm = (root) => {
-    root.querySelector("h2").autofocus = true;
+  var calm = (root2) => {
+    root2.querySelector("h2").autofocus = true;
   };
-  function keys(app2, root, fn) {
+  function keys(app2, root2, fn) {
     const on2 = (e2) => {
-      if (e2.repeat || e2.ctrlKey || e2.metaKey || e2.altKey || !app2.sceneStack.at(-1)?.wrap.contains(root)) return;
+      if (e2.repeat || e2.ctrlKey || e2.metaKey || e2.altKey || !app2.sceneStack.at(-1)?.wrap.contains(root2)) return;
       if (fn(e2)) {
         e2.preventDefault();
         e2.stopPropagation();
@@ -32599,9 +32659,9 @@ ${final}`);
     addEventListener("keydown", on2, true);
     return () => removeEventListener("keydown", on2, true);
   }
-  var onEnter = (app2, root, fn) => {
-    calm(root);
-    return keys(app2, root, (e2) => {
+  var onEnter = (app2, root2, fn) => {
+    calm(root2);
+    return keys(app2, root2, (e2) => {
       if (e2.key !== "Enter" || e2.target.tagName === "BUTTON") return false;
       fn();
       return true;
@@ -32638,16 +32698,16 @@ ${final}`);
   var event = {
     width: 780,
     dismissable: false,
-    render(root, app2, { uid }, close) {
+    render(root2, app2, { uid }, close) {
       const { state } = app2, ev = state.events.active.find((x2) => x2.uid === uid), d3 = ev && sel.describeEvent(state, ev);
       if (!d3) {
         close(null);
         return;
       }
-      root.classList.add("story", "story-event");
+      root2.classList.add("story", "story-event");
       const p2 = state.properties[d3.propertyId], rival2 = state.rivals.find((r2) => r2.id === ev.ctx.rival);
       const face2 = rival2 ? portraitFor(rival2.person, { size: 104, mood: 45 }) : d3.category === "tenant" && p2?.tenant?.portrait ? personPortrait(p2.tenant, { size: 104, mood: p2.mood }) : null;
-      const wrap2 = root.parentNode, back = h("div.story-peek", button("Zurück zur Entscheidung", () => peek(false), { icon: "left" }));
+      const wrap2 = root2.parentNode, back = h("div.story-peek", button("Zurück zur Entscheidung", () => peek(false), { icon: "left" }));
       function peek(on2) {
         wrap2.classList.toggle("story-peeking", on2);
         app2.world?.select(on2 ? p2.id : app2.selected);
@@ -32671,8 +32731,8 @@ ${final}`);
         }
         place2?.querySelector("button").remove();
         body.replaceChildren(h("p.story-chosen", icon("check"), c2.label), h("p.story-outcome", { "aria-live": "polite" }, r2.text), h("div.row.wrap", effects(state, p2, before)));
-        root.querySelector(".story-foot").replaceChildren(h("span"), button("Weiter", () => close({ choice: c2.index }), {}));
-        root.querySelector(".story-foot button").focus({ preventScroll: true });
+        root2.querySelector(".story-foot").replaceChildren(h("span"), button("Weiter", () => close({ choice: c2.index }), {}));
+        root2.querySelector(".story-foot button").focus({ preventScroll: true });
       }
       body.append(...d3.choices.map((c2, i2) => h(
         "button.story-choice",
@@ -32681,15 +32741,15 @@ ${final}`);
         h("span.grow", h("b", c2.label), c2.blocked ? h("small.story-why", icon("lock"), c2.blocked) : null),
         c2.detail ? h("span.story-detail", c2.detail) : null
       )));
-      root.append(
+      root2.append(
         picture(d3.category, d3.id, face2 ? h("span.story-face", face2) : null),
         heading(d3.title, place2),
         h("p.story-text", d3.text),
         body,
         h("footer.story-foot", h("span.muted", `Am Konto: ${eur(state.player.cash)}`), h("span.muted", d3.choices.length > 1 ? `Tasten 1 ${d3.choices.length === 2 ? "und" : "bis"} ${d3.choices.length}` : "Taste 1"))
       );
-      calm(root);
-      const off = keys(app2, root, (e2) => {
+      calm(root2);
+      const off = keys(app2, root2, (e2) => {
         if (wrap2.classList.contains("story-peeking")) {
           if (e2.key !== "Escape") return false;
           peek(false);
@@ -32719,14 +32779,14 @@ ${final}`);
   }
   var applicants = {
     width: 900,
-    render(root, app2, { propertyId }, close) {
+    render(root2, app2, { propertyId }, close) {
       const { state } = app2, p2 = state.properties[propertyId], list = p2?.applicants ?? [];
-      root.classList.add("story", "story-applicants");
+      root2.classList.add("story", "story-applicants");
       const commercial = p2 && sel.isCommercial(p2), place2 = p2 ? sign(p2.address, true) : null, thing = p2?.type === "condo" ? "die Wohnung" : p2?.type === "house" ? "das Haus" : p2?.type === "shop" ? "das Lokal" : p2?.type === "hall" ? "die Halle" : "das Objekt";
       if (!list.length || p2.occupied) {
-        root.style.setProperty("--scene-w", "520px");
+        root2.style.setProperty("--scene-w", "520px");
         const idle = p2 && !p2.occupied && !p2.advertised && p2.owner === "player";
-        root.append(
+        root2.append(
           heading(p2?.occupied ? "Schon vermietet" : "Gerade bewirbt sich niemand", place2),
           h("p", p2?.occupied ? "Hier ist derzeit nichts frei." : idle ? "Ohne Inserat meldet sich keiner. Es kostet nichts." : "Neue Bewerbungen kommen zum Monatswechsel. Eine niedrigere Miete oder ein besserer Zustand bringt mehr."),
           h("footer", button("Zurück zur Stadt", () => close(null), { kind: idle ? "quiet" : null }), idle ? button("Mieter suchen", () => {
@@ -32737,7 +32797,7 @@ ${final}`);
         );
         return;
       }
-      root.style.setProperty("--scene-w", `${Math.max(640, 130 + list.length * 236)}px`);
+      root2.style.setProperty("--scene-w", `${Math.max(640, 130 + list.length * 236)}px`);
       const asking = sel.askingRent(state, p2), cap3 = sel.rentCap(state, p2), costs = sel.monthlyCosts(state, { ...p2, occupied: p2.units }), service2 = sel.loanOf(state, p2.id).reduce((a2, l2) => a2 + l2.payment, 0), empty = sel.monthlyCosts(state, p2);
       const top = Math.max(...list.map((a2) => a2.rent));
       const accept = (a2) => {
@@ -32760,7 +32820,7 @@ ${final}`);
           button("Zusagen", () => accept(a2), { wide: true, tip: `${a2.name} zieht sofort ein.` })
         );
       };
-      root.append(
+      root2.append(
         heading(list.length > 1 ? `Wer bekommt ${thing}?` : `Eine Bewerbung für ${thing}`, place2),
         h(
           "p.muted.story-sub",
@@ -32770,7 +32830,7 @@ ${final}`);
         h("div.body", h("div.story-people", { style: { "--n": list.length } }, list.map(column))),
         h("footer.story-foot", h("span.muted", `Unterlagen gelten bis Ende ${dateLabel(Math.min(...list.map((a2) => a2.until)))}.`), button(list.length > 1 ? "Niemand davon" : "Noch warten", () => close(null), { kind: "quiet", tip: "Die Bewerbungen bleiben noch offen. Solange das Inserat läuft, kommen neue dazu." }))
       );
-      calm(root);
+      calm(root2);
     }
   };
   var UNLOCKS = {
@@ -32797,22 +32857,22 @@ ${final}`);
   var LEVEL_SCENE = { 2: "house", 3: "courtyard", 4: "site", 5: "towers", 6: "towers" };
   var levelup = {
     width: 860,
-    render(root, app2, { level }, close) {
+    render(root2, app2, { level }, close) {
       const l2 = typeof level === "object" ? level : LEVELS[level - 1], next = LEVELS[l2.n], worth = sel.netWorth(app2.state);
       if (l2.n >= 7) {
         close(null);
         return;
       }
-      root.classList.add("story", "story-level");
+      root2.classList.add("story", "story-level");
       app2.audio.play("level");
-      root.append(
+      root2.append(
         picture("house", LEVEL_SCENE[l2.n], h("span.story-plate", h("b", l2.name), h("i", l2.n))),
         heading(`Ab heute bist du ${l2.name}`),
         h("p.story-text", `${eur(worth)} Eigenkapital, das spricht sich herum. Das kannst du ab jetzt:`),
         h("div.body", h("ul.story-unlocks", UNLOCKS[l2.n].map(([ic2, title, text3, label2, panel]) => h("li", icon(ic2), h("div", h("b", title), h("p", text3)), label2 ? button(label2, openPanel(app2, close, panel), { small: true, kind: "quiet" }) : h("span"))))),
         h("footer.story-foot", next ? h("span.muted", full(`${next.name} wirst du ab ${eurShort(next.worth)} Eigenkapital, dir fehlen noch ${eurShort(next.worth - worth)}`)) : h("span"), button("Weiterspielen", () => close(null)))
       );
-      return onEnter(app2, root, () => close(null));
+      return onEnter(app2, root2, () => close(null));
     }
   };
   function advice(app2, report, close) {
@@ -32841,14 +32901,14 @@ ${final}`);
   }
   var year = {
     width: 1060,
-    render(root, app2, { report }, close) {
+    render(root2, app2, { report }, close) {
       const { state } = app2, f2 = report.flows, get = (k2) => f2[k2] ?? 0, past = state.player.history.slice(-13), before = report.netWorth - report.growth, share = before > 0 ? report.growth / before : 0;
       const booked = get("rent") + get("costs") + get("interest") + get("team") + get("event") + get("fee") + get("overdraft") + report.gain, writeOff = report.profit - booked, rank = sel.ranking(state).findIndex((r2) => r2.id === "player") + 1, tip = advice(app2, report, close);
       const line2 = (name, x2, o2) => Math.abs(x2) >= 1 ? [name, eurSigned(x2), { tone: x2 < 0 ? "" : "good", ...o2 }] : null;
       const others = [line2("Dein Gehalt", get("salary")), line2("Kredite aufgenommen", get("loan")), line2("Kredite getilgt", get("principal")), line2("Käufe", get("purchase")), line2("Baustellen", get("works")), line2("Verkäufe", get("sale"))].filter(Boolean);
-      root.classList.add("story", "story-year");
+      root2.classList.add("story", "story-year");
       const verdict = report.growth >= 0 ? `Eigenkapital gewonnen, ${share > 5e-3 ? `ein Plus von ${pct(share, 0)}` : "fast unverändert"}. Jetzt stehst du bei ${eur(report.netWorth)}.` : `Eigenkapital verloren${before > 0 ? `, ein Minus von ${pct(-share, 0)}` : ""}. Jetzt stehst du bei ${eur(report.netWorth)}.`;
-      root.append(
+      root2.append(
         h("div.body", h(
           "div.story-report",
           h(
@@ -32879,7 +32939,7 @@ ${final}`);
         )),
         h("footer.story-foot", h("span"), button(`Auf ins Jahr ${report.year + 1}`, () => close(null)))
       );
-      return onEnter(app2, root, () => close(null));
+      return onEnter(app2, root2, () => close(null));
     }
   };
   function causes(state) {
@@ -32894,9 +32954,9 @@ ${final}`);
   var gameover = {
     width: 900,
     dismissable: false,
-    render(root, app2, _2, close) {
+    render(root2, app2, _2, close) {
       const { state } = app2, over = state.over ?? { month: state.month }, past = state.player.history, peak = past.reduce((a2, x2) => x2.netWorth > a2.netWorth ? x2 : a2, past[0]), end = dateLabel(over.month);
-      root.classList.add("story", "story-over");
+      root2.classList.add("story", "story-over");
       app2.audio.play("lose");
       const saves = app2.saves().filter((x2) => x2.meta && !(x2.meta.company === state.player.companyName && x2.meta.date === end)), slot = h("div.story-saves", { hidden: true }, saves.map(({ slot: id2, meta }) => h("button", { type: "button", onclick: () => {
         close(null);
@@ -32908,7 +32968,7 @@ ${final}`);
         close(null);
         app2.start(options);
       };
-      root.append(
+      root2.append(
         picture("house", "empty"),
         heading("Konkurs"),
         h("p.story-text", `Im ${end}, nach ${span(sel.played(state, over.month))}, ist Schluss für ${state.player.companyName}. Drei Monate über dem Kontorahmen, und auch die Notverkäufe der Bank haben nicht gereicht.`),
@@ -32928,18 +32988,18 @@ ${final}`);
           }
         }, { kind: "quiet", icon: "storyFolder", reason: saves.length ? null : "Es gibt keinen früheren Spielstand." }), button("Nochmal von vorn", again, { icon: "key" }))
       );
-      calm(root);
+      calm(root2);
     }
   };
   var victory = {
     width: 940,
     dismissable: false,
-    render(root, app2, _2, close) {
+    render(root2, app2, _2, close) {
       const { state } = app2, st2 = state.player.stats, own2 = sel.playerProperties(state), month2 = state.flags.won ?? state.month, played = sel.played(state, month2), homes = own2.filter((p2) => p2.type !== "plot").reduce((a2, p2) => a2 + p2.occupied, 0), rank = sel.ranking(state).findIndex((r2) => r2.id === "player") + 1;
       const start = SCENARIOS[state.scenario], facts3 = [[plural3(own2.length, "Objekt", "Objekte"), own2.length === 1 ? "gehört dir heute" : "gehören dir heute"], [plural3(homes, "Mietpartei", "Mietparteien"), homes === 1 ? "zahlt an dich" : "zahlen an dich"], [plural3(st2.bought, "Kauf", "Käufe"), st2.auctions ? `davon ${st2.auctions} ersteigert` : "alle selbst ausverhandelt"], [plural3(st2.sold, "Verkauf", "Verkäufe"), st2.bestFlip > 0 ? `bester Gewinn ${eurShort(st2.bestFlip)}` : "du behältst gern"], [plural3(st2.works, "Sanierung", "Sanierungen"), `${plural3(st2.built, "Neubau", "Neubauten")} fertiggestellt`], [`Platz ${rank}`, rank === 1 ? "vor der gesamten Konkurrenz" : "in der Rangliste der Stadt"]];
-      root.classList.add("story", "story-win");
+      root2.classList.add("story", "story-win");
       app2.audio.play("win");
-      root.append(
+      root2.append(
         picture("city", "goldenbook"),
         heading("Eintrag ins Goldene Buch"),
         h(
@@ -32952,7 +33012,7 @@ ${final}`);
           app2.toMenu();
         }, { kind: "quiet" }), button("Weiterspielen ohne Ende", () => close(null)))
       );
-      return onEnter(app2, root, () => close(null));
+      return onEnter(app2, root2, () => close(null));
     }
   };
   var rivalLine = () => h("ul.story-rivals", Object.values(RIVALS).map((r2) => h("li", portraitFor(r2.person, { size: 92, mood: 58 }), h("div", h("b", r2.person), h("span", r2.name), h("p", r2.text)))));
@@ -32990,10 +33050,10 @@ ${final}`);
   var intro = {
     width: 860,
     dismissable: false,
-    render(root, app2, _2, close) {
+    render(root2, app2, _2, close) {
       const { state } = app2, beats = STORIES[state.scenario]?.(state) ?? STORIES.selfmade(state);
       let at3 = 0;
-      root.classList.add("story", "story-intro");
+      root2.classList.add("story", "story-intro");
       const finish2 = (run) => {
         close({ done: true });
         run?.(app2);
@@ -33001,7 +33061,7 @@ ${final}`);
       const draw = () => {
         const b2 = beats[at3], last = at3 === beats.length - 1, go2 = button(last ? b2.label : "Weiter", next, { icon: last ? b2.icon ?? "key" : null });
         go2.autofocus = true;
-        root.replaceChildren(
+        root2.replaceChildren(
           picture("city", b2.scene, b2.face ? h("span.story-face", portraitFor(b2.face, { size: 112, mood: 82 })) : null),
           heading(b2.title),
           h("p.story-text", b2.text),
@@ -33023,7 +33083,7 @@ ${final}`);
         draw();
       };
       draw();
-      return keys(app2, root, (e2) => {
+      return keys(app2, root2, (e2) => {
         if (e2.key === "Escape") finish2(beats.at(-1).go);
         else if (e2.key === "ArrowRight") next();
         else if (e2.key === "ArrowLeft" && at3) {
@@ -33252,8 +33312,8 @@ ${final}`);
   };
   var sound = (name) => cached(name, SOUNDS[name]);
   function pitched(name, midi) {
-    const [low, high, gap, build2] = TONES[name], root = clamp(low + Math.round((midi - low) / gap) * gap, low, low + Math.floor((high - low) / gap) * gap);
-    return [cached(name + root, () => build2(root)), ratio(midi - root)];
+    const [low, high, gap, build2] = TONES[name], root2 = clamp(low + Math.round((midi - low) / gap) * gap, low, low + Math.floor((high - low) / gap) * gap);
+    return [cached(name + root2, () => build2(root2)), ratio(midi - root2)];
   }
   var preparations = () => [
     ...Object.keys(SOUNDS).map((name) => () => sound(name)),
@@ -33657,11 +33717,11 @@ ${final}`);
     let cost = null;
     const paths = [];
     notes2.forEach((n3, index) => {
-      const late = n3.at % 1 !== 0 && n3.dur >= 1 ? 0.5 : 0, { tones, scale } = scaleOver(chordAt(chords, n3.at + late)), strong = n3.dur >= 1.5 || late || n3.at % 1 === 0 && n3.dur >= 1, root = tones[0];
+      const late = n3.at % 1 !== 0 && n3.dur >= 1 ? 0.5 : 0, { tones, scale } = scaleOver(chordAt(chords, n3.at + late)), strong = n3.dur >= 1.5 || late || n3.at % 1 === 0 && n3.dur >= 1, root2 = tones[0];
       const next = new Float64Array(size), from = new Int16Array(size);
       for (let p3 = 0; p3 < size; p3++) {
         const midi = low + p3, pc2 = mod(midi, 12), chordal = tones.includes(pc2);
-        let local = chordal ? pc2 === root && strong ? 0.5 : 0 : !scale.includes(pc2) ? 12 : strong ? mod(pc2 - root, 12) === 2 ? 0.9 : 3.4 : 0.35;
+        let local = chordal ? pc2 === root2 && strong ? 0.5 : 0 : !scale.includes(pc2) ? 12 : strong ? mod(pc2 - root2, 12) === 2 ? 0.9 : 3.4 : 0.35;
         local += hold * Math.abs(midi - n3.aim) + rng() * 0.7;
         if (final && index === notes2.length - 1) local += final.includes(pc2) ? 0 : 14;
         if (index === 0) {
@@ -33926,26 +33986,26 @@ ${final}`);
       };
       const approach = (goal) => goal + rng.pick([-1, 1, -2, 2, -1]);
       chords.forEach((c2, i2) => {
-        const after = chords[i2 + 1] ?? next, root = low(c2.root), goal = low(after.root, root), fifth = low(c2.root + (c2.tones[2] ?? 7), root + 3), moving = after.root !== c2.root;
+        const after = chords[i2 + 1] ?? next, root2 = low(c2.root), goal = low(after.root, root2), fifth = low(c2.root + (c2.tones[2] ?? 7), root2 + 3), moving = after.root !== c2.root;
         if (bass === "walk") {
-          put3(c2.at, root, 0.66, 0.92);
+          put3(c2.at, root2, 0.66, 0.92);
           for (let k2 = 1; k2 < c2.beats; k2++) {
             if (k2 === c2.beats - 1 && moving) {
               put3(c2.at + k2, approach(goal), 0.58, 0.9);
               continue;
             }
-            const aim = lerp(root, goal, k2 / c2.beats) + rng.range(-3, 3), options = c2.tones.map((t2) => low(c2.root + t2, aim)).filter((n3) => n3 !== this.bassNote);
+            const aim = lerp(root2, goal, k2 / c2.beats) + rng.range(-3, 3), options = c2.tones.map((t2) => low(c2.root + t2, aim)).filter((n3) => n3 !== this.bassNote);
             put3(c2.at + k2, options.sort((a2, b2) => Math.abs(a2 - aim) + Math.abs(a2 - this.bassNote) * 0.4 - Math.abs(b2 - aim) - Math.abs(b2 - this.bassNote) * 0.4)[0], 0.58, 0.9);
           }
           return;
         }
         const lead = moving && c2.beats > 1 && rng.chance(0.16 + this.energy * 0.35) && i2 === chords.length - 1;
         if (meter2 === 3) {
-          put3(c2.at, index % 2 && !moving ? fifth : root, 0.66, lead ? 1.85 : c2.beats * 0.86);
+          put3(c2.at, index % 2 && !moving ? fifth : root2, 0.66, lead ? 1.85 : c2.beats * 0.86);
           if (lead && c2.beats > 2) put3(c2.at + 2, approach(goal), 0.5, 0.8);
           return;
         }
-        put3(c2.at, root, 0.66, c2.beats > 2 ? 1.7 : c2.beats * 0.86);
+        put3(c2.at, root2, 0.66, c2.beats > 2 ? 1.7 : c2.beats * 0.86);
         if (c2.beats > 2) put3(c2.at + 2, fifth, 0.58, lead ? 0.9 : 1.6);
         if (lead) put3(c2.at + c2.beats - (rng.chance(0.4) ? 0.5 : 1), approach(goal), 0.5, 0.5);
       });
@@ -34051,12 +34111,12 @@ ${final}`);
           yield { beats: meter2, swing: 0.5, notes: notes2 };
           continue;
         }
-        const root = chords[0].root + this.shift, low = nearest(mod(root, 12), 36, 28, 47);
+        const root2 = chords[0].root + this.shift, low = nearest(mod(root2, 12), 36, 28, 47);
         if (band.bass) notes2.push(["bass", 0, low, 0.6, meter2 * 1.4]);
         if (how.band.drums) notes2.push(["drums", 0, "ride", 0.14, 1], ["drums", 0, "swirl", 0.16, meter2]);
-        const roll2 = [low + 12, low + 19, ...voiceChord({ ...chords[0], root }, this.voicing, { size: 4, low: 55, high: 72 }), nearest(mod(root + (minor ? 7 : 4), 12), 80, 74, 88)];
+        const roll2 = [low + 12, low + 19, ...voiceChord({ ...chords[0], root: root2 }, this.voicing, { size: 4, low: 55, high: 72 }), nearest(mod(root2 + (minor ? 7 : 4), 12), 80, 74, 88)];
         roll2.forEach((m2, i2) => notes2.push(["piano", 0, m2, 0.5 - i2 * 0.015, meter2 * 2, i2 * 0.075 + rng() * 0.02]));
-        if (melody !== "piano") notes2.push([melody, 0, nearest(mod(root, 12), 74, 67, 81), 0.42, meter2 * 1.2, 0.12]);
+        if (melody !== "piano") notes2.push([melody, 0, nearest(mod(root2, 12), 74, 67, 81), 0.42, meter2 * 1.2, 0.12]);
         yield { beats: meter2, swing: 0.5, notes: notes2 };
         yield { rest: meter2 * this.spb };
       }
@@ -34255,6 +34315,7 @@ ${final}`);
     mountPanels();
     mountHud(app);
     mountTips();
+    mountFullscreen(app);
     app.world.on("select", (id2) => {
       if (app.mode === "play" && !app.sceneStack.length) app.select(id2);
     });
@@ -34263,7 +34324,13 @@ ${final}`);
       if (key === "daytime") app.world.setDaytime(app.settings.daytime);
     });
     app.world.setDaytime(app.settings.daytime);
-    addEventListener("resize", () => app.world.resize());
+    let resized = false;
+    new ResizeObserver(() => {
+      resized = true;
+    }).observe(document.getElementById("city"));
+    addEventListener("resize", () => {
+      resized = true;
+    });
     addEventListener("beforeunload", () => {
       if (app.mode === "play" && app.settings.autosave) app.save("auto");
     });
@@ -34283,6 +34350,10 @@ ${final}`);
       const dt2 = Math.min(0.1, (now - last) / 1e3);
       last = now;
       try {
+        if (resized) {
+          resized = false;
+          app.world.resize();
+        }
         app.tick(dt2);
         app.world.setTime({ month: (app.state?.month ?? 4) + app.progress, running: app.speed > 0 });
         app.world.update(dt2);

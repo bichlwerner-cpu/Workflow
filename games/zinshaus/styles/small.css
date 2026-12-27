@@ -26,3 +26,14 @@
   .panel { bottom: 12px; padding-top: 14px; } .scene-wrap { padding: 10px; } .scene { padding-block: 16px 14px; }
 }
 @media (max-height: 520px) { .has-page .menu-plaque { display: none; } .hud-dock { overflow-y: auto; scrollbar-width: none; } .dock-item { flex-shrink: 0; } }
+
+/* Vollbild */
+.menu-nav .menu-full { display: flex; align-items: center; gap: 10px; }
+.too-small { position: fixed; inset: 0; z-index: 1000; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 14px; background: var(--enamel); color: #fff; text-align: center; font-size: 16px; } .too-small[hidden] { display: none; }
+.too-small b { font: 800 30px/1 var(--sign); } .too-small p { max-width: 44ch; } .too-small .row { flex-wrap: wrap; justify-content: center; } .too-small .btn { background: #fff; color: var(--enamel-deep); }
+@media (max-width: 1240px) { .hud-tools:has(> :nth-child(5)) { grid-template-columns: repeat(3, 30px); } .hud-tools:has(> :nth-child(5)) .iconbtn { width: 30px; } }
+@media (max-width: 820px) and (min-height: 640px) {
+  /* Fenster nur unten, damit die Stadt darüber zu sehen bleibt */
+  .panel, .panel.left, .panel.right { top: auto; left: 104px; right: 14px; width: auto; height: 50%; }
+}
+.too-small .btn[hidden] { display: none; }
