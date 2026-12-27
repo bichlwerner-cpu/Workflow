@@ -620,7 +620,7 @@ input[type=range]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 
 .story-coach-text { display: grid; grid-template-columns: 24px 1fr 28px; gap: 9px; align-items: start; } .story-coach-text > .icon { width: 24px; height: 24px; color: var(--sun); } .story-coach p { font-size: 16px; line-height: 1.4; } .story-coach .iconbtn { width: 28px; height: 28px; margin: -3px -4px 0 0; color: #c9d6ee; } .story-coach .iconbtn:hover { background: rgba(255, 255, 255, .14); }
 .story-coach .link { margin: 7px 0 0 33px; font-size: 14px; font-weight: 600; color: #c9d6ee; } .story-coach .link:hover { color: #fff; }
 .story-coach-arrow { position: absolute; width: 16px; height: 16px; background: inherit; transform: rotate(45deg); border-radius: 3px; } .story-coach[data-side=right] .story-coach-arrow { left: -6px; top: calc(var(--arrow) - 8px); } .story-coach[data-side=left] .story-coach-arrow { right: -6px; top: calc(var(--arrow) - 8px); } .story-coach[data-side=top] .story-coach-arrow { bottom: -6px; left: calc(var(--arrow) - 8px); } .story-coach[data-side=bottom] .story-coach-arrow { top: -6px; left: calc(var(--arrow) - 8px); }
-.story-coach-ring { position: absolute; left: 0; top: 0; z-index: 29; border-radius: 13px; box-shadow: 0 0 0 3px var(--sun); pointer-events: none; opacity: 0; visibility: hidden; } .story-coach-ring.on { opacity: 1; visibility: visible; animation: story-ring 1.8s ease-in-out infinite; } .story-coach-ring.round { border-radius: 50%; }
+#ui > .story-coach-ring { position: absolute; left: 0; top: 0; z-index: 29; border-radius: 13px; box-shadow: 0 0 0 3px var(--sun); pointer-events: none; opacity: 0; visibility: hidden; } #ui > .story-coach-ring.on { opacity: 1; visibility: visible; animation: story-ring 1.8s ease-in-out infinite; } .story-coach-ring.round { border-radius: 50%; }
 @keyframes story-ring { 50% { box-shadow: 0 0 0 3px var(--sun), 0 0 0 9px rgba(255, 193, 52, .32); } }
 
 @media (max-height: 820px) {
@@ -15154,17 +15154,17 @@ float cutout(vec2 uv, vec4 m, float fw){ int k=int(m.x+0.5); float h=m.w/20.0, a
     g2.set(K.PLAIN, T3.plinth);
     g2.box(F2, 0, L3, H3.skirt, 0.55, 0, 0.09, FACE2.FRONT | FACE2.TOP);
     g2.level = 0;
-    const taken = /* @__PURE__ */ new Set(), wantsErker = H3.chance(T3.erker, 1, e2.i) && L3 > 12.5 && H3.floors > 3, spots = wantsErker ? B2.n > 8 ? [Math.round(B2.n * 0.25), Math.round(B2.n * 0.75) - 1] : [Math.floor(B2.n / 2)] : [];
+    const taken2 = /* @__PURE__ */ new Set(), wantsErker = H3.chance(T3.erker, 1, e2.i) && L3 > 12.5 && H3.floors > 3, spots = wantsErker ? B2.n > 8 ? [Math.round(B2.n * 0.25), Math.round(B2.n * 0.75) - 1] : [Math.floor(B2.n / 2)] : [];
     for (const k2 of spots) {
       const wide = B2.step < 2.4 || H3.chance(0.45, 2, e2.i), u2 = wide && k2 + 1 < B2.n ? (B2.at(k2) + B2.at(k2 + 1)) / 2 : B2.at(k2), w2 = wide ? B2.step * 2 - 0.5 : B2.step - 0.25;
-      taken.add(k2);
-      if (wide) taken.add(k2 + 1);
+      taken2.add(k2);
+      if (wide) taken2.add(k2 + 1);
       erker(H3, F2, u2, w2, 1, Math.max(1, last - 1), T3.erkerDepth, { wall: mixColor(H3.wall, T3.trim, 0.35), trim: T3.trim, winColor: T3.win, type: T3.type, wh: T3.wh, roofColor: T3.accentRoof, topBalcony: H3.chance(0.5, 3, e2.i), ornament: T3.ornament });
     }
     for (let j2 = 1; j2 <= last; j2++) {
       const bel = j2 === 1, top = j2 === last && last > 1, h3 = Math.min(T3.wh, lv[j2].h - 1.25) * (top ? T3.topScale : 1), v2 = lv[j2].v + (T3.sillH ?? 0.85), style = top ? T3.hoods[2] : bel ? T3.hoods[0] : T3.hoods[1];
       for (let k2 = 0; k2 < B2.n; k2++) {
-        if (taken.has(k2) && j2 < Math.max(2, last)) continue;
+        if (taken2.has(k2) && j2 < Math.max(2, last)) continue;
         const u2 = B2.at(k2), unit2 = j2 * 9 + Math.floor(k2 / 3) & 63, type = top ? T3.topType ?? T3.type : T3.type, w2 = T3.ww;
         if (T3.surround) surround(H3, F2, u2, v2, w2, h3, T3.trim, T3.pad);
         win(H3, F2, u2, v2, w2, h3, type, T3.win, { unit: unit2, n: k2 });
@@ -17546,15 +17546,15 @@ ${final}`);
       }
       return best;
     }
-    const taken = /* @__PURE__ */ new Map(), TC = 8;
+    const taken2 = /* @__PURE__ */ new Map(), TC = 8;
     const claim = (x2, z2, r2) => {
       const k2 = `${Math.floor(x2 / TC)},${Math.floor(z2 / TC)}`;
-      taken.has(k2) ? taken.get(k2).push([x2, z2, r2]) : taken.set(k2, [[x2, z2, r2]]);
+      taken2.has(k2) ? taken2.get(k2).push([x2, z2, r2]) : taken2.set(k2, [[x2, z2, r2]]);
     };
     function free(x2, z2, r2) {
       if (clearance(x2, z2) < r2) return false;
       const a2 = Math.floor(x2 / TC), b2 = Math.floor(z2 / TC);
-      for (let i2 = a2 - 2; i2 <= a2 + 2; i2++) for (let k2 = b2 - 2; k2 <= b2 + 2; k2++) for (const t2 of taken.get(`${i2},${k2}`) ?? []) if (Math.hypot(t2[0] - x2, t2[1] - z2) < r2 + t2[2]) return false;
+      for (let i2 = a2 - 2; i2 <= a2 + 2; i2++) for (let k2 = b2 - 2; k2 <= b2 + 2; k2++) for (const t2 of taken2.get(`${i2},${k2}`) ?? []) if (Math.hypot(t2[0] - x2, t2[1] - z2) < r2 + t2[2]) return false;
       return true;
     }
     return { plan: plan3, node, streets, at: at3, setback, radius, cells, cellAt, banks: banks3, outside, keep, kept, land, clearance, claim, free, river, bridges: BRIDGE_COLS.map((i2) => streets.get(`v${i2}_${RIVER_ROW}`)), quayLine: RIVER_ROW };
@@ -22324,6 +22324,7 @@ ${final}`);
     monthlyRent: () => monthlyRent,
     netRent: () => netRent,
     potentialRent: () => potentialRent,
+    razeCost: () => razeCost,
     rentCap: () => rentCap,
     rentCeiling: () => rentCeiling,
     styleName: () => styleName,
@@ -22482,8 +22483,10 @@ ${final}`);
     if (p2.type === "office" || p2.type === "hotel" || p2.type === "hall") v2 *= 0.7 + 0.3 * state.market.commercial;
     if (p2.style === "tower") v2 *= 1.12;
     const defects = p2.defects.filter((x2) => known || x2.known).reduce((a2, x2) => a2 + x2.cost, 0) * 1.15 * state.market.buildCost;
-    return Math.max(v2 * 0.3, v2 - defects);
+    v2 = Math.max(v2 * 0.3, v2 - defects);
+    return p2.type === "hall" && !p2.protected ? Math.max(v2, plotValue(state, p2) * 0.92 - razeCost(state, p2)) : v2;
   }
+  var razeCost = (state, p2) => Math.round(p2.area * 78 * state.market.buildCost);
   function estimate(state, p2) {
     const known = p2.owner === "player" || p2.inspected === 2;
     const v2 = valueOf(state, p2, { known: false });
@@ -22632,7 +22635,7 @@ ${final}`);
       sentiment: 0,
       districts: districts2,
       history: [{ m: 0, rate: ph2.rate, inflation: ph2.infl, index: 1 }],
-      projects: Object.entries(PROJECTS).map(([id2]) => ({ id: id2, stage: "idle", progress: 0, start: int(state, 5, 130), decide: 0, support: 0 }))
+      projects: Object.entries(PROJECTS).map(([id2]) => ({ id: id2, stage: "idle", progress: 0, start: state.month + int(state, 5, 130), decide: 0, support: 0 }))
     };
   }
   var marketIndex = (state) => {
@@ -22759,8 +22762,8 @@ ${final}`);
   function fillListings(state) {
     const broker = state.player.team.broker ? 3 : 0;
     const target = 11 + broker + (state.market.phase === "crisis" ? 4 : state.market.phase === "boom" ? -2 : 0);
-    const taken = /* @__PURE__ */ new Set([...state.listings.map((l2) => l2.propertyId), ...state.auctions.filter((a2) => a2.status !== "done").map((a2) => a2.propertyId)]);
-    const pool2 = Object.values(state.properties).filter((p2) => p2.owner === "private" && !p2.construction && !p2.works && !taken.has(p2.id) && state.month - p2.soldAt > 24);
+    const taken2 = /* @__PURE__ */ new Set([...[...state.listings, ...state.deals].map((x2) => x2.propertyId), ...state.auctions.filter((a2) => a2.status !== "done").map((a2) => a2.propertyId)]);
+    const pool2 = Object.values(state.properties).filter((p2) => p2.owner === "private" && !p2.construction && !p2.works && !taken2.has(p2.id) && state.month - p2.soldAt > 24);
     const [affordable2, reach2] = priceBand(state);
     let guard = 0;
     while (state.listings.length < target && pool2.length && guard++ < 60) {
@@ -23076,9 +23079,10 @@ ${final}`);
   var applicantMean = (state, p2) => pull(state, p2) * 4.6 * (0.45 + p2.condition / 110);
   var fillRate = (state, p2) => clamp(pull(state, p2) * (0.35 + p2.condition / 105) * (state.player.team.manager ? 1.2 : 1) * (p2.works?.kind === "full" ? 0 : p2.works ? 0.6 : 1), 0, 0.9);
   var churnRate = (state, p2) => (0.011 + Math.max(0, 50 - p2.mood) * 11e-4) * (isCommercial(p2) ? 1.6 - 0.6 * state.market.commercial : 1);
+  var leaveChance = (state, p2) => p2.mood < 40 ? 0.7 : clamp(0.22 / (p2.tenant?.stay ?? 1) + Math.max(0, overMarket(state, p2)) * 2.5, 0, 0.9);
   function letting(state, p2, level = p2.rentLevel) {
     const q2 = { ...p2, rentLevel: level }, fill = fillRate(state, q2), churn = churnRate(state, q2);
-    return { over: overMarket(state, q2), applicants: Math.min(4, applicantMean(state, q2)), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
+    return { over: overMarket(state, q2), applicants: Math.min(4, applicantMean(state, q2)), leave: leaveChance(state, q2), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
   }
   var applicantCount = (state, p2) => clamp(Math.floor(applicantMean(state, p2) + rand(state)), 0, 4);
   function acceptTenant(state, p2, applicantId) {
@@ -23156,7 +23160,7 @@ ${final}`);
       t2.mood = p2.mood;
       const leave2 = (p2.mood < 25 ? 0.09 : p2.mood < 40 ? 0.03 : 6e-3) / (t2.stay ?? 1) * (commercial ? 2 - state.market.commercial : 1);
       if (state.month >= t2.until) {
-        if (p2.dontRenew || chance(state, p2.mood < 40 ? 0.7 : 0.22 / (t2.stay ?? 1))) moveOut(state, p2, p2.dontRenew ? "Der Vertrag läuft aus" : `${t2.name} verlängert nicht`);
+        if (p2.dontRenew || chance(state, leaveChance(state, p2))) moveOut(state, p2, p2.dontRenew ? "Der Vertrag läuft aus" : `${t2.name} verlängert nicht`);
         else {
           t2.until = state.month + 36 + int(state, 0, 2) * 12;
           const now = askingRent(state, p2);
@@ -23314,6 +23318,7 @@ ${final}`);
     const pl2 = state.player;
     if (pl2.level < 2) return { ok: false, error: "Eigentümer direkt anfragen geht ab Stufe 2." };
     if (p2.owner === "player") return { ok: false, error: "Gehört dir schon." };
+    if (state.deals.some((d3) => d3.propertyId === p2.id)) return { ok: false, error: "Hier hast du schon einen Kauf offen." };
     if (state.listings.some((l3) => l3.propertyId === p2.id)) return { ok: false, error: "Dieses Objekt ist bereits inseriert." };
     if (state.auctions.some((a2) => a2.propertyId === p2.id && a2.status !== "done")) return { ok: false, error: "Das Objekt kommt demnächst unter den Hammer. Der Eigentümer darf nicht mehr verkaufen." };
     if (p2.works || p2.construction) return { ok: false, error: "Hier wird gerade gebaut. Frag nach der Fertigstellung." };
@@ -23367,6 +23372,8 @@ ${final}`);
     p2.tenant = TYPES[p2.type].single && p2.occupied ? sittingTenant(state, p2) : null;
     state.deals = state.deals.filter((d3) => d3 !== deal);
     state.listings = state.listings.filter((l2) => l2.propertyId !== p2.id);
+    for (const a2 of state.auctions) if (a2.propertyId === p2.id && a2.status !== "done" && a2.registered) book(state, "purchase", a2.vadium);
+    state.auctions = state.auctions.filter((a2) => a2.propertyId !== p2.id || a2.status === "done");
     pl2.stats.bought++;
     pl2.stats.bestDeal = Math.max(pl2.stats.bestDeal, valueOf(state, p2, { known: false }) - deal.price);
     return { ok: true, propertyId: p2.id, text: `${p2.address} gehört jetzt dir.` };
@@ -23410,10 +23417,14 @@ ${final}`);
     const gain2 = price - fee - p2.basis;
     return { price, fee, debt, penalty, gain: gain2, taxGain: gain2 + p2.depreciated, payout: price - fee - debt - penalty };
   }
+  function saleBlocked(state, p2, price) {
+    if (p2.works || p2.construction) return "Während der Bauarbeiten nicht möglich.";
+    const { payout } = saleQuote(state, p2, price);
+    return payout < 0 && state.player.cash + payout < 0 ? "Der Erlös deckt den Kredit nicht." : null;
+  }
   function sellProperty(state, p2, price, buyer = "private", { forced = false } = {}) {
-    if (!forced && (p2.works || p2.construction)) return { ok: false, error: "Während der Bauarbeiten nicht möglich." };
-    const q2 = saleQuote(state, p2, price);
-    if (!forced && q2.payout < 0 && state.player.cash + q2.payout < 0) return { ok: false, error: "Der Erlös deckt den Kredit nicht." };
+    const error = forced ? null : saleBlocked(state, p2, price), q2 = saleQuote(state, p2, price);
+    if (error) return { ok: false, error };
     book(state, "sale", price);
     book(state, "fee", -q2.fee);
     state.player.year.fee += q2.fee;
@@ -23477,7 +23488,7 @@ ${final}`);
     return live;
   }
   function announceAuction(state, propertyId = null, reason = null) {
-    const busy = /* @__PURE__ */ new Set([...state.listings.map((l2) => l2.propertyId), ...state.auctions.filter((a3) => a3.status !== "done").map((a3) => a3.propertyId)]);
+    const busy = new Set([...state.listings, ...state.deals].map((x2) => x2.propertyId).concat(state.auctions.filter((a3) => a3.status !== "done").map((a3) => a3.propertyId)));
     const worth = Math.max(15e4, netWorth(state));
     const pool2 = Object.values(state.properties).filter((p3) => p3.owner === "private" && !busy.has(p3.id) && !p3.construction && p3.type !== "plot" && state.month - p3.soldAt > 12 && valueOf(state, p3) < worth * 4 && valueOf(state, p3) > worth * 0.15);
     const p2 = propertyId ? state.properties[propertyId] : pool2.length ? pick(state, pool2) : null;
@@ -23717,7 +23728,7 @@ ${final}`);
   }
   function buildQuote(state, p2, key, floors) {
     const b2 = BUILDINGS[key], maxFloors = Math.min(b2.floors[1], ZONING[p2.district]);
-    floors = clamp(Math.round(floors ?? maxFloors), Math.min(b2.floors[0], maxFloors), Math.max(b2.floors[0], maxFloors));
+    floors = clamp(Math.round(Number.isFinite(+(floors ?? NaN)) ? +floors : maxFloors), Math.min(b2.floors[0], maxFloors), Math.max(b2.floors[0], maxFloors));
     const area = Math.round(buildableArea(p2, floors) * (key === "tower" ? 0.86 : 1));
     const cost = Math.round(area * b2.cost * fitOut(state, p2.district) * state.market.buildCost * (state.player.team.builder ? 0.9 : 1) * (1 + Math.max(0, floors - 8) * 0.012));
     const blocked = [];
@@ -23770,6 +23781,7 @@ ${final}`);
     if (++c2.monthsDone >= c2.monthsTotal) {
       Object.assign(p2, finished(p2, c2.key, c2.floors, c2.area, state));
       if (player) {
+        for (const l2 of state.player.loans) if (l2.propertyId === p2.id) delete l2.purpose;
         state.player.stats.built++;
         done.push({ propertyId: p2.id, kind: "construction" });
         notify(state, "good", `Neubau fertig: ${p2.address}`, p2.id);
@@ -23789,7 +23801,7 @@ ${final}`);
     if (p2.sale) blocked.push("Objekt steht zum Verkauf");
     const plotValue2 = valueOf(state, { ...p2, type: "plot", construction: null });
     if (debtOn(state, p2.id) > plotValue2 * 0.85) blocked.push("Die Bank gibt ihre Sicherheit nicht frei: zu viel Kredit auf dem Haus");
-    return { cost: Math.round(p2.area * 78 * state.market.buildCost), blocked, plotValue: plotValue2 };
+    return { cost: razeCost(state, p2), blocked, plotValue: plotValue2 };
   }
   function demolish(state, p2) {
     const q2 = demolishQuote(state, p2);
@@ -24032,7 +24044,17 @@ ${final}`);
   }
   function takeoverQuote(state, rivalId) {
     const r2 = state.rivals.find((x2) => x2.id === rivalId), worth = rivalWorth(state, r2), list = rivalProperties(state, r2);
-    return { price: Math.max(5e5, Math.round(Math.max(worth, 0) * (1.25 - r2.stress * 0.35) / 1e4) * 1e4), worth, count: list.length, debt: Math.round(r2.debt), cash: Math.round(r2.cash), assets: Math.round(worth + r2.debt - r2.cash) };
+    const price = Math.max(5e5, Math.round(Math.max(worth, 0) * (1.25 - r2.stress * 0.35) / 1e4) * 1e4);
+    return {
+      price,
+      need: price - Math.min(0, Math.round(r2.cash)),
+      worth,
+      // need: Ein Minus in der Kassa ist sofort auszugleichen
+      count: list.length,
+      debt: Math.round(r2.debt),
+      cash: Math.round(r2.cash),
+      assets: Math.round(worth + r2.debt - r2.cash)
+    };
   }
   function handOver(state, r2, q2) {
     const list = rivalProperties(state, r2), ids = new Set(list.map((p2) => p2.id)), total = list.reduce((a2, p2) => a2 + valueOf(state, p2), 0) || 1;
@@ -24081,6 +24103,7 @@ ${final}`);
   var pay = (s3, amount, id2) => book(s3, "event", -Math.round(amount), id2);
   var gain = (s3, amount, id2) => book(s3, "event", Math.round(amount), id2);
   var canPay = (key = "cost", part = 1) => (s3, c2) => s3.player.cash < c2[key] * part ? "Dafür fehlt dir das Geld" : null;
+  var canSell = (part = 1) => (s3, c2) => saleBlocked(s3, P(s3, c2), c2.price * part);
   var rep = (s3, d3) => {
     s3.player.reputation = clamp(s3.player.reputation + d3, 0, 100);
   };
@@ -24094,7 +24117,9 @@ ${final}`);
     p2.condition = clamp(p2.condition + d3, 8, 100);
   };
   var defect = (p2, id2, cost, known = false) => {
-    if (!p2.defects.some((d3) => d3.id === id2)) p2.defects.push({ id: id2, cost: Math.round(cost / 100) * 100, known });
+    const old = p2.defects.find((d3) => d3.id === id2);
+    if (!old) p2.defects.push({ id: id2, cost: Math.round(cost / 100) * 100, known });
+    else if (known) old.known = true;
   };
   function leave(s3, p2, n3, reason) {
     if (!p2.occupied) return;
@@ -24303,7 +24328,7 @@ ${final}`);
           rep(s3, -3);
           return "Kurt verlässt die Stadt auf einem Tieflader. An der Haltestelle winken Menschen.";
         } },
-        { label: (s3, c2) => c2.fame ? "Der Wal gehört der Stadt" : "Restaurieren lassen", detail: (s3, c2) => c2.fame ? "Ruf und Mieten steigen" : `${eur(c2.bid * 0.55)}, gut für den Ruf`, need: (s3, c2) => !c2.fame && s3.player.cash < c2.bid * 0.55 ? "Dafür fehlt dir das Geld" : null, run(s3, c2) {
+        { label: (s3, c2) => c2.fame ? "Der Wal gehört der Stadt" : "Restaurieren lassen", detail: (s3, c2) => c2.fame ? P(s3, c2).regulated ? "dein Ruf steigt" : "Ruf und Mieten steigen" : `${eur(c2.bid * 0.55)}, gut für den Ruf`, need: (s3, c2) => !c2.fame && s3.player.cash < c2.bid * 0.55 ? "Dafür fehlt dir das Geld" : null, run(s3, c2) {
           const p2 = P(s3, c2);
           mood(p2, 10);
           if (!c2.fame) {
@@ -24392,6 +24417,7 @@ ${final}`);
       category: "house",
       weight: 2,
       cooldown: 36,
+      silence: 1,
       when(s3) {
         const p2 = one(s3, (x2) => x2.floors > 1 && x2.condition < 80 && !x2.works);
         return p2 && { propertyId: p2.id, cost: small(s3, 1600 + Math.min(p2.area, 2e3)), fix: bill(s3, p2, 5e3, 14) };
@@ -24489,7 +24515,7 @@ ${final}`);
           mood(P(s3, c2), 4);
           return "Neuer Edelstahlzug. Vesna Marić lässt sich an der Schulter berühren, für das Glück, aber nur einmal.";
         } },
-        { label: "Stattdessen raus aus Gas", detail: () => "Heizungstausch wird einmal 30 % billiger", run(s3, c2) {
+        { label: "Stattdessen raus aus Gas", detail: () => "Heizungstausch wird einmal 30 % billiger", need: (s3) => s3.flags.materials ? "Du hast noch anderes Material auf Lager" : null, run(s3, c2) {
           s3.flags.materials = { kind: "heating", uses: 1, off: 0.3 };
           mood(P(s3, c2), -2);
           return "Sie kennt eine Firma, die im Aktionszeitraum ist. Den nächsten Heizungstausch bekommst du günstiger.";
@@ -24602,6 +24628,7 @@ ${final}`);
       category: "house",
       weight: 2,
       cooldown: 30,
+      silence: "lapse",
       when(s3) {
         const p2 = one(s3, (x2) => whole(x2) && x2.works && ["facade", "insulation", "full", "attic"].includes(x2.works.kind));
         return p2 && { propertyId: p2.id, sum: bill(s3, p2, 3500, 5) };
@@ -24771,18 +24798,21 @@ ${final}`);
       id: "christmas-bonus",
       title: "Umschläge oder Kekse",
       category: "season",
-      weight: 3,
+      weight: 5,
       cooldown: 11,
       when(s3) {
         const n3 = Object.keys(s3.player.team).length;
-        return isMonth(s3, 10, 11) && n3 ? { cost: small(s3, 700) * n3 } : null;
+        return isMonth(s3, 11) && n3 ? { cost: small(s3, 700) * n3 } : null;
       },
       text: (s3) => `Dezember im Büro. ${s3.player.team.manager ? "Ivana Petrović hat eine Liste mit Rückständen und eine mit Weihnachtswünschen vorbereitet. Die zweite liegt oben." : "Auf deinem Tisch steht ein Teller, auf dem Teller liegt ein Zettel: „Kollektivvertrag, Sonderzahlungen“."}`,
       choices: [
         { label: "Bonus für alle", detail: (s3, c2) => eur(c2.cost), need: canPay(), run(s3, c2) {
           pay(s3, c2.cost);
           rep(s3, 2);
-          for (const t2 of Object.values(s3.player.team)) t2.raise = Math.max(-0.05, (t2.raise ?? 0) - 0.02);
+          for (const t2 of Object.values(s3.player.team)) {
+            const r2 = t2.raise ?? 0;
+            t2.raise = Math.min(r2, Math.max(-0.05, r2 - 0.02));
+          }
           return "Im Jänner verlangt niemand mehr Gehalt. Du hast am Ende sogar gespart.";
         } },
         { label: "Selbst gebackene Vanillekipferl", detail: () => odds(0.6), run(s3) {
@@ -24904,7 +24934,7 @@ ${final}`);
       },
       text: (s3, c2) => `Flussabwärts steht ein Dorf im Wasser. Die Katastrophenhilfe sucht für drei Monate leere Wohnungen und hat gehört, dass ${where(P(s3, c2))} etwas frei ist.`,
       choices: [
-        { label: "Schlüssel übergeben, gratis", detail: () => "drei Monate ohne Miete, Ruf steigt deutlich", run(s3, c2) {
+        { label: "Schlüssel übergeben, gratis", detail: (s3, c2) => `${eur(c2.help * c2.units)} für Strom und Heizung, dein Ruf steigt deutlich`, run(s3, c2) {
           pay(s3, c2.help * c2.units, c2.propertyId);
           rep(s3, 9);
           mood(P(s3, c2), 6);
@@ -25246,13 +25276,13 @@ ${final}`);
       },
       text: (s3, c2) => `${c2.name} möchte die Wohnung ${P(s3, c2).address} kaufen und bietet ${eur(c2.price)}. Die Finanzierungszusage liegt in einer Mappe mit Gummiband, daneben ein Zettel: „Schätzwert ${eur(valueOf(s3, P(s3, c2), { known: false }))}, bitte nicht nachverhandeln.“`,
       choices: [
-        { label: "Verkaufen", detail: () => "über Schätzwert, ein Kredit wird abgelöst", run(s3, c2) {
+        { label: "Verkaufen", detail: () => "über Schätzwert, ein Kredit wird abgelöst", need: canSell(), run(s3, c2) {
           const r2 = sellProperty(s3, P(s3, c2), c2.price);
           if (!r2.ok) return r2.error;
           rep(s3, 3);
           return `Handschlag, Notar, Kaffee. Gewinn vor Steuer: ${eur(r2.gain)}. Am nächsten Tag hängt ein neues Türschild.`;
         } },
-        { label: "Fünf Prozent mehr verlangen", detail: () => odds(0.45), run(s3, c2) {
+        { label: "Fünf Prozent mehr verlangen", detail: () => odds(0.45), need: canSell(1.05), run(s3, c2) {
           if (luck(s3, 0.45)) {
             const r2 = sellProperty(s3, P(s3, c2), c2.price * 1.05);
             return r2.ok ? `Die Mappe geht zu, geht auf, dann wird unterschrieben. Gewinn vor Steuer: ${eur(r2.gain)}.` : r2.error;
@@ -25518,6 +25548,7 @@ ${final}`);
   // src/sim/events-city.js
   init_rng();
   init_constants();
+  var letAlready = (s3, c2) => P(s3, c2).occupied || P(s3, c2).works ? "Das Lokal ist nicht mehr frei" : null;
   var LISTS = ["Bürgerliste Marienbruck", "Grün am Fluss", "Soziale Stadt Marienbruck"];
   var empties = (s3) => props(s3, (p2) => isHome(p2) && !p2.works && !p2.sale).reduce((a2, p2) => a2 + p2.units - p2.occupied, 0);
   var CITY_EVENTS = [
@@ -25550,6 +25581,7 @@ ${final}`);
       category: "city",
       weight: 1.4,
       cooldown: 60,
+      silence: "lapse",
       when(s3) {
         const p2 = one(s3, (x2) => whole(x2) && x2.district !== "altstadt" && x2.footprint > 180);
         return p2 && { propertyId: p2.id, year: bill(s3, p2, 1200, 1.1), cost: bill(s3, p2, 1800, 1) };
@@ -25649,7 +25681,7 @@ ${final}`);
           pay(s3, c2.cost);
           return "Zahlschein, Verwendungszweck „Nichts“. Die Buchhaltung fragt zweimal nach.";
         } },
-        { label: "Der Stadt zur Vermietung geben", detail: () => "füllt leere Einheiten sofort, zu günstiger Miete", run(s3) {
+        { label: "Der Stadt zur Vermietung geben", detail: () => "alle freien Einheiten in deinen Häusern und bis zu vier einzelne Wohnungen, sofort, zu günstiger Miete", run(s3) {
           let n3 = 0;
           for (const p2 of props(s3, (x2) => isHome(x2) && !x2.works && !x2.sale && x2.occupied < x2.units)) {
             const add = p2.units - p2.occupied, fresh = rentCeiling(s3, p2) * 0.78;
@@ -25869,13 +25901,13 @@ ${final}`);
       },
       text: (s3, c2) => `Die Stadt sucht Räume für eine Kindergruppe und hat ${where(P(s3, c2))} durchs Fenster geschaut. Geboten wird ein Vertrag auf zehn Jahre, etwas unter Markt, unterschrieben von jemandem mit Pragmatisierung.`,
       choices: [
-        { label: "Zehn Jahre Kindergarten", detail: () => "sichere Miete, leicht unter Markt", run(s3, c2) {
+        { label: "Zehn Jahre Kindergarten", detail: () => "sichere Miete, leicht unter Markt", need: letAlready, run(s3, c2) {
           Object.assign(P(s3, c2), { occupied: 1, rent: +c2.rent.toFixed(2), applicants: [], advertised: false, sale: null, tenant: { name: "Städtische Kindergruppe", trait: "doctor", job: "zwanzig Kinder", reliability: 1, mood: 80, arrears: 0, since: s3.month, until: s3.month + 120, wear: 1.4, stay: 3, portrait: 1204 } });
           s3.player.stats.leases++;
           rep(s3, 6);
           return "Am ersten Tag klebt in der Auslage ein Regenbogen. Er bleibt bis zur Schulreife.";
         } },
-        { label: "Marktmiete verlangen", detail: () => odds(0.4), run(s3, c2) {
+        { label: "Marktmiete verlangen", detail: () => odds(0.4), need: letAlready, run(s3, c2) {
           if (!luck(s3, 0.4)) {
             rep(s3, -2);
             return "Die Stadt findet etwas in der Nebengasse. Dort hängt jetzt der Regenbogen.";
@@ -25995,6 +26027,7 @@ ${final}`);
     const r2 = rival(s3, id2);
     if (r2) r2.regard = clamp(r2.regard + d3, -50, 50);
   };
+  var taken = (s3, p2) => [...s3.listings, ...s3.deals, ...s3.auctions.filter((a2) => a2.status !== "done")].some((x2) => x2.propertyId === p2.id);
   function quietHouse(s3, owner, lo2, hi3) {
     const worth = Math.max(8e4, netWorth(s3)), busy = new Set([...s3.listings, ...s3.auctions, ...s3.deals].map((x2) => x2.propertyId));
     const l2 = Object.values(s3.properties).filter((p2) => p2.owner === owner && p2.type !== "plot" && !p2.works && !p2.construction && !busy.has(p2.id) && s3.month - p2.soldAt > 24).filter((p2) => {
@@ -26003,6 +26036,7 @@ ${final}`);
     });
     return l2.length ? pick(s3, l2) : null;
   }
+  var fixLoan = (s3, l2, rate) => Object.assign(l2, { kind: "fix", rate, fixUntil: s3.month + Math.min(120, l2.left), payment: annuity(l2.balance, rate, Math.max(1, l2.left)) });
   function quietOffer(s3, p2, ask, reserve, seller, motive = "heirs") {
     const l2 = createListing(s3, p2, motive, 2), v2 = seen(s3, p2);
     Object.assign(l2, { ask: Math.round(v2 * ask / 1e3) * 1e3, private: true, heat: 0.05 });
@@ -26027,13 +26061,13 @@ ${final}`);
       text: (s3, c2) => `Greta Aigner vom Sparverein hat gerechnet, auf Papier. Deine variablen Kredite über ${eur(c2.sum)} kosten im Schnitt ${pct(c2.now, 2)}. Sie könnte alles auf zehn Jahre fixieren, um ${pct(c2.fix, 2)}. „Man schläft halt anders“, sagt sie.`,
       choices: [
         { label: "Alles fixieren", detail: (s3, c2) => `${pct(c2.fix, 2)} bis ${START_YEAR + Math.floor((s3.month + 120) / 12)}, egal was kommt`, run(s3, c2) {
-          for (const l2 of s3.player.loans) if (l2.type === "annuity" && (l2.kind === "variable" || s3.month >= l2.fixUntil)) Object.assign(l2, { kind: "fix", rate: c2.fix, fixUntil: s3.month + Math.min(120, l2.left) });
+          for (const l2 of s3.player.loans) if (l2.type === "annuity" && (l2.kind === "variable" || s3.month >= l2.fixUntil)) fixLoan(s3, l2, c2.fix);
           credit(s3, 3);
           return "Eine Unterschrift pro Kredit. Danach verfolgst du die Zinsnachrichten wie Wetter in Portugal.";
         } },
         { label: "Nur den größten", detail: () => "halb Netz, halb Seil", run(s3, c2) {
           const l2 = [...s3.player.loans].filter((x2) => x2.type === "annuity" && (x2.kind === "variable" || s3.month >= x2.fixUntil)).sort((a2, b2) => b2.balance - a2.balance)[0];
-          if (l2) Object.assign(l2, { kind: "fix", rate: c2.fix, fixUntil: s3.month + Math.min(120, l2.left) });
+          if (l2) fixLoan(s3, l2, c2.fix);
           return "Greta Aigner nickt. „Das machen die meisten, die es ernst meinen.“";
         } },
         { label: "Variabel bleiben", detail: (s3) => `der Leitzins steht bei ${pct(s3.market.rate, 2)}`, run() {
@@ -26057,9 +26091,9 @@ ${final}`);
       },
       choices: [
         { label: "Vor allen anderen besichtigen", detail: (s3, c2) => `${eur(c2.cost)} für die Akte, zwei Monate Vorsprung`, run(s3, c2) {
-          pay(s3, c2.cost);
           const p2 = P(s3, c2);
-          if (p2.owner !== "private" || s3.listings.some((l2) => l2.propertyId === p2.id)) return "Du bist zu spät. Der dritte Erbe hat einen Schwager.";
+          if (p2.owner !== "private" || taken(s3, p2)) return "Du bist zu spät. Der dritte Erbe hat einen Schwager.";
+          pay(s3, c2.cost);
           p2.inspected = Math.max(1, p2.inspected);
           quietOffer(s3, p2, 0.95, 0.82, "Erbengemeinschaft Lechner");
           return `Das Inserat für ${p2.address} siehst nur du. Verlangt wird weniger als der Schätzwert, und es ist noch Luft.`;
@@ -26342,7 +26376,7 @@ ${final}`);
       },
       text: (s3, c2) => `Nadja Winter hat einen Käufer für ${P(s3, c2).address}: ${eur(c2.price)}, Schätzwert ${eur(seen(s3, P(s3, c2)))}. Er zahlt bar. Nicht wie Leute, die „bar“ sagen. Bar. Der Koffer steht am Gang, und Nadja sieht ihn nicht gern an.`,
       choices: [
-        { label: "Verkaufen und nichts fragen", detail: () => `weit über Wert, später vielleicht Fragen: ${odds(0.55)}`, run(s3, c2) {
+        { label: "Verkaufen und nichts fragen", detail: () => `weit über Wert, später vielleicht Fragen: ${odds(0.55)}`, need: canSell(), run(s3, c2) {
           const r2 = sellProperty(s3, P(s3, c2), c2.price);
           if (!r2.ok) return r2.error;
           if (luck(s3, 0.45)) later(s3, 5, 14, "offer-suitcase-court", { sum: Math.round(c2.price * 0.2 / 1e3) * 1e3 });
@@ -26571,13 +26605,13 @@ ${final}`);
         return { hofstetter: `Ein Brief, mit der Hand geschrieben: ${eur(c2.price)} für ${p2.address}. „Mein Großvater hat dort Karten gespielt.“ Dein Schätzwert: ${v2}.`, krall: `Ein Anruf ohne Begrüßung: ${eur(c2.price)} für ${p2.address}. „Ich brauch die Antwort, bevor der Lift da ist.“ Dein Schätzwert: ${v2}.`, heimbau: `Renate Moser kommt persönlich, mit Thermoskanne: ${eur(c2.price)} für ${p2.address}, damit es leistbar bleibt. Dein Schätzwert: ${v2}.` }[c2.rival];
       },
       choices: [
-        { label: "Verkaufen", detail: () => "ein Kredit wird abgelöst", run(s3, c2) {
+        { label: "Verkaufen", detail: () => "ein Kredit wird abgelöst", need: (s3, c2) => rival(s3, c2.rival) ? canSell()(s3, c2) : "Die Firma gibt es nicht mehr", run(s3, c2) {
           const r2 = sellProperty(s3, P(s3, c2), c2.price, c2.rival);
           if (!r2.ok) return r2.error;
           like(s3, c2.rival, 12);
           return `Verkauft. Gewinn vor Steuer: ${eur(r2.gain)}.`;
         } },
-        { label: "Acht Prozent mehr verlangen", detail: () => odds(0.4), run(s3, c2) {
+        { label: "Acht Prozent mehr verlangen", detail: () => odds(0.4), need: (s3, c2) => rival(s3, c2.rival) ? canSell(1.08)(s3, c2) : "Die Firma gibt es nicht mehr", run(s3, c2) {
           if (luck(s3, 0.4)) {
             const r2 = sellProperty(s3, P(s3, c2), c2.price * 1.08, c2.rival);
             return r2.ok ? `Eine Pause, dann ein Ja. Gewinn vor Steuer: ${eur(r2.gain)}.` : r2.error;
@@ -26771,6 +26805,7 @@ ${final}`);
       weight: 4,
       cooldown: 14,
       minLevel: 3,
+      silence: 1,
       when(s3) {
         const r2 = s3.rivals.find((x2) => !x2.bankrupt && x2.stress > 0.45), p2 = r2 && quietHouse(s3, r2.id, 0.2, 2.6);
         return p2 ? { propertyId: p2.id, foreign: true, rival: r2.id } : null;
@@ -26782,7 +26817,7 @@ ${final}`);
       choices: [
         { label: "Ins Gespräch kommen", detail: () => "stilles Angebot, deutlich unter Wert", run(s3, c2) {
           const p2 = P(s3, c2), r2 = rival(s3, c2.rival);
-          if (p2.owner !== c2.rival || !r2 || s3.listings.some((l2) => l2.propertyId === p2.id)) return "Zu spät. Die Bank war schneller.";
+          if (p2.owner !== c2.rival || !r2 || taken(s3, p2)) return "Zu spät. Die Bank war schneller.";
           quietOffer(s3, p2, 0.86, 0.76, r2.person, "distress");
           like(s3, c2.rival, 5);
           return "Zwei Monate, kein Makler, kein Wort zu niemandem. Der Handschlag dauert etwas zu lang.";
@@ -26851,13 +26886,21 @@ ${final}`);
   init_constants();
   var byId = Object.fromEntries(EVENTS.map((e2) => [e2.id, e2]));
   var text = (x2, state, ctx) => typeof x2 === "function" ? x2(state, ctx) : x2;
-  var stale = (state, ctx) => ctx.propertyId && !ctx.foreign && state.properties[ctx.propertyId]?.owner !== "player";
+  var sold = (state, ctx) => ctx.propertyId && !ctx.foreign && state.properties[ctx.propertyId]?.owner !== "player";
+  var gone = (state, ctx) => ctx.name && state.properties[ctx.propertyId]?.tenant?.name !== ctx.name;
+  var stale = (state, ctx) => sold(state, ctx) || gone(state, ctx);
   function stepEvents(state) {
     const ev = state.events;
     for (const x2 of [...ev.active]) {
       if (!byId[x2.id] || stale(state, x2.ctx)) ev.active = ev.active.filter((y2) => y2 !== x2);
       else if (state.month - x2.month >= 3) {
-        const c2 = [...describeEvent(state, x2).choices].reverse().find((y2) => !y2.blocked);
+        const silence = byId[x2.id].silence, d3 = describeEvent(state, x2);
+        if (silence === "lapse") {
+          ev.active = ev.active.filter((y2) => y2 !== x2);
+          notify(state, "info", `„${d3.title}“: Du hast nicht geantwortet, die Sache hat sich erledigt.`, x2.ctx.propertyId ?? null);
+          continue;
+        }
+        const c2 = [d3.choices[silence], ...[...d3.choices].reverse()].find((y2) => y2 && !y2.blocked);
         const r2 = resolveEvent(state, x2.uid, c2.index);
         notify(state, "info", `Du hast nicht geantwortet, also galt „${c2.label}“. ${r2.text}`, x2.ctx.propertyId ?? null);
       }
@@ -26868,7 +26911,7 @@ ${final}`);
       const e3 = byId[q2.id], ctx2 = !e3 || stale(state, q2.ctx) ? null : e3.when ? e3.when(state, q2.ctx) : q2.ctx;
       if (ctx2) triggerEvent(state, q2.id, ctx2);
     }
-    if (ev.active.length >= 2 || state.month < 2) return;
+    if (ev.active.length >= 2 || state.month - (state.begun ?? 0) < 2) return;
     const owned2 = Object.values(state.properties).filter((p2) => p2.owner === "player").length, diff = DIFFICULTY[state.difficulty].event;
     if (!chance(state, Math.min(0.5, (0.2 + Math.min(owned2, 12) * 0.014) * (0.6 + 0.4 * diff)))) return;
     const list = [];
@@ -26892,7 +26935,10 @@ ${final}`);
   function describeEvent(state, ev) {
     const e2 = byId[ev.id];
     if (!e2) return null;
-    if (stale(state, ev.ctx)) return { uid: ev.uid, id: ev.id, title: text(e2.title, state, ev.ctx), category: e2.category, propertyId: null, text: "Das betrifft ein Haus, das dir nicht mehr gehört. Soll sich jemand anderer darum kümmern.", choices: [{ index: 0, label: "Weiterleiten", detail: "", blocked: null }] };
+    if (stale(state, ev.ctx)) {
+      const away = !sold(state, ev.ctx);
+      return { uid: ev.uid, id: ev.id, title: text(e2.title, state, ev.ctx), category: e2.category, propertyId: away ? ev.ctx.propertyId : null, text: away ? `${ev.ctx.name} ist inzwischen ausgezogen. Damit hat sich die Sache erledigt.` : "Das betrifft ein Haus, das dir nicht mehr gehört. Soll sich jemand anderer darum kümmern.", choices: [{ index: 0, label: away ? "Ablegen" : "Weiterleiten", detail: "", blocked: null }] };
+    }
     return {
       uid: ev.uid,
       id: ev.id,
@@ -26910,8 +26956,9 @@ ${final}`);
       state.events.active = state.events.active.filter((x2) => x2 !== ev);
     };
     if (stale(state, ev.ctx)) {
+      const r2 = sold(state, ev.ctx) ? "Weitergeleitet." : "Abgelegt.";
       done();
-      return { ok: true, text: "Weitergeleitet.", effect: { cash: 0, reputation: 0, credit: 0, worth: 0 } };
+      return { ok: true, text: r2, effect: { cash: 0, reputation: 0, credit: 0, worth: 0 } };
     }
     const c2 = byId[ev.id]?.choices[index];
     if (!c2) return { ok: false, error: "Unbekannte Auswahl." };
@@ -26978,6 +27025,7 @@ ${final}`);
   // src/sim/game.js
   var plan = createCityPlan();
   var SAVE_VERSION = 1;
+  var START_MONTH = 3;
   function newGame({ seed = (Date.now() ^ 1597463007) >>> 0, scenario = "inheritance", difficulty = "normal", companyName = "Neue Hausverwaltung GmbH" } = {}) {
     const sc2 = SCENARIOS[scenario], diff = DIFFICULTY[difficulty];
     const state = {
@@ -26987,7 +27035,8 @@ ${final}`);
       serial: 100,
       scenario,
       difficulty,
-      month: 0,
+      month: START_MONTH,
+      begun: START_MONTH,
       properties: {},
       listings: [],
       auctions: [],
@@ -27030,13 +27079,13 @@ ${final}`);
       Object.assign(p2, { owner: "player", inspected: 2, defects: [], occupied: 0, tenant: null });
       if (scenario === "inheritance") Object.assign(p2, { condition: 36, area: 44, energy: 5 });
       const v2 = Math.round(valueOf(state, p2));
-      p2.purchase = { month: 0, price: v2, costs: 0 };
+      p2.purchase = { month: START_MONTH, price: v2, costs: 0 };
       p2.basis = v2;
       if (sc2.debt) {
         const o2 = loanOffers(state, { propertyId: p2.id, price: v2 }).find((x2) => x2.bankId === "sparverein");
         const amount = Math.round(v2 * sc2.debt);
-        state.player.loans.push({ id: `K${++state.serial}`, bankId: "sparverein", propertyId: p2.id, amount, balance: amount, margin: 0.015, kind: "variable", rate: o2.rateVar, type: "annuity", months: 360, left: 340, start: 0, fixUntil: 0, payment: annuity(amount, o2.rateVar, 340) });
-        if (i2 < 2) Object.assign(p2, { occupied: 1, rent: +(rentCeiling(state, p2) * 0.94).toFixed(2), tenant: { name: i2 ? "Sandra Eder" : "Familie Kern", trait: i2 ? "late" : "quiet", job: "im Haus seit dem Kauf", reliability: i2 ? 0.86 : 0.99, mood: 62, arrears: 0, since: 0, until: 14 + i2 * 11, wear: 1, stay: 1, portrait: 7717 * (i2 + 1) } });
+        state.player.loans.push({ id: `K${++state.serial}`, bankId: "sparverein", propertyId: p2.id, amount, balance: amount, margin: 0.015, kind: "variable", rate: o2.rateVar, type: "annuity", months: 360, left: 340, start: START_MONTH, fixUntil: 0, payment: annuity(amount, o2.rateVar, 340) });
+        if (i2 < 2) Object.assign(p2, { occupied: 1, rent: +(rentCeiling(state, p2) * 0.94).toFixed(2), tenant: { name: i2 ? "Sandra Eder" : "Familie Kern", trait: i2 ? "late" : "quiet", job: "im Haus seit dem Kauf", reliability: i2 ? 0.86 : 0.99, mood: 62, arrears: 0, since: START_MONTH, until: START_MONTH + 14 + i2 * 11, wear: 1, stay: 1, portrait: 7717 * (i2 + 1) } });
       }
     }
     createRivals(state);
@@ -27148,6 +27197,11 @@ ${final}`);
   function teamCost(state, key) {
     const t2 = TEAM[key], raise2 = state.player.team[key]?.raise ?? 0, units = key === "manager" ? playerProperties(state).reduce((a2, p2) => a2 + (p2.type === "plot" ? 0 : p2.units), 0) : 0;
     return Math.round((t2.salary + (t2.perUnit ?? 0) * units) * (1 + raise2) * state.market.cpi);
+  }
+  function severance(state, key) {
+    const months = Math.max(2, 6 - (state.month - state.player.team[key].since));
+    const site2 = key === "builder" && playerProperties(state).find((p2) => p2.construction);
+    return { months, cost: teamCost(state, key) * months, blocked: site2 ? `Betreut gerade deinen Neubau ${site2.address}. Erst nach der Fertigstellung.` : null };
   }
   var NOBODY = { ok: false, error: "Dieses Objekt gibt es nicht." };
   var any = (fn) => (state, { propertyId, ...rest }) => {
@@ -27267,11 +27321,13 @@ ${final}`);
       return { ok: true };
     }),
     topUp: mine((s3, p2, { bankId, amount, rateKind, years }) => borrow(s3, p2, "topup", { bankId, amount, rateKind, years })),
-    buildLoan: mine((s3, p2, { bankId, amount, rateKind, years, cost }) => borrow(s3, p2, "build", { bankId, amount, rateKind, years, price: cost })),
+    buildLoan: mine((s3, p2, { bankId, amount, rateKind, years, cost }) => p2.type === "plot" ? borrow(s3, p2, "build", { bankId, amount, rateKind, years, price: cost }) : { ok: false, error: "Einen Baukredit gibt es nur für Baugrund." }),
     repay(state, { loanId, amount }) {
       const l2 = state.player.loans.find((x2) => x2.id === loanId);
       if (!l2) return { ok: false, error: "Kredit nicht gefunden." };
-      if (!(amount > 0) || state.player.cash < Math.min(amount, l2.balance)) return { ok: false, error: "So viel liegt nicht am Konto." };
+      const due = Math.min(amount, l2.balance);
+      if (!(due > 0) || state.player.cash < due) return { ok: false, error: "So viel liegt nicht am Konto." };
+      if (state.player.cash < due + prepayPenalty(state, l2, due)) return { ok: false, error: "Für die Entschädigung reicht das Konto nicht." };
       const penalty = repayLoan(state, l2, amount);
       return { ok: true, text: penalty ? `Getilgt. Vorfälligkeit: ${eur(penalty)}.` : "Getilgt." };
     },
@@ -27285,9 +27341,11 @@ ${final}`);
     },
     fire(state, { role }) {
       if (!state.player.team[role]) return { ok: false, error: "Arbeitet nicht für dich." };
-      book(state, "team", -teamCost(state, role) * 2);
+      const q2 = severance(state, role);
+      if (q2.blocked) return { ok: false, error: q2.blocked };
+      book(state, "team", -q2.cost);
       delete state.player.team[role];
-      return { ok: true, text: "Trennung mit zwei Monatsgehältern Abfertigung." };
+      return { ok: true, text: `Trennung mit ${q2.months} Monatsgehältern Abfertigung.` };
     },
     lobby(state, { projectId, against = false }) {
       const pr3 = state.market.projects.find((x2) => x2.id === projectId), cost = Math.round(6e4 * state.market.cpi);
@@ -27307,7 +27365,7 @@ ${final}`);
       if (state.player.level < 6) return { ok: false, error: "Ab Stufe 6." };
       if (!r2 || r2.bankrupt) return { ok: false, error: "Diese Firma gibt es nicht mehr." };
       const q2 = sel.takeoverQuote(state, rivalId);
-      if (state.player.cash < q2.price) return { ok: false, error: "Dafür fehlt dir das Geld." };
+      if (state.player.cash < q2.need) return { ok: false, error: "Dafür fehlt dir das Geld." };
       const list = handOver(state, r2, q2);
       addNews(state, [`${state.player.companyName} schluckt ${r2.name}`, `${list.length} Objekte wechseln den Besitzer. ${r2.person} geht in Pension und verspricht, sich herauszuhalten.`, "up"]);
       return { ok: true, text: `${r2.name} gehört dir, samt Schulden.` };
@@ -27319,6 +27377,7 @@ ${final}`);
       return { ok: true };
     }
   };
+  for (const [name, fn] of Object.entries(act)) act[name] = (state, params2 = {}) => state.over ? { ok: false, error: "Das Spiel ist vorbei." } : fn(state, params2);
   var sel = {
     ...property_exports,
     marketIndex,
@@ -27363,6 +27422,7 @@ ${final}`);
     describeEvent,
     currentGoals,
     teamCost,
+    severance,
     listingFor: (state, id2) => state.listings.find((l2) => l2.propertyId === id2 && !l2.closed) ?? null,
     auctionFor: (state, id2) => state.auctions.find((a2) => a2.propertyId === id2 && a2.status !== "done") ?? null,
     dealFor: (state, id2) => state.deals.find((d3) => d3.propertyId === id2) ?? null,
@@ -27376,6 +27436,8 @@ ${final}`);
       const site2 = playerProperties(state).reduce((a2, p2) => a2 + (p2.works ? (p2.works.cost - p2.works.paid) / Math.max(1, p2.works.monthsTotal - p2.works.monthsDone) : 0) + (p2.construction ? (p2.construction.cost - p2.construction.paid) / Math.max(1, p2.construction.monthsTotal - p2.construction.monthsDone) : 0), 0);
       return { rent, costs, service: service2, team, salary: state.player.salary, sites: site2, total: rent - costs - service2 - team + state.player.salary, withSites: rent - costs - service2 - team + state.player.salary - site2 };
     },
+    /** Gespielte Monate (das Spiel beginnt nicht im Jänner). */
+    played: (state, month2 = state.month) => month2 - (state.begun ?? 0),
     ltv: (state) => {
       const a2 = assetValue(state);
       return a2 ? totalDebt(state) / a2 : 0;
@@ -27431,6 +27493,7 @@ ${final}`);
     return attach(s3);
   }
   function attach(state) {
+    state.begun ??= 0;
     state.events.queue ??= [];
     state.player.yearAfa ??= 0;
     state.player.lastActions ??= {};
@@ -28165,16 +28228,16 @@ ${final}`);
   var $ = (name) => document.getElementById(name);
   var capital = (t2) => t2[0].toUpperCase() + t2.slice(1);
   function settleKeys(panels2) {
-    const taken = new Set("wasdqeh123"), list = Object.values(panels2).filter((p2) => p2.key), free = (k2) => /^[a-z]$/.test(k2) && !taken.has(k2);
+    const taken2 = new Set("wasdqeh123"), list = Object.values(panels2).filter((p2) => p2.key), free = (k2) => /^[a-z]$/.test(k2) && !taken2.has(k2);
     const clash = list.filter((p2) => {
       const k2 = p2.key.toLowerCase();
       if (!free(k2)) return true;
-      taken.add(k2);
+      taken2.add(k2);
       return false;
     });
     for (const p2 of clash) {
       p2.key = [...`${p2.short ?? ""}${p2.title}`.toLowerCase()].find(free) ?? null;
-      if (p2.key) taken.add(p2.key);
+      if (p2.key) taken2.add(p2.key);
     }
   }
   var plural = (n3, one2, many) => `${n3} ${n3 === 1 ? one2 : many}`;
@@ -28402,7 +28465,7 @@ ${final}`);
         const d3 = sel2.describeEvent(s3, e2);
         if (d3) list.push(["", "info", `Entscheidung offen: ${d3.title}`, () => openScene("event", { uid: e2.uid }), `Antworte bis ${dateLabel(e2.month + 2)}, sonst wird ohne dich entschieden.`, e2.uid]);
       }
-      if (!s3.month && !app2.speed && !app2.sceneStack.length) list.push(["", "play", "Die Zeit steht. Leertaste startet sie.", () => app2.setSpeed(1)]);
+      if (!sel2.played(s3) && !app2.speed && !app2.sceneStack.length) list.push(["", "play", "Die Zeit steht. Leertaste startet sie.", () => app2.setSpeed(1)]);
       const key = JSON.stringify(list);
       if (key === alertKey) return;
       alertKey = key;
@@ -28635,7 +28698,7 @@ ${final}`);
       newsId = null;
       goalKey = alertKey = "-";
       hoverId = null;
-      lastLook = s3.month ? s3.month : -1;
+      lastLook = sel2.played(s3) ? s3.month : -1;
       figures.forEach((f2) => f2.reset());
       toggleLog(false);
       ui3.classList.remove("bare");
@@ -29097,7 +29160,7 @@ ${final}`);
           } }, key === "saves" ? "Speichern und laden" : PAGES[key][0])),
           h("button", { type: "button", onclick: leave2 }, "Zum Hauptmenü"),
           h("p.small", `Stadtnummer ${s3.seed}`),
-          h("p.small", `${DIFFICULTY[s3.difficulty].name}, ${SCENARIOS[s3.scenario].name}, gespielt: ${monthsLabel(s3.month)}`)
+          h("p.small", `${DIFFICULTY[s3.difficulty].name}, ${SCENARIOS[s3.scenario].name}, gespielt: ${monthsLabel(app2.sel.played(s3))}`)
         );
       };
       root.classList.add("pause");
@@ -29924,7 +29987,7 @@ ${final}`);
         debt ? ["Davon gehört dir", eur(value - debt), { sum: true, tone: value < debt ? "bad" : "" }] : null,
         ["Dein Einsatz", eur(p2.basis), { tip: "Kaufpreis samt Nebenkosten, dazu alles, was du verbaut hast." }],
         plot2 ? null : ["Rendite auf deinen Einsatz", `${pct((rent - costs) * 12 / Math.max(1, p2.basis))} im Jahr`, { tip: "Miete minus laufende Kosten im Jahr, geteilt durch alles, was du hineingesteckt hast." }],
-        p2.purchase ? ["Gekauft", p2.purchase.month || p2.purchase.costs ? dateLabel(p2.purchase.month) : "von Anfang an deins"] : null
+        p2.purchase ? ["Gekauft", sel.played(st2, p2.purchase.month) || p2.purchase.costs ? dateLabel(p2.purchase.month) : "von Anfang an deins"] : null
       ])),
       p2.regulated ? note([h("b", "Altbau-Mietrecht. "), `Mehr als ${rentM2(sel.rentCap(st2, p2))} pro m² darfst du hier nicht verlangen. `, p2.condition < 60 ? `Ab Zustand ${p2.condition < 40 ? 40 : 60} steigt die Obergrenze.` : "Das ist bereits die beste Kategorie."]) : null,
       p2.protected ? note([h("b", "Denkmalschutz. "), "Dämmung, Photovoltaik und Abriss sind nicht erlaubt. Die Fassade kostet um die Hälfte mehr."]) : null
@@ -29975,6 +30038,7 @@ ${final}`);
       h("p.muted", free ? "Freie Einheiten werden laufend vergeben, sobald sich jemand Passender meldet." : "Alles vergeben.")
     );
   }
+  var chanceWord = (x2) => x2 < 0.25 ? "unwahrscheinlich" : x2 < 0.45 ? "möglich" : x2 < 0.65 ? "wahrscheinlich" : "fast sicher";
   function rentControl(app2, p2) {
     const st2 = app2.state, single2 = TYPES[p2.type].single, market3 = sel.marketRent(st2, p2), cap3 = sel.rentCap(st2, p2), out = h("div");
     const show = (level) => {
@@ -29983,7 +30047,7 @@ ${final}`);
         ["Forderung", `${rentM2(ask)} pro m², ${eur(ask * size)} ${single2 ? "im Monat" : "je Einheit"}`],
         ["Gegenüber dem Markt", Math.abs(gap) < 5e-3 ? "wie üblich" : `${pct(Math.abs(gap), 0)} ${gap > 0 ? "darüber" : "darunter"}`],
         single2 ? ["Bewerbungen im Monat", l2.applicants < 0.5 ? "kaum eine" : `rund ${num(Math.max(1, l2.applicants))}`, { tone: l2.applicants < 0.8 ? "bad" : "" }] : ["Eine freie Einheit steht leer", `rund ${monthsLabel(Math.round(l2.months))}`, { tone: l2.months > 7 ? "bad" : "" }],
-        single2 ? null : ["Leerstand auf Dauer", `etwa ${pct(l2.vacancy, 0)}`]
+        single2 ? p2.occupied ? ["Mieter zieht zum Vertragsende aus", chanceWord(l2.leave), { tone: l2.leave > 0.55 ? "bad" : "" }] : null : ["Leerstand auf Dauer", `etwa ${pct(l2.vacancy, 0)}`]
       ]), wish > cap3 * 1.005 ? h("p.k-cap", icon("pLaw"), h("span", `Der Richtwert deckelt auf ${rentM2(cap3)} pro m². Weiter rechts am Regler ändert sich nichts mehr.${cap3 < market3 * 0.95 ? " Dafür ist das Objekt für diesen Preis begehrt." : ""}`)) : "");
     };
     const title = p2.occupied && single2 ? "Miete beim nächsten Vertrag" : "Miete für neue Verträge";
@@ -30416,9 +30480,9 @@ ${final}`);
     painter(body, () => [
       h("p.k-line", hired.length ? `${plural2(hired.length, "Person arbeitet", "Leute arbeiten")} für dich` : "Noch machst du alles selbst", h("span", hired.length ? `${eur(cost)} im Monat` : "")),
       Object.entries(TEAM).sort((a2, b2) => a2[1].level - b2[1].level).map(([role, t2]) => {
-        const on2 = st2.player.team[role], price = sel.teamCost(st2, role), locked = st2.player.level < t2.level;
+        const on2 = st2.player.team[role], price = sel.teamCost(st2, role), locked = st2.player.level < t2.level, off = on2 ? sel.severance(st2, role) : null;
         const fire = async () => {
-          if (await app2.confirm({ title: `Von ${t2.person} trennen?`, text: `Die Abfertigung kostet zwei Monatsgehälter, also ${eur(price * 2)}. Danach sparst du ${eur(price)} im Monat.`, ok: "Trennen", tone: "danger" })) app2.act("fire", { role });
+          if (await app2.confirm({ title: `Von ${t2.person} trennen?`, text: `Die Abfertigung kostet ${off.months} Monatsgehälter, also ${eur(off.cost)}. Danach sparst du ${eur(price)} im Monat.`, ok: "Trennen", tone: "danger" })) app2.act("fire", { role });
         };
         return h(
           `section.l-card.l-hire${on2 ? ".on" : ""}`,
@@ -30427,7 +30491,7 @@ ${final}`);
           h(
             "div.row.between",
             h("span", h("b", eur(price)), h("small", ` im Monat${on2 ? `, seit ${dateLabel(on2.since)}` : locked ? `, ab Stufe ${t2.level} (${LEVELS[t2.level - 1].name})` : ""}`)),
-            on2 ? button("Trennen", fire, { small: true, kind: "quiet" }) : button("Einstellen", () => app2.act("hire", { role }), { small: true, icon: locked ? "lock" : null, reason: locked ? `Ab Stufe ${t2.level} (${LEVELS[t2.level - 1].name}). Du bist auf Stufe ${st2.player.level}.` : null })
+            on2 ? button("Trennen", fire, { small: true, kind: "quiet", reason: off.blocked }) : button("Einstellen", () => app2.act("hire", { role }), { small: true, icon: locked ? "lock" : null, reason: locked ? `Ab Stufe ${t2.level} (${LEVELS[t2.level - 1].name}). Du bist auf Stufe ${st2.player.level}.` : null })
           )
         );
       })
@@ -30548,9 +30612,9 @@ ${final}`);
   }
   function rivalDetail(app2, r2, d3, word, tone2) {
     const st2 = app2.state, q2 = sel.takeoverQuote(st2, r2.id), plans = sel.rivalPlans(st2, st2.rivals.find((x2) => x2.id === r2.id)), list = sel.rivalProperties(st2, r2).map((p2) => ({ p: p2, est: sel.estimate(st2, p2) })).sort((a2, b2) => b2.est.mid - a2.est.mid);
-    const reason = st2.player.level < 6 ? "Konkurrenten übernehmen kannst du ab Stufe 6." : st2.player.cash < q2.price ? `Dafür fehlen dir ${eurShort(q2.price - st2.player.cash)}.` : null;
+    const reason = st2.player.level < 6 ? "Konkurrenten übernehmen kannst du ab Stufe 6." : st2.player.cash < q2.need ? `Dafür fehlen dir ${eurShort(q2.need - st2.player.cash)}.` : null;
     const take = async () => {
-      if (await app2.confirm({ title: `${r2.name} übernehmen?`, text: `Du zahlst ${eur(q2.price)} und bekommst ${plural2(q2.count, "Objekt", "Objekte")} im Wert von ${eurShort(q2.assets)}, ${eurShort(q2.cash)} aus der Kassa und ${eurShort(q2.debt)} Schulden.`, ok: "Firma kaufen" })) app2.act("takeover", { rivalId: r2.id }, { sound: "cash" });
+      if (await app2.confirm({ title: `${r2.name} übernehmen?`, text: `Du zahlst ${eur(q2.price)} und bekommst ${plural2(q2.count, "Objekt", "Objekte")} im Wert von ${eurShort(q2.assets)}, ${q2.cash < 0 ? `ein Minus von ${eurShort(-q2.cash)}, das du sofort ausgleichst,` : `${eurShort(q2.cash)} aus der Kassa`} und ${eurShort(q2.debt)} Schulden.`, ok: "Firma kaufen" })) app2.act("takeover", { rivalId: r2.id }, { sound: "cash" });
     };
     return h(
       "div.l-open",
@@ -30695,7 +30759,7 @@ ${final}`);
   function head(title, p2, onclose, extra) {
     return h("header.deal-head", h("div.grow", h("h2", title), h("div.deal-head-line", p2 ? sign(p2.address, true) : null, extra ?? (p2 ? h("span.muted", facts2(p2)) : null))), onclose ? iconButton("close", "Schließen", onclose) : null);
   }
-  function gone(root, close, title, text3) {
+  function gone2(root, close, title, text3) {
     root.classList.add("deal", "deal-gone");
     root.append(head(title, null, null), h("p", text3), h("footer", button("Zurück zur Stadt", () => close(null))));
   }
@@ -30910,7 +30974,7 @@ ${final}`);
     width: 1160,
     render(root, app2, { listingId }, close) {
       const { state, sel: sel2 } = app2, listing = state.listings.find((l2) => l2.id === listingId);
-      if (!listing || listing.closed && !listing.talk) return gone(root, close, "Inserat nicht mehr da", "Dieses Objekt ist inzwischen verkauft oder vom Markt genommen.");
+      if (!listing || listing.closed && !listing.talk) return gone2(root, close, "Inserat nicht mehr da", "Dieses Objekt ist inzwischen verkauft oder vom Markt genommen.");
       const p2 = state.properties[listing.propertyId], source = listing.private ? "direct" : "listing", motive = MOTIVES[listing.motive];
       const talk = app2.act("openTalk", { listingId }, { silent: true }).talk, est = sel2.estimate(state, p2), step2 = niceStep(listing.firstAsk);
       const note2 = (i2) => notes.get(`${state.seed}:${listingId}:${i2}`);
@@ -31091,7 +31155,7 @@ ${final}`);
     width: 1160,
     render(root, app2, { dealId }, close) {
       const { state, sel: sel2 } = app2, deal = state.deals.find((d3) => d3.id === dealId);
-      if (!deal) return gone(root, close, "Dieser Kauf ist nicht mehr offen", "Die Frist ist abgelaufen oder der Kauf wurde schon abgeschlossen.");
+      if (!deal) return gone2(root, close, "Dieser Kauf ist nicht mehr offen", "Die Frist ist abgelaufen oder der Kauf wurde schon abgeschlossen.");
       const p2 = state.properties[deal.propertyId], base2 = sel2.dealQuote(state, deal), offers = base2.offers;
       const choice = firstChoice(offers);
       root.classList.add("deal", "deal-finance");
@@ -31365,9 +31429,9 @@ ${final}`);
     },
     render(root, app2, { auctionId }, close) {
       const { state, sel: sel2 } = app2, a2 = state.auctions.find((x2) => x2.id === auctionId);
-      if (!a2) return gone(root, close, "Dieser Termin ist vorbei", "Das Gericht hat die Versteigerung schon abgeschlossen.");
+      if (!a2) return gone2(root, close, "Dieser Termin ist vorbei", "Das Gericht hat die Versteigerung schon abgeschlossen.");
       if (a2.status === "announced") return waiting(root, app2, a2, close);
-      if (a2.status === "done") return gone(root, close, "Der Hammer ist gefallen", a2.result?.winner ? `${a2.result.winner === "player" ? "Du hast" : `${a2.result.winner} hat`} den Zuschlag bei ${eur(a2.result.price)} bekommen.` : "Es gab kein Gebot.");
+      if (a2.status === "done") return gone2(root, close, "Der Hammer ist gefallen", a2.result?.winner ? `${a2.result.winner === "player" ? "Du hast" : `${a2.result.winner} hat`} den Zuschlag bei ${eur(a2.result.price)} bekommen.` : "Es gab kein Gebot.");
       const p2 = state.properties[a2.propertyId], est = sel2.estimate(state, p2), costRate = buyingCostRate(state, "auction");
       const max = () => sel2.auctionMaxBid(state, a2), court = createCourt(), live = () => a2.live;
       let timer = 0, alive = true, quitting = false, limit = Math.max(a2.minBid, Math.min(max(), snap(est.mid / (1 + costRate), 1e3)));
@@ -31640,8 +31704,8 @@ ${final}`);
     width: 1160,
     render(root, app2, { propertyId, kind: wanted }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone(root, close, "Nicht dein Haus", "Sanieren kannst du nur, was dir gehört.");
-      if (p2.works || p2.construction) return gone(root, close, "Hier wird schon gebaut", `${(p2.works ?? p2.construction).name} läuft noch ${monthsLabel(Math.max(1, (p2.works ?? p2.construction).monthsTotal - (p2.works ?? p2.construction).monthsDone))}. Danach kannst du weiterplanen.`);
+      if (p2?.owner !== "player") return gone2(root, close, "Nicht dein Haus", "Sanieren kannst du nur, was dir gehört.");
+      if (p2.works || p2.construction) return gone2(root, close, "Hier wird schon gebaut", `${(p2.works ?? p2.construction).name} läuft noch ${monthsLabel(Math.max(1, (p2.works ?? p2.construction).monthsTotal - (p2.works ?? p2.construction).monthsDone))}. Danach kannst du weiterplanen.`);
       root.classList.add("deal", "deal-works");
       const seen3 = { ...p2, defects: p2.defects.filter((d3) => d3.known) }, single2 = TYPES[p2.type].single;
       const quote2 = (k2) => {
@@ -31730,8 +31794,8 @@ ${final}`);
     width: 1160,
     render(root, app2, { propertyId }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone(root, close, "Nicht dein Grund", "Bauen kannst du nur auf Grund, der dir gehört.");
-      if (p2.type !== "plot" || p2.construction) return gone(root, close, "Hier ist kein Platz", p2.construction ? "Auf diesem Grund wird schon gebaut." : "Hier steht schon ein Haus. Erst nach einem Abriss kannst du neu bauen.");
+      if (p2?.owner !== "player") return gone2(root, close, "Nicht dein Grund", "Bauen kannst du nur auf Grund, der dir gehört.");
+      if (p2.type !== "plot" || p2.construction) return gone2(root, close, "Hier ist kein Platz", p2.construction ? "Auf diesem Grund wird schon gebaut." : "Hier steht schon ein Haus. Erst nach einem Abriss kannst du neu bauen.");
       root.classList.add("deal", "deal-build");
       const all = Object.keys(BUILDINGS), quote2 = (k2, f2) => sel2.buildQuote(state, p2, k2, f2);
       let key = all.filter((k2) => !quote2(k2).blocked.length).sort((a2, b2) => margin(quote2(b2)) - margin(quote2(a2)))[0] ?? "housing", floors = quote2(key).floors, picker = null, q2 = quote2(key, floors), end = 0;
@@ -31874,7 +31938,7 @@ ${final}`);
   init_constants();
   init_rng();
   var marketValue = (app2, p2) => app2.sel.valueOf(app2.state, p2, { known: false });
-  var chanceWord = (c2) => c2 > 0.6 ? ["sehr gut", "good"] : c2 > 0.4 ? ["gut", "good"] : c2 > 0.22 ? ["mittel", null] : c2 > 0.09 ? ["gering", "bad"] : ["fast keine", "bad"];
+  var chanceWord2 = (c2) => c2 > 0.6 ? ["sehr gut", "good"] : c2 > 0.4 ? ["gut", "good"] : c2 > 0.22 ? ["mittel", null] : c2 > 0.09 ? ["gering", "bad"] : ["fast keine", "bad"];
   var waitWord = (c2) => {
     const n3 = 1 / c2;
     return n3 < 1.6 ? "meist im ersten Monat" : n3 < 2.6 ? "in etwa zwei Monaten" : n3 < 12 ? `in etwa ${Math.round(n3)} Monaten` : "in über einem Jahr, wenn überhaupt";
@@ -31883,8 +31947,8 @@ ${final}`);
     width: 1060,
     render(root, app2, { propertyId }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone(root, close, "Nicht mehr dein Objekt", "Dieses Objekt gehört dir nicht oder nicht mehr.");
-      if (p2.works || p2.construction) return gone(root, close, "Erst fertig bauen", "Während der Bauarbeiten kauft das niemand. Sobald die Handwerker weg sind, kannst du verkaufen.");
+      if (p2?.owner !== "player") return gone2(root, close, "Nicht mehr dein Objekt", "Dieses Objekt gehört dir nicht oder nicht mehr.");
+      if (p2.works || p2.construction) return gone2(root, close, "Erst fertig bauen", "Während der Bauarbeiten kauft das niemand. Sobald die Handwerker weg sind, kannst du verkaufen.");
       root.classList.add("deal", "deal-sell");
       const value = marketValue(app2, p2), step2 = niceStep(value), lo2 = snap(value * 0.8, step2), hi3 = snap(value * 1.35, step2), quick = sel2.quickSalePrice(state, p2), q0 = sel2.saleQuote(state, p2, quick);
       let ask = p2.sale?.ask ?? snap(value * 1.03, step2);
@@ -31901,7 +31965,7 @@ ${final}`);
       const debtGap = (q2) => state.player.cash + q2.payout < 0 ? "Der Erlös deckt den Kredit nicht. Zahl zuerst einen Teil zurück." : null;
       const taxOf = (q2) => (q2.taxGain ?? q2.gain) * TAX_RATE, taxLine = (q2) => taxOf(q2) > 0 ? ["Steuer auf den Gewinn", `bis zu ${eur(taxOf(q2))}`, { tip: `${TERMS.tax} Fällig mit dem Jahresabschluss im Jänner.` }] : ["Steuer", taxOf(q2) < 0 ? "Verlust senkt sie" : "keine", { tip: TERMS.tax }];
       function draw() {
-        const q2 = sel2.saleQuote(state, p2, ask), c2 = sel2.saleChance(state, p2, ask, value), [word, tone2] = chanceWord(c2);
+        const q2 = sel2.saleQuote(state, p2, ask), c2 = sel2.saleChance(state, p2, ask, value), [word, tone2] = chanceWord2(c2);
         redraw(
           feel,
           figure("Aussicht auf Käufer", word, `Erstes Angebot ${waitWord(c2)}`, { tone: tone2, tip: "Hängt vom Preis, von der Nachfrage im Bezirk und von der Marktlage ab. Ein eigener Hausmakler hilft." }),
@@ -31997,7 +32061,7 @@ ${final}`);
     width: 980,
     render(root, app2, { propertyId, mode }, close) {
       const { state, sel: sel2 } = app2, p2 = state.properties[propertyId];
-      if (p2?.owner !== "player") return gone(root, close, "Nicht dein Objekt", "Kredite gibt es nur auf Objekte, die dir gehören.");
+      if (p2?.owner !== "player") return gone2(root, close, "Nicht dein Objekt", "Kredite gibt es nur auf Objekte, die dir gehören.");
       root.classList.add("deal", "deal-loans");
       if (mode) tab2 = mode;
       if (tab2 === "repay" && !sel2.loanOf(state, p2.id).length) tab2 = "topup";
@@ -32408,7 +32472,7 @@ ${final}`);
     };
     function update() {
       if (ended || app2.state !== state) return;
-      if (state.month > LAST_MONTH || state.over) {
+      if (sel.played(state) > LAST_MONTH || state.over) {
         stop();
         return;
       }
@@ -32818,7 +32882,7 @@ ${final}`);
       root.append(
         picture("house", "empty"),
         heading("Konkurs"),
-        h("p.story-text", `Im ${end}, nach ${span(over.month)}, ist Schluss für ${state.player.companyName}. Drei Monate über dem Kontorahmen, und auch die Notverkäufe der Bank haben nicht gereicht.`),
+        h("p.story-text", `Im ${end}, nach ${span(sel.played(state, over.month))}, ist Schluss für ${state.player.companyName}. Drei Monate über dem Kontorahmen, und auch die Notverkäufe der Bank haben nicht gereicht.`),
         h("div.body", h(
           "div.story-over-cols",
           h("section", h("h3", "Woran es lag"), h("dl.story-causes", causes(state).map(([a2, b2]) => [h("dt", a2), h("dd", b2)]))),
@@ -32842,7 +32906,7 @@ ${final}`);
     width: 940,
     dismissable: false,
     render(root, app2, _2, close) {
-      const { state } = app2, st2 = state.player.stats, own2 = sel.playerProperties(state), month2 = state.flags.won ?? state.month, homes = own2.filter((p2) => p2.type !== "plot").reduce((a2, p2) => a2 + p2.occupied, 0), rank = sel.ranking(state).findIndex((r2) => r2.id === "player") + 1;
+      const { state } = app2, st2 = state.player.stats, own2 = sel.playerProperties(state), month2 = state.flags.won ?? state.month, played = sel.played(state, month2), homes = own2.filter((p2) => p2.type !== "plot").reduce((a2, p2) => a2 + p2.occupied, 0), rank = sel.ranking(state).findIndex((r2) => r2.id === "player") + 1;
       const start = SCENARIOS[state.scenario], facts3 = [[plural3(own2.length, "Objekt", "Objekte"), own2.length === 1 ? "gehört dir heute" : "gehören dir heute"], [plural3(homes, "Mietpartei", "Mietparteien"), homes === 1 ? "zahlt an dich" : "zahlen an dich"], [plural3(st2.bought, "Kauf", "Käufe"), st2.auctions ? `davon ${st2.auctions} ersteigert` : "alle selbst ausverhandelt"], [plural3(st2.sold, "Verkauf", "Verkäufe"), st2.bestFlip > 0 ? `bester Gewinn ${eurShort(st2.bestFlip)}` : "du behältst gern"], [plural3(st2.works, "Sanierung", "Sanierungen"), `${plural3(st2.built, "Neubau", "Neubauten")} fertiggestellt`], [`Platz ${rank}`, rank === 1 ? "vor der gesamten Konkurrenz" : "in der Rangliste der Stadt"]];
       root.classList.add("story", "story-win");
       app2.audio.play("win");
@@ -32851,7 +32915,7 @@ ${final}`);
         heading("Eintrag ins Goldene Buch"),
         h(
           "div.body",
-          h("blockquote.story-entry", h("p", `Am heutigen Tag, im ${dateLabel(month2)}, trägt sich ${state.player.companyName} in das Goldene Buch der Stadt Marienbruck ein.`), h("p", `Begonnen hat es im Jänner ${yearOf(0)} mit ${eur(Math.round(start.cash * DIFFICULTY[state.difficulty].cash))} am Konto${start.starter === 1 ? " und Omas Garçonnière" : start.starter ? " und drei Wohnungen auf Pump" : ""}. ${month2 < 12 ? "Kein Jahr" : month2 < 24 ? "Ein Jahr" : `${Math.floor(month2 / 12)} Jahre`} später sind es ${eur(sel.netWorth(state))}.`)),
+          h("blockquote.story-entry", h("p", `Am heutigen Tag, im ${dateLabel(month2)}, trägt sich ${state.player.companyName} in das Goldene Buch der Stadt Marienbruck ein.`), h("p", `Begonnen hat es im ${dateLabel(state.begun)} mit ${eur(Math.round(start.cash * DIFFICULTY[state.difficulty].cash))} am Konto${start.starter === 1 ? " und Omas Garçonnière" : start.starter ? " und drei Wohnungen auf Pump" : ""}. ${played < 12 ? "Kein Jahr" : played < 24 ? "Ein Jahr" : `${Math.floor(played / 12)} Jahre`} später sind es ${eur(sel.netWorth(state))}.`)),
           h("dl.story-facts", facts3.map(([a2, b2]) => h("div", h("dt", b2), h("dd", a2))))
         ),
         h("footer", button("Zum Hauptmenü", () => {
@@ -32941,7 +33005,7 @@ ${final}`);
       });
     }
   };
-  var untouched = (s3) => s3.month === 0 && !s3.player.stats.bought && !s3.player.stats.works && !s3.player.stats.leases && !sel.playerProperties(s3).some((p2) => p2.works || p2.advertised);
+  var untouched = (s3) => !sel.played(s3) && !s3.player.stats.bought && !s3.player.stats.works && !s3.player.stats.leases && !sel.playerProperties(s3).some((p2) => p2.works || p2.advertised);
   function registerStoryScenes(app2) {
     for (const [name, def] of Object.entries({ event, applicants, levelup, year, intro, gameover, victory })) registerScene(name, def);
     let stop = null;

@@ -12,6 +12,8 @@
  *   choices: [{ label, detail?(state, ctx) → string, need?(state, ctx) → string|null (Hinderungsgrund), run(state, ctx) → Ergebnistext }]
  * }
  * Mindestens eine Auswahl hat nie einen Hinderungsgrund. Bleibt ein Ereignis drei Monate liegen, gilt die letzte freie Auswahl.
+ * silence?: stattdessen diese Auswahl (Index) oder 'lapse', wenn sich die Sache ohne Antwort einfach erledigt.
+ * ctx.name: Mieter, um den es geht. Zieht er vorher aus, ist das Ereignis gegenstandslos.
  * ctx.propertyId: Haus, um das es geht (gehört dem Spieler, außer ctx.foreign ist gesetzt); ctx.rival: Konkurrent im Bild.
  * Die Kennung (id) bestimmt über Stichwörter das Bild in ui/illustrations.js.
  */
@@ -24,14 +26,18 @@ import { notify } from './news.js';
 const byId = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
 const text = (x, state, ctx) => (typeof x === 'function' ? x(state, ctx) : x);
 /** Gehört das Haus, um das es geht, noch dem Spieler? (ctx.foreign: es ging nie um ein eigenes) */
-const stale = (state, ctx) => ctx.propertyId && !ctx.foreign && state.properties[ctx.propertyId]?.owner !== 'player';
+const sold = (state, ctx) => ctx.propertyId && !ctx.foreign && state.properties[ctx.propertyId]?.owner !== 'player';
+const gone = (state, ctx) => ctx.name && state.properties[ctx.propertyId]?.tenant?.name !== ctx.name;
+const stale = (state, ctx) => sold(state, ctx) || gone(state, ctx);
 
 export function stepEvents(state) {
   const ev = state.events;
   for (const x of [...ev.active]) {
     if (!byId[x.id] || stale(state, x.ctx)) ev.active = ev.active.filter((y) => y !== x);
     else if (state.month - x.month >= 3) {
-      const c = [...describeEvent(state, x).choices].reverse().find((y) => !y.blocked);
+      const silence = byId[x.id].silence, d = describeEvent(state, x);
+      if (silence === 'lapse') { ev.active = ev.active.filter((y) => y !== x); notify(state, 'info', `„${d.title}“: Du hast nicht geantwortet, die Sache hat sich erledigt.`, x.ctx.propertyId ?? null); continue; }
+      const c = [d.choices[silence], ...[...d.choices].reverse()].find((y) => y && !y.blocked);
       const r = resolveEvent(state, x.uid, c.index);
       notify(state, 'info', `Du hast nicht geantwortet, also galt „${c.label}“. ${r.text}`, x.ctx.propertyId ?? null);
     }
@@ -43,7 +49,7 @@ export function stepEvents(state) {
     const e = byId[q.id], ctx = !e || stale(state, q.ctx) ? null : e.when ? e.when(state, q.ctx) : q.ctx;
     if (ctx) triggerEvent(state, q.id, ctx);
   }
-  if (ev.active.length >= 2 || state.month < 2) return;
+  if (ev.active.length >= 2 || state.month - (state.begun ?? 0) < 2) return;
   const owned = Object.values(state.properties).filter((p) => p.owner === 'player').length, diff = DIFFICULTY[state.difficulty].event;
   if (!chance(state, Math.min(0.5, (0.2 + Math.min(owned, 12) * 0.014) * (0.6 + 0.4 * diff)))) return;
   const list = [];
@@ -71,7 +77,10 @@ export function triggerEvent(state, id, ctx = {}) {
 export function describeEvent(state, ev) {
   const e = byId[ev.id];
   if (!e) return null;
-  if (stale(state, ev.ctx)) return { uid: ev.uid, id: ev.id, title: text(e.title, state, ev.ctx), category: e.category, propertyId: null, text: 'Das betrifft ein Haus, das dir nicht mehr gehört. Soll sich jemand anderer darum kümmern.', choices: [{ index: 0, label: 'Weiterleiten', detail: '', blocked: null }] };
+  if (stale(state, ev.ctx)) {
+    const away = !sold(state, ev.ctx);
+    return { uid: ev.uid, id: ev.id, title: text(e.title, state, ev.ctx), category: e.category, propertyId: away ? ev.ctx.propertyId : null, text: away ? `${ev.ctx.name} ist inzwischen ausgezogen. Damit hat sich die Sache erledigt.` : 'Das betrifft ein Haus, das dir nicht mehr gehört. Soll sich jemand anderer darum kümmern.', choices: [{ index: 0, label: away ? 'Ablegen' : 'Weiterleiten', detail: '', blocked: null }] };
+  }
   return {
     uid: ev.uid, id: ev.id, title: text(e.title, state, ev.ctx), category: e.category, propertyId: ev.ctx.propertyId ?? null, text: e.text(state, ev.ctx),
     choices: e.choices.map((c, index) => ({ index, label: text(c.label, state, ev.ctx), detail: c.detail ? c.detail(state, ev.ctx) : '', blocked: c.need?.(state, ev.ctx) || null })),
@@ -83,7 +92,7 @@ export function resolveEvent(state, uid, index) {
   const ev = state.events.active.find((x) => x.uid === uid);
   if (!ev) return { ok: false, error: 'Dieses Ereignis ist schon erledigt.' };
   const done = () => { state.events.active = state.events.active.filter((x) => x !== ev); };
-  if (stale(state, ev.ctx)) { done(); return { ok: true, text: 'Weitergeleitet.', effect: { cash: 0, reputation: 0, credit: 0, worth: 0 } }; }
+  if (stale(state, ev.ctx)) { const r = sold(state, ev.ctx) ? 'Weitergeleitet.' : 'Abgelegt.'; done(); return { ok: true, text: r, effect: { cash: 0, reputation: 0, credit: 0, worth: 0 } }; }
   const c = byId[ev.id]?.choices[index];
   if (!c) return { ok: false, error: 'Unbekannte Auswahl.' };
   const blocked = c.need?.(state, ev.ctx);

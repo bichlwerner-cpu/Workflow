@@ -1,7 +1,7 @@
 /** Bauen: Sanierung, Mängelbehebung, Dachausbau, Neubau, Abriss. */
 import { WORKS, CONTRACTORS, BUILDINGS, ZONING, DEFECTS, TYPES, START_YEAR } from './constants.js';
 import { chance, range, clamp, pick } from './rng.js';
-import { totalArea, valueOf, potentialRent, rentCeiling, buildableArea, fitOut, monthlyCosts } from './property.js';
+import { totalArea, valueOf, potentialRent, rentCeiling, buildableArea, fitOut, monthlyCosts, razeCost } from './property.js';
 import { book, debtOn } from './bank.js';
 import { notify, addNews } from './news.js';
 import { eur, monthsLabel } from './format.js';
@@ -104,7 +104,7 @@ export function stepWorks(state) {
 
 export function buildQuote(state, p, key, floors) {
   const b = BUILDINGS[key], maxFloors = Math.min(b.floors[1], ZONING[p.district]);
-  floors = clamp(Math.round(floors ?? maxFloors), Math.min(b.floors[0], maxFloors), Math.max(b.floors[0], maxFloors));
+  floors = clamp(Math.round(Number.isFinite(+(floors ?? NaN)) ? +floors : maxFloors), Math.min(b.floors[0], maxFloors), Math.max(b.floors[0], maxFloors));
   const area = Math.round(buildableArea(p, floors) * (key === 'tower' ? 0.86 : 1));
   const cost = Math.round(area * b.cost * fitOut(state, p.district) * state.market.buildCost * (state.player.team.builder ? 0.9 : 1) * (1 + Math.max(0, floors - 8) * 0.012));
   const blocked = [];
@@ -151,6 +151,7 @@ function stepConstruction(state, p, done) {
   if (++c.monthsDone >= c.monthsTotal) {
     Object.assign(p, finished(p, c.key, c.floors, c.area, state));
     if (player) {
+      for (const l of state.player.loans) if (l.propertyId === p.id) delete l.purpose; // Zweck erfüllt
       state.player.stats.built++;
       done.push({ propertyId: p.id, kind: 'construction' });
       notify(state, 'good', `Neubau fertig: ${p.address}`, p.id);
@@ -171,7 +172,7 @@ export function demolishQuote(state, p) {
   if (p.sale) blocked.push('Objekt steht zum Verkauf');
   const plotValue = valueOf(state, { ...p, type: 'plot', construction: null });
   if (debtOn(state, p.id) > plotValue * 0.85) blocked.push('Die Bank gibt ihre Sicherheit nicht frei: zu viel Kredit auf dem Haus');
-  return { cost: Math.round(p.area * 78 * state.market.buildCost), blocked, plotValue };
+  return { cost: razeCost(state, p), blocked, plotValue };
 }
 export function demolish(state, p) {
   const q = demolishQuote(state, p);

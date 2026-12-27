@@ -154,8 +154,11 @@ export function valueOf(state, p, { known = true } = {}) {
   if (p.type === 'office' || p.type === 'hotel' || p.type === 'hall') v *= 0.7 + 0.3 * state.market.commercial;
   if (p.style === 'tower') v *= 1.12; // Aussicht zahlt sich aus
   const defects = p.defects.filter((x) => known || x.known).reduce((a, x) => a + x.cost, 0) * 1.15 * state.market.buildCost;
-  return Math.max(v * 0.3, v - defects);
+  v = Math.max(v * 0.3, v - defects);
+  // Eine alte Halle ist mindestens so viel wert wie ihr Grund nach dem Abriss
+  return p.type === 'hall' && !p.protected ? Math.max(v, plotValue(state, p) * 0.92 - razeCost(state, p)) : v;
 }
+export const razeCost = (state, p) => Math.round(p.area * 78 * state.market.buildCost);
 
 /** Was der Spieler über den Wert weiß: Spanne je nach Besichtigungsstand. Unentdeckte Mängel sind nie eingerechnet. */
 export function estimate(state, p) {

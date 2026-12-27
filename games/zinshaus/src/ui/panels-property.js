@@ -180,7 +180,7 @@ function overview(app, p) {
       ['Wert heute', eur(value)], debt ? ['Kredit offen', `−${eur(debt)}`] : null, debt ? ['Davon gehört dir', eur(value - debt), { sum: true, tone: value < debt ? 'bad' : '' }] : null,
       ['Dein Einsatz', eur(p.basis), { tip: 'Kaufpreis samt Nebenkosten, dazu alles, was du verbaut hast.' }],
       plot ? null : ['Rendite auf deinen Einsatz', `${pct(((rent - costs) * 12) / Math.max(1, p.basis))} im Jahr`, { tip: 'Miete minus laufende Kosten im Jahr, geteilt durch alles, was du hineingesteckt hast.' }],
-      p.purchase ? ['Gekauft', p.purchase.month || p.purchase.costs ? dateLabel(p.purchase.month) : 'von Anfang an deins'] : null,
+      p.purchase ? ['Gekauft', sel.played(st, p.purchase.month) || p.purchase.costs ? dateLabel(p.purchase.month) : 'von Anfang an deins'] : null,
     ])),
     p.regulated ? note([h('b', 'Altbau-Mietrecht. '), `Mehr als ${rentM2(sel.rentCap(st, p))} pro m² darfst du hier nicht verlangen. `, p.condition < 60 ? `Ab Zustand ${p.condition < 40 ? 40 : 60} steigt die Obergrenze.` : 'Das ist bereits die beste Kategorie.']) : null,
     p.protected ? note([h('b', 'Denkmalschutz. '), 'Dämmung, Photovoltaik und Abriss sind nicht erlaubt. Die Fassade kostet um die Hälfte mehr.']) : null,
@@ -227,6 +227,7 @@ function occupancy(app, p) {
     h('p.muted', free ? 'Freie Einheiten werden laufend vergeben, sobald sich jemand Passender meldet.' : 'Alles vergeben.'));
 }
 
+const chanceWord = (x) => (x < 0.25 ? 'unwahrscheinlich' : x < 0.45 ? 'möglich' : x < 0.65 ? 'wahrscheinlich' : 'fast sicher');
 /** Mietniveau mit Folgen, die sich beim Ziehen sofort ändern. */
 function rentControl(app, p) {
   const st = app.state, single = TYPES[p.type].single, market = sel.marketRent(st, p), cap = sel.rentCap(st, p), out = h('div');
@@ -236,7 +237,7 @@ function rentControl(app, p) {
       ['Forderung', `${rentM2(ask)} pro m², ${eur(ask * size)} ${single ? 'im Monat' : 'je Einheit'}`],
       ['Gegenüber dem Markt', Math.abs(gap) < 0.005 ? 'wie üblich' : `${pct(Math.abs(gap), 0)} ${gap > 0 ? 'darüber' : 'darunter'}`],
       single ? ['Bewerbungen im Monat', l.applicants < 0.5 ? 'kaum eine' : `rund ${num(Math.max(1, l.applicants))}`, { tone: l.applicants < 0.8 ? 'bad' : '' }] : ['Eine freie Einheit steht leer', `rund ${monthsLabel(Math.round(l.months))}`, { tone: l.months > 7 ? 'bad' : '' }],
-      single ? null : ['Leerstand auf Dauer', `etwa ${pct(l.vacancy, 0)}`],
+      single ? (p.occupied ? ['Mieter zieht zum Vertragsende aus', chanceWord(l.leave), { tone: l.leave > 0.55 ? 'bad' : '' }] : null) : ['Leerstand auf Dauer', `etwa ${pct(l.vacancy, 0)}`],
     ]), wish > cap * 1.005 ? h('p.k-cap', icon('pLaw'), h('span', `Der Richtwert deckelt auf ${rentM2(cap)} pro m². Weiter rechts am Regler ändert sich nichts mehr.${cap < market * 0.95 ? ' Dafür ist das Objekt für diesen Preis begehrt.' : ''}`)) : '');
   };
   const title = p.occupied && single ? 'Miete beim nächsten Vertrag' : 'Miete für neue Verträge';

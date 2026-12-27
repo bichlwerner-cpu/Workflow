@@ -83,10 +83,12 @@ const applicantMean = (state, p) => pull(state, p) * 4.6 * (0.45 + p.condition /
 const fillRate = (state, p) => clamp(pull(state, p) * (0.35 + p.condition / 105) * (state.player.team.manager ? 1.2 : 1) * (p.works?.kind === 'full' ? 0 : p.works ? 0.6 : 1), 0, 0.9);
 /** Chance je vermieteter Einheit und Monat, dass jemand auszieht. */
 const churnRate = (state, p) => (0.011 + Math.max(0, 50 - p.mood) * 0.0011) * (isCommercial(p) ? 1.6 - 0.6 * state.market.commercial : 1);
+/** Chance, dass ein Einzelmieter am Vertragsende geht. Wer deutlich mehr als üblich zahlen soll, schaut sich um. */
+const leaveChance = (state, p) => (p.mood < 40 ? 0.7 : clamp(0.22 / (p.tenant?.stay ?? 1) + Math.max(0, overMarket(state, p)) * 2.5, 0, 0.9));
 /** Vorschau für die Oberfläche beim gewählten Mietniveau. */
 export function letting(state, p, level = p.rentLevel) {
   const q = { ...p, rentLevel: level }, fill = fillRate(state, q), churn = churnRate(state, q);
-  return { over: overMarket(state, q), applicants: Math.min(4, applicantMean(state, q)), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
+  return { over: overMarket(state, q), applicants: Math.min(4, applicantMean(state, q)), leave: leaveChance(state, q), months: 1 / Math.max(0.02, fill), vacancy: churn / (churn + fill) };
 }
 
 const applicantCount = (state, p) => clamp(Math.floor(applicantMean(state, p) + rand(state)), 0, 4);
@@ -159,7 +161,7 @@ function stepSingle(state, p, commercial) {
     t.mood = p.mood;
     const leave = (p.mood < 25 ? 0.09 : p.mood < 40 ? 0.03 : 0.006) / (t.stay ?? 1) * (commercial ? 2 - state.market.commercial : 1);
     if (state.month >= t.until) {
-      if (p.dontRenew || chance(state, p.mood < 40 ? 0.7 : 0.22 / (t.stay ?? 1))) moveOut(state, p, p.dontRenew ? 'Der Vertrag läuft aus' : `${t.name} verlängert nicht`);
+      if (p.dontRenew || chance(state, leaveChance(state, p))) moveOut(state, p, p.dontRenew ? 'Der Vertrag läuft aus' : `${t.name} verlängert nicht`);
       else { t.until = state.month + 36 + int(state, 0, 2) * 12; const now = askingRent(state, p); if (now > p.rent) p.rent = +(p.rent + (now - p.rent) * 0.7).toFixed(2); notify(state, 'info', `${t.name} verlängert, neue Miete € ${p.rent.toFixed(2).replace('.', ',')} pro m².`, p.id); }
     } else if (chance(state, leave)) moveOut(state, p, `${t.name} zieht aus`);
   } else if (!p.works && !p.sale) {

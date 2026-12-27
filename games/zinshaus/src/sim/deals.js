@@ -128,6 +128,7 @@ export function approachOwner(state, p) {
   const pl = state.player;
   if (pl.level < 2) return { ok: false, error: 'Eigentümer direkt anfragen geht ab Stufe 2.' };
   if (p.owner === 'player') return { ok: false, error: 'Gehört dir schon.' };
+  if (state.deals.some((d) => d.propertyId === p.id)) return { ok: false, error: 'Hier hast du schon einen Kauf offen.' };
   if (state.listings.some((l) => l.propertyId === p.id)) return { ok: false, error: 'Dieses Objekt ist bereits inseriert.' };
   if (state.auctions.some((a) => a.propertyId === p.id && a.status !== 'done')) return { ok: false, error: 'Das Objekt kommt demnächst unter den Hammer. Der Eigentümer darf nicht mehr verkaufen.' };
   if (p.works || p.construction) return { ok: false, error: 'Hier wird gerade gebaut. Frag nach der Fertigstellung.' };
@@ -181,6 +182,9 @@ export function closeDeal(state, dealId, financing) {
   p.tenant = TYPES[p.type].single && p.occupied ? sittingTenant(state, p) : null;
   state.deals = state.deals.filter((d) => d !== deal);
   state.listings = state.listings.filter((l) => l.propertyId !== p.id);
+  // Sicherung: Was verkauft ist, kommt nicht mehr unter den Hammer. Ein hinterlegtes Vadium kommt zurück.
+  for (const a of state.auctions) if (a.propertyId === p.id && a.status !== 'done' && a.registered) book(state, 'purchase', a.vadium);
+  state.auctions = state.auctions.filter((a) => a.propertyId !== p.id || a.status === 'done');
   pl.stats.bought++;
   pl.stats.bestDeal = Math.max(pl.stats.bestDeal, valueOf(state, p, { known: false }) - deal.price);
   return { ok: true, propertyId: p.id, text: `${p.address} gehört jetzt dir.` };
@@ -230,10 +234,15 @@ export function saleQuote(state, p, price) {
 }
 
 /** buyer: 'private' oder Konkurrent. forced: Zwangsverwertung durch die Bank, geht auch mitten im Bau und bei leerem Konto. */
+/** Warum ein Verkauf zu diesem Preis gerade nicht geht (null: geht). */
+export function saleBlocked(state, p, price) {
+  if (p.works || p.construction) return 'Während der Bauarbeiten nicht möglich.';
+  const { payout } = saleQuote(state, p, price);
+  return payout < 0 && state.player.cash + payout < 0 ? 'Der Erlös deckt den Kredit nicht.' : null;
+}
 export function sellProperty(state, p, price, buyer = 'private', { forced = false } = {}) {
-  if (!forced && (p.works || p.construction)) return { ok: false, error: 'Während der Bauarbeiten nicht möglich.' };
-  const q = saleQuote(state, p, price);
-  if (!forced && q.payout < 0 && state.player.cash + q.payout < 0) return { ok: false, error: 'Der Erlös deckt den Kredit nicht.' };
+  const error = forced ? null : saleBlocked(state, p, price), q = saleQuote(state, p, price);
+  if (error) return { ok: false, error };
   book(state, 'sale', price); book(state, 'fee', -q.fee); state.player.year.fee += q.fee;
   if (q.penalty) book(state, 'fee', -q.penalty);
   if (q.debt) book(state, 'principal', -q.debt);
@@ -291,7 +300,7 @@ export function stepAuctions(state) {
 }
 
 export function announceAuction(state, propertyId = null, reason = null) {
-  const busy = new Set([...state.listings.map((l) => l.propertyId), ...state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)]);
+  const busy = new Set([...state.listings, ...state.deals].map((x) => x.propertyId).concat(state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)));
   const worth = Math.max(150_000, netWorth(state));
   const pool = Object.values(state.properties).filter((p) => p.owner === 'private' && !busy.has(p.id) && !p.construction && p.type !== 'plot' && state.month - p.soldAt > 12 && valueOf(state, p) < worth * 4 && valueOf(state, p) > worth * 0.15);
   const p = propertyId ? state.properties[propertyId] : pool.length ? pick(state, pool) : null;

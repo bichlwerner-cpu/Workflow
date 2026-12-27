@@ -26,13 +26,13 @@ export function renderTeam(body, app) {
   painter(body, () => [
     h('p.k-line', hired.length ? `${plural(hired.length, 'Person arbeitet', 'Leute arbeiten')} für dich` : 'Noch machst du alles selbst', h('span', hired.length ? `${eur(cost)} im Monat` : '')),
     Object.entries(TEAM).sort((a, b) => a[1].level - b[1].level).map(([role, t]) => {
-      const on = st.player.team[role], price = sel.teamCost(st, role), locked = st.player.level < t.level;
-      const fire = async () => { if (await app.confirm({ title: `Von ${t.person} trennen?`, text: `Die Abfertigung kostet zwei Monatsgehälter, also ${eur(price * 2)}. Danach sparst du ${eur(price)} im Monat.`, ok: 'Trennen', tone: 'danger' })) app.act('fire', { role }); };
+      const on = st.player.team[role], price = sel.teamCost(st, role), locked = st.player.level < t.level, off = on ? sel.severance(st, role) : null;
+      const fire = async () => { if (await app.confirm({ title: `Von ${t.person} trennen?`, text: `Die Abfertigung kostet ${off.months} Monatsgehälter, also ${eur(off.cost)}. Danach sparst du ${eur(price)} im Monat.`, ok: 'Trennen', tone: 'danger' })) app.act('fire', { role }); };
       return h(`section.l-card.l-hire${on ? '.on' : ''}`,
         h('div.k-person', avatar(t.person, 68), h('div.grow', h('div.row.between', h('b', t.name), on ? tag('im Team', 'good', 'check') : null), h('small', t.person), h('p', t.text))),
         h('p.muted', benefit(st, role)),
         h('div.row.between', h('span', h('b', eur(price)), h('small', ` im Monat${on ? `, seit ${dateLabel(on.since)}` : locked ? `, ab Stufe ${t.level} (${LEVELS[t.level - 1].name})` : ''}`)),
-          on ? button('Trennen', fire, { small: true, kind: 'quiet' }) : button('Einstellen', () => app.act('hire', { role }), { small: true, icon: locked ? 'lock' : null, reason: locked ? `Ab Stufe ${t.level} (${LEVELS[t.level - 1].name}). Du bist auf Stufe ${st.player.level}.` : null })));
+          on ? button('Trennen', fire, { small: true, kind: 'quiet', reason: off.blocked }) : button('Einstellen', () => app.act('hire', { role }), { small: true, icon: locked ? 'lock' : null, reason: locked ? `Ab Stufe ${t.level} (${LEVELS[t.level - 1].name}). Du bist auf Stufe ${st.player.level}.` : null })));
     }),
   ]);
 }
@@ -122,8 +122,8 @@ export function renderRivals(body, app) {
 }
 function rivalDetail(app, r, d, word, tone) {
   const st = app.state, q = sel.takeoverQuote(st, r.id), plans = sel.rivalPlans(st, st.rivals.find((x) => x.id === r.id)), list = sel.rivalProperties(st, r).map((p) => ({ p, est: sel.estimate(st, p) })).sort((a, b) => b.est.mid - a.est.mid);
-  const reason = st.player.level < 6 ? 'Konkurrenten übernehmen kannst du ab Stufe 6.' : st.player.cash < q.price ? `Dafür fehlen dir ${eurShort(q.price - st.player.cash)}.` : null;
-  const take = async () => { if (await app.confirm({ title: `${r.name} übernehmen?`, text: `Du zahlst ${eur(q.price)} und bekommst ${plural(q.count, 'Objekt', 'Objekte')} im Wert von ${eurShort(q.assets)}, ${eurShort(q.cash)} aus der Kassa und ${eurShort(q.debt)} Schulden.`, ok: 'Firma kaufen' })) app.act('takeover', { rivalId: r.id }, { sound: 'cash' }); };
+  const reason = st.player.level < 6 ? 'Konkurrenten übernehmen kannst du ab Stufe 6.' : st.player.cash < q.need ? `Dafür fehlen dir ${eurShort(q.need - st.player.cash)}.` : null;
+  const take = async () => { if (await app.confirm({ title: `${r.name} übernehmen?`, text: `Du zahlst ${eur(q.price)} und bekommst ${plural(q.count, 'Objekt', 'Objekte')} im Wert von ${eurShort(q.assets)}, ${q.cash < 0 ? `ein Minus von ${eurShort(-q.cash)}, das du sofort ausgleichst,` : `${eurShort(q.cash)} aus der Kassa`} und ${eurShort(q.debt)} Schulden.`, ok: 'Firma kaufen' })) app.act('takeover', { rivalId: r.id }, { sound: 'cash' }); };
   return h('div.l-open', h('p', d.text), h('div.row.wrap', tag(`Die Firma ${word}`, tone), plans.relation === 'neutral' ? null : h('span', { tip: 'Wer ihnen Häuser wegschnappt, macht sich unbeliebt. Das ändert die Chancen, wenn du bei ihnen anfragst.' }, tag(`Dir gegenüber ${plans.relation}`, plans.relation === 'verschnupft' ? 'bad' : 'good'))),
     h('p', plans.text, plans.sites ? ` ${plural(plans.sites, 'Baustelle läuft', 'Baustellen laufen')}.` : ''),
     r.stress > 0.6 ? h('p.muted', 'Unter Druck wird verkauft. Eine Anfrage bei einem ihrer Häuser hat jetzt gute Chancen.') : null,

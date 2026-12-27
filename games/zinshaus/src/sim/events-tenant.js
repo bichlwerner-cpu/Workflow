@@ -4,7 +4,7 @@ import { monthlyRent, rentCeiling, valueOf } from './property.js';
 import { sellProperty } from './deals.js';
 import { eur } from './format.js';
 import { addNews } from './news.js';
-import { props, one, P, whole, isHome, isOld, where, Where, bill, small, pay, gain, canPay, rep, mood, cond, leave, later, luck, odds, legal, legalHint } from './events-kit.js';
+import { props, one, P, whole, isHome, isOld, where, Where, bill, small, pay, gain, canPay, canSell, rep, mood, cond, leave, later, luck, odds, legal, legalHint } from './events-kit.js';
 
 /** Bewohntes Einzelobjekt mit passendem Mieter. */
 const flat = (s, f = () => true) => one(s, (p) => p.units === 1 && p.tenant && isHome(p) && !p.works && f(p.tenant, p));
@@ -104,8 +104,8 @@ export const TENANT_EVENTS = [
     when(s) { const p = flat(s, (t, x) => x.type === 'condo' && !x.sale && s.month - t.since > 10); return p && { propertyId: p.id, name: p.tenant.name, price: Math.round(valueOf(s, p, { known: false }) * 1.05 / 1000) * 1000 }; },
     text: (s, c) => `${c.name} möchte die Wohnung ${P(s, c).address} kaufen und bietet ${eur(c.price)}. Die Finanzierungszusage liegt in einer Mappe mit Gummiband, daneben ein Zettel: „Schätzwert ${eur(valueOf(s, P(s, c), { known: false }))}, bitte nicht nachverhandeln.“`,
     choices: [
-      { label: 'Verkaufen', detail: () => 'über Schätzwert, ein Kredit wird abgelöst', run(s, c) { const r = sellProperty(s, P(s, c), c.price); if (!r.ok) return r.error; rep(s, 3); return `Handschlag, Notar, Kaffee. Gewinn vor Steuer: ${eur(r.gain)}. Am nächsten Tag hängt ein neues Türschild.`; } },
-      { label: 'Fünf Prozent mehr verlangen', detail: () => odds(0.45), run(s, c) { if (luck(s, 0.45)) { const r = sellProperty(s, P(s, c), c.price * 1.05); return r.ok ? `Die Mappe geht zu, geht auf, dann wird unterschrieben. Gewinn vor Steuer: ${eur(r.gain)}.` : r.error; } mood(P(s, c), -15); return 'Das Gummiband schnalzt. Im Haus grüßt man dich jetzt mit einer kleinen Pause.'; } },
+      { label: 'Verkaufen', detail: () => 'über Schätzwert, ein Kredit wird abgelöst', need: canSell(), run(s, c) { const r = sellProperty(s, P(s, c), c.price); if (!r.ok) return r.error; rep(s, 3); return `Handschlag, Notar, Kaffee. Gewinn vor Steuer: ${eur(r.gain)}. Am nächsten Tag hängt ein neues Türschild.`; } },
+      { label: 'Fünf Prozent mehr verlangen', detail: () => odds(0.45), need: canSell(1.05), run(s, c) { if (luck(s, 0.45)) { const r = sellProperty(s, P(s, c), c.price * 1.05); return r.ok ? `Die Mappe geht zu, geht auf, dann wird unterschrieben. Gewinn vor Steuer: ${eur(r.gain)}.` : r.error; } mood(P(s, c), -15); return 'Das Gummiband schnalzt. Im Haus grüßt man dich jetzt mit einer kleinen Pause.'; } },
       { label: 'Ich verkaufe nicht', run(s, c) { mood(P(s, c), -3); return '„Dann eben weiter Miete“, heißt es. Es klingt nicht wie eine Frage.'; } },
     ],
   },

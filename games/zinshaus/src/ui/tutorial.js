@@ -92,7 +92,7 @@ export function startTutorial(app) {
   const hide = () => { bubble.classList.remove('on'); ring.classList.remove('on'); };
   function update() {
     if (ended || app.state !== state) return;
-    if (state.month > LAST_MONTH || state.over) { stop(); return; }
+    if (sel.played(state) > LAST_MONTH || state.over) { stop(); return; }
     const c = situation(app, ran), next = STEPS.find((x) => !closed.has(x.id) && x.when(c)) ?? null;
     if (next && state.month - (since[next.id] ??= state.month) >= PATIENCE) { closed.add(next.id); step = null; hide(); return; }
     if (next !== step) { step = next; target = null; hide(); }

@@ -1,23 +1,27 @@
 /** Ereignisse aus Markt, Bank, Büro und Konkurrenz. Aufbau siehe events.js, Werkzeug siehe events-kit.js. */
 import { pick, range, clamp } from './rng.js';
-import { loanRate, netWorth, totalDebt, repayLoan, assetValue } from './bank.js';
+import { annuity, loanRate, netWorth, totalDebt, repayLoan, assetValue } from './bank.js';
 import { valueOf, monthlyRent } from './property.js';
 import { createListing, forecast, marketIndex } from './market.js';
 import { sellProperty } from './deals.js';
 import { eur, pct } from './format.js';
 import { addNews } from './news.js';
 import { DISTRICTS, PHASES, START_YEAR, WORKS } from './constants.js';
-import { props, one, P, whole, isHome, where, Where, firm, small, pay, gain, canPay, rep, credit, mood, cond, leave, later, raise, luck, odds, legal, legalHint } from './events-kit.js';
+import { props, one, P, whole, isHome, where, Where, firm, small, pay, gain, canPay, canSell, rep, credit, mood, cond, leave, later, raise, luck, odds, legal, legalHint } from './events-kit.js';
 
 const seen = (s, p) => valueOf(s, p, { known: false });
 const rival = (s, id) => { const r = s.rivals.find((x) => x.id === id); return r && !r.bankrupt ? r : null; };
 const like = (s, id, d) => { const r = rival(s, id); if (r) r.regard = clamp(r.regard + d, -50, 50); };
+/** Steckt das Haus schon in einem Inserat, einer Versteigerung oder einem offenen Kauf? */
+const taken = (s, p) => [...s.listings, ...s.deals, ...s.auctions.filter((a) => a.status !== 'done')].some((x) => x.propertyId === p.id);
 /** Private Häuser, die gerade in keinem Verfahren stecken und zum Spieler passen. */
 function quietHouse(s, owner, lo, hi) {
   const worth = Math.max(80_000, netWorth(s)), busy = new Set([...s.listings, ...s.auctions, ...s.deals].map((x) => x.propertyId));
   const l = Object.values(s.properties).filter((p) => p.owner === owner && p.type !== 'plot' && !p.works && !p.construction && !busy.has(p.id) && s.month - p.soldAt > 24).filter((p) => { const v = seen(s, p); return v > worth * lo && v < worth * hi; });
   return l.length ? pick(s, l) : null;
 }
+/** Stellt einen Kredit für höchstens zehn Jahre auf Fixzins um, die Rate zieht gleich mit. */
+const fixLoan = (s, l, rate) => Object.assign(l, { kind: 'fix', rate, fixUntil: s.month + Math.min(120, l.left), payment: annuity(l.balance, rate, Math.max(1, l.left)) });
 /** Stilles Inserat: kein Mitbewerb, fester Zeitraum, Preis relativ zum Schätzwert. */
 function quietOffer(s, p, ask, reserve, seller, motive = 'heirs') {
   const l = createListing(s, p, motive, 2), v = seen(s, p);
@@ -32,8 +36,8 @@ const MARKET_EVENTS = [
     when(s) { const l = s.player.loans.filter((x) => x.type === 'annuity' && (x.kind === 'variable' || s.month >= x.fixUntil) && x.balance > 20_000 && x.left > 36); if (!l.length) return null; const now = l.reduce((a, x) => a + loanRate(s, x) * x.balance, 0) / l.reduce((a, x) => a + x.balance, 0); return { fix: +(s.market.rate * 0.55 + 0.026 * 0.45 + 0.017 + 0.007).toFixed(4), now: +now.toFixed(4), sum: Math.round(l.reduce((a, x) => a + x.balance, 0)) }; },
     text: (s, c) => `Greta Aigner vom Sparverein hat gerechnet, auf Papier. Deine variablen Kredite über ${eur(c.sum)} kosten im Schnitt ${pct(c.now, 2)}. Sie könnte alles auf zehn Jahre fixieren, um ${pct(c.fix, 2)}. „Man schläft halt anders“, sagt sie.`,
     choices: [
-      { label: 'Alles fixieren', detail: (s, c) => `${pct(c.fix, 2)} bis ${START_YEAR + Math.floor((s.month + 120) / 12)}, egal was kommt`, run(s, c) { for (const l of s.player.loans) if (l.type === 'annuity' && (l.kind === 'variable' || s.month >= l.fixUntil)) Object.assign(l, { kind: 'fix', rate: c.fix, fixUntil: s.month + Math.min(120, l.left) }); credit(s, 3); return 'Eine Unterschrift pro Kredit. Danach verfolgst du die Zinsnachrichten wie Wetter in Portugal.'; } },
-      { label: 'Nur den größten', detail: () => 'halb Netz, halb Seil', run(s, c) { const l = [...s.player.loans].filter((x) => x.type === 'annuity' && (x.kind === 'variable' || s.month >= x.fixUntil)).sort((a, b) => b.balance - a.balance)[0]; if (l) Object.assign(l, { kind: 'fix', rate: c.fix, fixUntil: s.month + Math.min(120, l.left) }); return 'Greta Aigner nickt. „Das machen die meisten, die es ernst meinen.“'; } },
+      { label: 'Alles fixieren', detail: (s, c) => `${pct(c.fix, 2)} bis ${START_YEAR + Math.floor((s.month + 120) / 12)}, egal was kommt`, run(s, c) { for (const l of s.player.loans) if (l.type === 'annuity' && (l.kind === 'variable' || s.month >= l.fixUntil)) fixLoan(s, l, c.fix); credit(s, 3); return 'Eine Unterschrift pro Kredit. Danach verfolgst du die Zinsnachrichten wie Wetter in Portugal.'; } },
+      { label: 'Nur den größten', detail: () => 'halb Netz, halb Seil', run(s, c) { const l = [...s.player.loans].filter((x) => x.type === 'annuity' && (x.kind === 'variable' || s.month >= x.fixUntil)).sort((a, b) => b.balance - a.balance)[0]; if (l) fixLoan(s, l, c.fix); return 'Greta Aigner nickt. „Das machen die meisten, die es ernst meinen.“'; } },
       { label: 'Variabel bleiben', detail: (s) => `der Leitzins steht bei ${pct(s.market.rate, 2)}`, run() { return '„Dann bleiben wir gespannt“, sagt sie. Sie meint: du.'; } },
     ],
   },
@@ -42,7 +46,7 @@ const MARKET_EVENTS = [
     when(s) { const p = quietHouse(s, 'private', 0.3, s.player.level < 3 ? 1.6 : 2.4); return p && { propertyId: p.id, foreign: true, cost: small(s, 600) }; },
     text: (s, c) => { const p = P(s, c); return `Notarin Dr. Theresa Lechner ruft an, bevor sie den Makler anruft. Für ${p.address} (${DISTRICTS[p.district].name}) gibt es Erben in drei Ländern, die sich nur in einem einig sind: Es soll schnell gehen.`; },
     choices: [
-      { label: 'Vor allen anderen besichtigen', detail: (s, c) => `${eur(c.cost)} für die Akte, zwei Monate Vorsprung`, run(s, c) { pay(s, c.cost); const p = P(s, c); if (p.owner !== 'private' || s.listings.some((l) => l.propertyId === p.id)) return 'Du bist zu spät. Der dritte Erbe hat einen Schwager.'; p.inspected = Math.max(1, p.inspected); quietOffer(s, p, 0.95, 0.82, 'Erbengemeinschaft Lechner'); return `Das Inserat für ${p.address} siehst nur du. Verlangt wird weniger als der Schätzwert, und es ist noch Luft.`; } },
+      { label: 'Vor allen anderen besichtigen', detail: (s, c) => `${eur(c.cost)} für die Akte, zwei Monate Vorsprung`, run(s, c) { const p = P(s, c); if (p.owner !== 'private' || taken(s, p)) return 'Du bist zu spät. Der dritte Erbe hat einen Schwager.'; pay(s, c.cost); p.inspected = Math.max(1, p.inspected); quietOffer(s, p, 0.95, 0.82, 'Erbengemeinschaft Lechner'); return `Das Inserat für ${p.address} siehst nur du. Verlangt wird weniger als der Schätzwert, und es ist noch Luft.`; } },
       { label: 'Diesmal nicht', run() { return 'Sie legt auf und wählt schon die nächste Nummer. Du hörst es piepsen.'; } },
     ],
   },
@@ -142,7 +146,7 @@ const OFFICE_EVENTS = [
     when(s) { const p = s.player.team.broker && one(s, (x) => !x.works && !x.sale); return p ? { propertyId: p.id, price: Math.round(seen(s, p) * range(s, 1.22, 1.3) / 1000) * 1000 } : null; },
     text: (s, c) => `Nadja Winter hat einen Käufer für ${P(s, c).address}: ${eur(c.price)}, Schätzwert ${eur(seen(s, P(s, c)))}. Er zahlt bar. Nicht wie Leute, die „bar“ sagen. Bar. Der Koffer steht am Gang, und Nadja sieht ihn nicht gern an.`,
     choices: [
-      { label: 'Verkaufen und nichts fragen', detail: () => `weit über Wert, später vielleicht Fragen: ${odds(0.55)}`, run(s, c) { const r = sellProperty(s, P(s, c), c.price); if (!r.ok) return r.error; if (luck(s, 0.45)) later(s, 5, 14, 'offer-suitcase-court', { sum: Math.round(c.price * 0.2 / 1000) * 1000 }); return `Gewinn vor Steuer: ${eur(r.gain)}. Der Herr verlangt keine Rechnung. Das ist selten ein gutes Zeichen.`; } },
+      { label: 'Verkaufen und nichts fragen', detail: () => `weit über Wert, später vielleicht Fragen: ${odds(0.55)}`, need: canSell(), run(s, c) { const r = sellProperty(s, P(s, c), c.price); if (!r.ok) return r.error; if (luck(s, 0.45)) later(s, 5, 14, 'offer-suitcase-court', { sum: Math.round(c.price * 0.2 / 1000) * 1000 }); return `Gewinn vor Steuer: ${eur(r.gain)}. Der Herr verlangt keine Rechnung. Das ist selten ein gutes Zeichen.`; } },
       { label: 'Meldung machen', detail: () => 'Verkauf platzt, Ruf und Bonität steigen', run(s) { rep(s, 4); credit(s, 6); return 'Die Meldestelle bedankt sich mit einem Formular. Zwei Monate später steht der Koffer in der Zeitung.'; } },
       { label: 'Höflich ablehnen', run() { return 'Er nimmt den Koffer, nickt und fragt nach dem Weg zu Krall Capital.'; } },
     ],
@@ -225,8 +229,8 @@ const RIVAL_EVENTS = [
     },
     text: (s, c) => { const p = P(s, c), v = eur(seen(s, p)); return { hofstetter: `Ein Brief, mit der Hand geschrieben: ${eur(c.price)} für ${p.address}. „Mein Großvater hat dort Karten gespielt.“ Dein Schätzwert: ${v}.`, krall: `Ein Anruf ohne Begrüßung: ${eur(c.price)} für ${p.address}. „Ich brauch die Antwort, bevor der Lift da ist.“ Dein Schätzwert: ${v}.`, heimbau: `Renate Moser kommt persönlich, mit Thermoskanne: ${eur(c.price)} für ${p.address}, damit es leistbar bleibt. Dein Schätzwert: ${v}.` }[c.rival]; },
     choices: [
-      { label: 'Verkaufen', detail: () => 'ein Kredit wird abgelöst', run(s, c) { const r = sellProperty(s, P(s, c), c.price, c.rival); if (!r.ok) return r.error; like(s, c.rival, 12); return `Verkauft. Gewinn vor Steuer: ${eur(r.gain)}.`; } },
-      { label: 'Acht Prozent mehr verlangen', detail: () => odds(0.4), run(s, c) { if (luck(s, 0.4)) { const r = sellProperty(s, P(s, c), c.price * 1.08, c.rival); return r.ok ? `Eine Pause, dann ein Ja. Gewinn vor Steuer: ${eur(r.gain)}.` : r.error; } like(s, c.rival, -3); return { hofstetter: '„Mein Großvater hat dort auch verloren“, sagt er und steckt den Brief wieder ein.', krall: 'Der Lift ist da.', heimbau: 'Sie schraubt die Thermoskanne zu. „Um das Geld bauen wir zwei Spielplätze.“' }[c.rival]; } },
+      { label: 'Verkaufen', detail: () => 'ein Kredit wird abgelöst', need: (s, c) => (rival(s, c.rival) ? canSell()(s, c) : 'Die Firma gibt es nicht mehr'), run(s, c) { const r = sellProperty(s, P(s, c), c.price, c.rival); if (!r.ok) return r.error; like(s, c.rival, 12); return `Verkauft. Gewinn vor Steuer: ${eur(r.gain)}.`; } },
+      { label: 'Acht Prozent mehr verlangen', detail: () => odds(0.4), need: (s, c) => (rival(s, c.rival) ? canSell(1.08)(s, c) : 'Die Firma gibt es nicht mehr'), run(s, c) { if (luck(s, 0.4)) { const r = sellProperty(s, P(s, c), c.price * 1.08, c.rival); return r.ok ? `Eine Pause, dann ein Ja. Gewinn vor Steuer: ${eur(r.gain)}.` : r.error; } like(s, c.rival, -3); return { hofstetter: '„Mein Großvater hat dort auch verloren“, sagt er und steckt den Brief wieder ein.', krall: 'Der Lift ist da.', heimbau: 'Sie schraubt die Thermoskanne zu. „Um das Geld bauen wir zwei Spielplätze.“' }[c.rival]; } },
       { label: 'Ablehnen', run(s, c) { return { hofstetter: '„Behalten Sie es. Aber behalten Sie es ordentlich.“', krall: '„Sie melden sich schon wieder“, sagt die Stimme und legt auf.', heimbau: '„Dann eben ohne uns“, sagt sie. „Aber die Fenster gehören gemacht.“' }[c.rival]; } },
     ],
   },
@@ -287,11 +291,11 @@ const RIVAL_EVENTS = [
     ],
   },
   {
-    id: 'rival-distress', title: (s, c) => `${s.rivals.find((r) => r.id === c.rival).person} klopft an`, category: 'rival', weight: 4, cooldown: 14, minLevel: 3,
+    id: 'rival-distress', title: (s, c) => `${s.rivals.find((r) => r.id === c.rival).person} klopft an`, category: 'rival', weight: 4, cooldown: 14, minLevel: 3, silence: 1,
     when(s) { const r = s.rivals.find((x) => !x.bankrupt && x.stress > 0.45), p = r && quietHouse(s, r.id, 0.2, 2.6); return p ? { propertyId: p.id, foreign: true, rival: r.id } : null; },
     text: (s, c) => { const p = P(s, c); return `Es ist halb neun am Abend, und es klopft hinten. „Ich verkaufe ${p.address}. Heute noch leise, nächste Woche vielleicht laut.“ Die Banken fragen nach, und zwar nicht mehr freundlich. Schätzwert: ${eur(seen(s, p))}.`; },
     choices: [
-      { label: 'Ins Gespräch kommen', detail: () => 'stilles Angebot, deutlich unter Wert', run(s, c) { const p = P(s, c), r = rival(s, c.rival); if (p.owner !== c.rival || !r || s.listings.some((l) => l.propertyId === p.id)) return 'Zu spät. Die Bank war schneller.'; quietOffer(s, p, 0.86, 0.76, r.person, 'distress'); like(s, c.rival, 5); return 'Zwei Monate, kein Makler, kein Wort zu niemandem. Der Handschlag dauert etwas zu lang.'; } },
+      { label: 'Ins Gespräch kommen', detail: () => 'stilles Angebot, deutlich unter Wert', run(s, c) { const p = P(s, c), r = rival(s, c.rival); if (p.owner !== c.rival || !r || taken(s, p)) return 'Zu spät. Die Bank war schneller.'; quietOffer(s, p, 0.86, 0.76, r.person, 'distress'); like(s, c.rival, 5); return 'Zwei Monate, kein Makler, kein Wort zu niemandem. Der Handschlag dauert etwas zu lang.'; } },
       { label: 'Eine Suppe anbieten und ablehnen', detail: () => 'das vergisst man dir nicht', run(s, c) { like(s, c.rival, 12); return 'Die Suppe wird gegessen, bis auf den letzten Löffel. Über Häuser redet ihr nicht.'; } },
       { label: 'Dem Boten einen Hinweis geben', detail: () => 'der Druck auf die Firma steigt', run(s, c) { const r = rival(s, c.rival); if (r) { r.stress = Math.min(1, r.stress + 0.2); r.cash -= 300_000 * s.market.cpi; } like(s, c.rival, -30); rep(s, -3); addNews(s, [`${r?.name ?? 'Ein Mitbewerber'}: Banken werden nervös`, 'Der Redaktion liegt ein Hinweis aus der Branche vor. Die Branche schweigt und schaut auf ihre Schuhe.', 'down']); return 'Am Montag steht es drin. Am Dienstag weiß jeder, von wem.'; } },
     ],

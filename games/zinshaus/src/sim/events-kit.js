@@ -3,6 +3,7 @@ import { int, chance, clamp, weighted } from './rng.js';
 import { book, netWorth, playerProperties } from './bank.js';
 import { totalArea } from './property.js';
 import { moveOut } from './tenants.js';
+import { saleBlocked } from './deals.js';
 import { TYPES } from './constants.js';
 
 // ── Auswahl ──
@@ -30,12 +31,15 @@ export const gain = (s, amount, id) => book(s, 'event', Math.round(amount), id);
 /** Hinderungsgrund, wenn das Geld nicht reicht. part: Anteil des Betrags in ctx[key]. */
 export const canPay = (key = 'cost', part = 1) => (s, c) => (s.player.cash < c[key] * part ? 'Dafür fehlt dir das Geld' : null);
 
+/** Hinderungsgrund für einen Verkauf. part: Anteil des Preises in ctx.price. */
+export const canSell = (part = 1) => (s, c) => saleBlocked(s, P(s, c), c.price * part);
+
 // ── Wirkung ──
 export const rep = (s, d) => { s.player.reputation = clamp(s.player.reputation + d, 0, 100); };
 export const credit = (s, d) => { s.player.credit = clamp(s.player.credit + d, 0, 100); };
 export const mood = (p, d) => { p.mood = clamp(p.mood + d, 0, 100); };
 export const cond = (p, d) => { p.condition = clamp(p.condition + d, 8, 100); };
-export const defect = (p, id, cost, known = false) => { if (!p.defects.some((d) => d.id === id)) p.defects.push({ id, cost: Math.round(cost / 100) * 100, known }); };
+export const defect = (p, id, cost, known = false) => { const old = p.defects.find((d) => d.id === id); if (!old) p.defects.push({ id, cost: Math.round(cost / 100) * 100, known }); else if (known) old.known = true; };
 /** n Mietparteien ziehen aus (Einzelobjekt: der Mieter). */
 export function leave(s, p, n, reason) {
   if (!p.occupied) return;

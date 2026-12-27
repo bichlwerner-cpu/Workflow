@@ -11,7 +11,7 @@ export function createMarket(state, phase = 'stable') {
   return {
     phase, phaseMonths: 0, phaseLength: int(state, ...ph.months), rate: ph.rate, inflation: ph.infl, cpi: 1, capIndex: 1, buildCost: 1, commercial: 1,
     sentiment: 0, districts, history: [{ m: 0, rate: ph.rate, inflation: ph.infl, index: 1 }],
-    projects: Object.entries(PROJECTS).map(([id]) => ({ id, stage: 'idle', progress: 0, start: int(state, 5, 130), decide: 0, support: 0 })),
+    projects: Object.entries(PROJECTS).map(([id]) => ({ id, stage: 'idle', progress: 0, start: state.month + int(state, 5, 130), decide: 0, support: 0 })),
   };
 }
 
@@ -131,7 +131,7 @@ export function stepListings(state) {
 export function fillListings(state) {
   const broker = state.player.team.broker ? 3 : 0;
   const target = 11 + broker + (state.market.phase === 'crisis' ? 4 : state.market.phase === 'boom' ? -2 : 0);
-  const taken = new Set([...state.listings.map((l) => l.propertyId), ...state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)]);
+  const taken = new Set([...[...state.listings, ...state.deals].map((x) => x.propertyId), ...state.auctions.filter((a) => a.status !== 'done').map((a) => a.propertyId)]);
   const pool = Object.values(state.properties).filter((p) => p.owner === 'private' && !p.construction && !p.works && !taken.has(p.id) && state.month - p.soldAt > 24);
   const [affordable, reach] = priceBand(state);
   let guard = 0;

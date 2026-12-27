@@ -209,7 +209,9 @@ function comeback(state, r) {
 /** Übernahmepreis: Eigenkapital plus Aufschlag. Schulden und Kassa der Firma gehen mit über. */
 export function takeoverQuote(state, rivalId) {
   const r = state.rivals.find((x) => x.id === rivalId), worth = rivalWorth(state, r), list = rivalProperties(state, r);
-  return { price: Math.max(500_000, Math.round((Math.max(worth, 0) * (1.25 - r.stress * 0.35)) / 10_000) * 10_000), worth, count: list.length, debt: Math.round(r.debt), cash: Math.round(r.cash), assets: Math.round(worth + r.debt - r.cash) };
+  const price = Math.max(500_000, Math.round((Math.max(worth, 0) * (1.25 - r.stress * 0.35)) / 10_000) * 10_000);
+  return { price, need: price - Math.min(0, Math.round(r.cash)), worth, // need: Ein Minus in der Kassa ist sofort auszugleichen
+    count: list.length, debt: Math.round(r.debt), cash: Math.round(r.cash), assets: Math.round(worth + r.debt - r.cash) };
 }
 
 /** Überträgt alles an den Spieler. */

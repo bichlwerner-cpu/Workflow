@@ -6,6 +6,8 @@ import { addNews } from './news.js';
 import { DISTRICTS, PROJECTS } from './constants.js';
 import { props, one, P, whole, isHome, isOld, where, Where, isMonth, bill, firm, small, pay, gain, canPay, rep, credit, mood, cond, later, luck, odds, legal, legalHint } from './events-kit.js';
 
+/** Hinderungsgrund, wenn ein Lokal inzwischen vermietet ist oder umgebaut wird. */
+const letAlready = (s, c) => (P(s, c).occupied || P(s, c).works ? 'Das Lokal ist nicht mehr frei' : null);
 const LISTS = ['Bürgerliste Marienbruck', 'Grün am Fluss', 'Soziale Stadt Marienbruck'];
 /** Leer stehende Wohneinheiten im Bestand. */
 const empties = (s) => props(s, (p) => isHome(p) && !p.works && !p.sale).reduce((a, p) => a + p.units - p.occupied, 0);
@@ -21,7 +23,7 @@ export const CITY_EVENTS = [
     ],
   },
   {
-    id: 'yard-parking', title: 'Kurzparkzone ab Montag', category: 'city', weight: 1.4, cooldown: 60,
+    id: 'yard-parking', title: 'Kurzparkzone ab Montag', category: 'city', weight: 1.4, cooldown: 60, silence: 'lapse',
     when(s) { const p = one(s, (x) => whole(x) && x.district !== 'altstadt' && x.footprint > 180); return p && { propertyId: p.id, year: bill(s, p, 1200, 1.1), cost: bill(s, p, 1800, 1) }; },
     text: (s, c) => `Die Stadt weitet das Parkpickerl aus, und zwar genau bis vor das Haus ${P(s, c).address}. Dein Hof hat plötzlich, was alle suchen: neun Quadratmeter Asphalt pro Auto.`,
     choices: [
@@ -55,7 +57,7 @@ export const CITY_EVENTS = [
     text: (s, c) => `Die Stadt zählt leere Wohnungen und kommt bei dir auf ${c.n}. Eine Beamtin hat geläutet, geschaut, ob Vorhänge hängen, und einen Kübel Farbe gezählt, der seit Mai dort steht.`,
     choices: [
       { label: 'Zahlen', detail: (s, c) => eur(c.cost), run(s, c) { pay(s, c.cost); return 'Zahlschein, Verwendungszweck „Nichts“. Die Buchhaltung fragt zweimal nach.'; } },
-      { label: 'Der Stadt zur Vermietung geben', detail: () => 'füllt leere Einheiten sofort, zu günstiger Miete', run(s) {
+      { label: 'Der Stadt zur Vermietung geben', detail: () => 'alle freien Einheiten in deinen Häusern und bis zu vier einzelne Wohnungen, sofort, zu günstiger Miete', run(s) {
         let n = 0;
         for (const p of props(s, (x) => isHome(x) && !x.works && !x.sale && x.occupied < x.units)) { const add = p.units - p.occupied, fresh = rentCeiling(s, p) * 0.78; if (p.units === 1) continue; p.rent = +((p.rent * p.occupied + fresh * add) / p.units).toFixed(2); p.occupied = p.units; p.dontRenew = false; n += add; }
         for (const p of props(s, (x) => x.units === 1 && isHome(x) && !x.works && !x.sale && !x.occupied).slice(0, 4)) { Object.assign(p, { occupied: 1, rent: +(rentCeiling(s, p) * 0.78).toFixed(2), applicants: [], advertised: false, tenant: { name: 'Wohnservice der Stadt', trait: 'quiet', job: 'Untermieter wechseln', reliability: 1, mood: 70, arrears: 0, since: s.month, until: s.month + 36, wear: 1.1, stay: 1.5, portrait: 4711 } }); n++; }
@@ -126,8 +128,8 @@ export const CITY_EVENTS = [
     when(s) { const p = one(s, (x) => x.type === 'shop' && !x.occupied && !x.works && x.area > 60); return p && { propertyId: p.id, rent: rentCeiling(s, p) * 0.88 }; },
     text: (s, c) => `Die Stadt sucht Räume für eine Kindergruppe und hat ${where(P(s, c))} durchs Fenster geschaut. Geboten wird ein Vertrag auf zehn Jahre, etwas unter Markt, unterschrieben von jemandem mit Pragmatisierung.`,
     choices: [
-      { label: 'Zehn Jahre Kindergarten', detail: () => 'sichere Miete, leicht unter Markt', run(s, c) { Object.assign(P(s, c), { occupied: 1, rent: +c.rent.toFixed(2), applicants: [], advertised: false, sale: null, tenant: { name: 'Städtische Kindergruppe', trait: 'doctor', job: 'zwanzig Kinder', reliability: 1, mood: 80, arrears: 0, since: s.month, until: s.month + 120, wear: 1.4, stay: 3, portrait: 1204 } }); s.player.stats.leases++; rep(s, 6); return 'Am ersten Tag klebt in der Auslage ein Regenbogen. Er bleibt bis zur Schulreife.'; } },
-      { label: 'Marktmiete verlangen', detail: () => odds(0.4), run(s, c) { if (!luck(s, 0.4)) { rep(s, -2); return 'Die Stadt findet etwas in der Nebengasse. Dort hängt jetzt der Regenbogen.'; } Object.assign(P(s, c), { occupied: 1, rent: +(c.rent / 0.88).toFixed(2), applicants: [], advertised: false, sale: null, tenant: { name: 'Städtische Kindergruppe', trait: 'doctor', job: 'zwanzig Kinder', reliability: 1, mood: 70, arrears: 0, since: s.month, until: s.month + 60, wear: 1.4, stay: 2, portrait: 1204 } }); s.player.stats.leases++; return 'Der Referent holt sich eine Genehmigung für die Genehmigung. Dann unterschreibt er, fünf Jahre.'; } },
+      { label: 'Zehn Jahre Kindergarten', detail: () => 'sichere Miete, leicht unter Markt', need: letAlready, run(s, c) { Object.assign(P(s, c), { occupied: 1, rent: +c.rent.toFixed(2), applicants: [], advertised: false, sale: null, tenant: { name: 'Städtische Kindergruppe', trait: 'doctor', job: 'zwanzig Kinder', reliability: 1, mood: 80, arrears: 0, since: s.month, until: s.month + 120, wear: 1.4, stay: 3, portrait: 1204 } }); s.player.stats.leases++; rep(s, 6); return 'Am ersten Tag klebt in der Auslage ein Regenbogen. Er bleibt bis zur Schulreife.'; } },
+      { label: 'Marktmiete verlangen', detail: () => odds(0.4), need: letAlready, run(s, c) { if (!luck(s, 0.4)) { rep(s, -2); return 'Die Stadt findet etwas in der Nebengasse. Dort hängt jetzt der Regenbogen.'; } Object.assign(P(s, c), { occupied: 1, rent: +(c.rent / 0.88).toFixed(2), applicants: [], advertised: false, sale: null, tenant: { name: 'Städtische Kindergruppe', trait: 'doctor', job: 'zwanzig Kinder', reliability: 1, mood: 70, arrears: 0, since: s.month, until: s.month + 60, wear: 1.4, stay: 2, portrait: 1204 } }); s.player.stats.leases++; return 'Der Referent holt sich eine Genehmigung für die Genehmigung. Dann unterschreibt er, fünf Jahre.'; } },
       { label: 'Lieber kein Kinderlärm', run(s) { rep(s, -2); return 'Rechtlich gilt Kinderlärm nicht als Lärm. Das sagt dir ungefragt jeder, dem du davon erzählst.'; } },
     ],
   },

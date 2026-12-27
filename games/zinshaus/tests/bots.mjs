@@ -323,11 +323,11 @@ export function playGame(botId, { seed, scenario = 'inheritance', difficulty = '
   for (let m = 0; m < years * 12 && !s.over; m++) {
     bot.play(s, r);
     const rep = advanceMonth(s);
-    if (warned == null && rep.notices.some((n) => n.tone === 'bad' && /Konto/.test(n.text))) warned = s.month;
-    for (let l = 2; l <= s.player.level; l++) levels[l] ??= s.month;
+    if (warned == null && rep.notices.some((n) => n.tone === 'bad' && /Konto/.test(n.text))) warned = s.month - s.begun;
+    for (let l = 2; l <= s.player.level; l++) levels[l] ??= s.month - s.begun;
     onMonth?.(s, rep);
   }
-  return { bot: botId, seed, scenario, difficulty, start, worth: s.over ? 0 : sel.netWorth(s), at10: s.player.history[120]?.netWorth ?? 0, at20: s.player.history[240]?.netWorth ?? 0, levels, over: s.over?.month ?? null, warned, objects: own(s).length, goals: Object.keys(s.goals.done), stats: s.player.stats, rivals: s.rivals.map((x) => Math.round(sel.rivalWorth(s, x))) };
+  return { bot: botId, seed, scenario, difficulty, start, worth: s.over ? 0 : sel.netWorth(s), at10: s.player.history[120]?.netWorth ?? 0, at20: s.player.history[240]?.netWorth ?? 0, levels, over: s.over ? s.over.month - s.begun : null, warned, objects: own(s).length, goals: Object.keys(s.goals.done), stats: s.player.stats, rivals: s.rivals.map((x) => Math.round(sel.rivalWorth(s, x))) };
 }
 
 // ── Tabelle ─────────────────────────────────────────────────────────────────

@@ -170,7 +170,7 @@ export function mountHud(app) {
     for (const d of s.deals ?? []) list.push(['deal', 'doc', `Kauf finanzieren: ${at(d.propertyId)}`, () => openScene('finance', { dealId: d.id }), `Angebot gilt bis ${dateLabel(d.until)}. Danach platzt der Kauf${d.vadium ? ' und das Vadium ist weg' : ''}.`, d.id]);
     for (const a of (s.auctions ?? []).filter((x) => x.status === 'ready' || x.status === 'live')) list.push(['deal', 'gavel', `Zur Versteigerung: ${at(a.propertyId)}`, () => openScene('auction', { auctionId: a.id }), null, a.id]);
     for (const e of s.events?.active ?? []) { const d = sel.describeEvent(s, e); if (d) list.push(['', 'info', `Entscheidung offen: ${d.title}`, () => openScene('event', { uid: e.uid }), `Antworte bis ${dateLabel(e.month + 2)}, sonst wird ohne dich entschieden.`, e.uid]); }
-    if (!s.month && !app.speed && !app.sceneStack.length) list.push(['', 'play', 'Die Zeit steht. Leertaste startet sie.', () => app.setSpeed(1)]);
+    if (!sel.played(s) && !app.speed && !app.sceneStack.length) list.push(['', 'play', 'Die Zeit steht. Leertaste startet sie.', () => app.setSpeed(1)]);
     const key = JSON.stringify(list); if (key === alertKey) return; alertKey = key;
     alerts.replaceChildren(...list.slice(0, 4).map(([tone, name, text, run, tip]) => h(`button.hud-alert${tone ? '.' + tone : ''}`, { type: 'button', onclick: run, tip }, icon(name), h('span', text))));
   };
@@ -314,7 +314,7 @@ export function mountHud(app) {
 
   app.on('game', (s) => {
     app.world.setOverlay(null); $('toasts').replaceChildren(); queue.length = 0; asked.clear(); s.events.active.forEach((e) => asked.add(e.uid)); hiddenGoals.clear(); unread = 0; newsId = null; goalKey = alertKey = '-'; hoverId = null;
-    lastLook = s.month ? s.month : -1; figures.forEach((f) => f.reset()); toggleLog(false); ui.classList.remove('bare');
+    lastLook = sel.played(s) ? s.month : -1; figures.forEach((f) => f.reset()); toggleLog(false); ui.classList.remove('bare');
     if (s.over) { later('gameover'); queueMicrotask(pump); }
   });
   app.on('menu', () => { if (app.overlay) app.setOverlay(app.overlay); queue.length = 0; $('toasts').replaceChildren(); ui.classList.remove('bare'); toggleLog(false); updateAll(); });

@@ -11,7 +11,7 @@ import { illustration } from './illustrations.js';
 import { startTutorial } from './tutorial.js';
 import { sel, teamCost } from '../sim/game.js';
 import { BANKS, BUILDINGS, DIFFICULTY, LEVELS, RIVALS, SCENARIOS, TAX_RATE, TEAM, TYPES, WORKS } from '../sim/constants.js';
-import { eur, eurShort, eurSigned, num, pct, pctSigned, rentM2, dateLabel, monthsLabel, yearOf } from '../sim/format.js';
+import { eur, eurShort, eurSigned, num, pct, pctSigned, rentM2, dateLabel, monthsLabel } from '../sim/format.js';
 
 addIcons({
   storyFolder: 'M3.500 6h6l2 2.500h9V19h-17zM3.500 11h17', storyBulb: 'M9 18h6M10 21h4M12 3a6 6 0 00-3.500 10.900c.6.500 1 1.200 1 2.100h5c0-.9.400-1.600 1-2.100A6 6 0 0012 3z',
@@ -258,7 +258,7 @@ const gameover = {
     app.audio.play('lose');
     const saves = app.saves().filter((x) => x.meta && !(x.meta.company === state.player.companyName && x.meta.date === end)), slot = h('div.story-saves', { hidden: true }, saves.map(({ slot: id, meta }) => h('button', { type: 'button', onclick: () => { close(null); const r = app.load(id); if (!r.ok) app.toast('bad', r.error); } }, h('b', meta.company), h('span', `${meta.date}, ${meta.worth}`), h('small', id === 'auto' ? 'Automatisch gespeichert' : `Spielstand ${id}`))));
     const again = () => { const options = { scenario: state.scenario, difficulty: state.difficulty, companyName: state.player.companyName }; close(null); app.start(options); };
-    root.append(picture('house', 'empty'), heading('Konkurs'), h('p.story-text', `Im ${end}, nach ${span(over.month)}, ist Schluss für ${state.player.companyName}. Drei Monate über dem Kontorahmen, und auch die Notverkäufe der Bank haben nicht gereicht.`),
+    root.append(picture('house', 'empty'), heading('Konkurs'), h('p.story-text', `Im ${end}, nach ${span(sel.played(state, over.month))}, ist Schluss für ${state.player.companyName}. Drei Monate über dem Kontorahmen, und auch die Notverkäufe der Bank haben nicht gereicht.`),
       h('div.body', h('div.story-over-cols',
         h('section', h('h3', 'Woran es lag'), h('dl.story-causes', causes(state).map(([a, b]) => [h('dt', a), h('dd', b)]))),
         h('section', h('h3', 'Dein Eigenkapital'), past.length > 2 ? lineChart({ series: [{ name: 'Eigenkapital', color: '#1f4fa3', values: past.map((x) => x.netWorth) }], labels: past.map((x) => dateLabel(x.m)), height: 150, zero: true }) : null, h('p.muted', `Am besten standst du im ${dateLabel(peak.m)} da, mit ${eur(peak.netWorth)}.`))), slot),
@@ -270,12 +270,12 @@ const gameover = {
 const victory = {
   width: 940, dismissable: false,
   render(root, app, _, close) {
-    const { state } = app, st = state.player.stats, own = sel.playerProperties(state), month = state.flags.won ?? state.month, homes = own.filter((p) => p.type !== 'plot').reduce((a, p) => a + p.occupied, 0), rank = sel.ranking(state).findIndex((r) => r.id === 'player') + 1;
+    const { state } = app, st = state.player.stats, own = sel.playerProperties(state), month = state.flags.won ?? state.month, played = sel.played(state, month), homes = own.filter((p) => p.type !== 'plot').reduce((a, p) => a + p.occupied, 0), rank = sel.ranking(state).findIndex((r) => r.id === 'player') + 1;
     const start = SCENARIOS[state.scenario], facts = [[plural(own.length, 'Objekt', 'Objekte'), own.length === 1 ? 'gehört dir heute' : 'gehören dir heute'], [plural(homes, 'Mietpartei', 'Mietparteien'), homes === 1 ? 'zahlt an dich' : 'zahlen an dich'], [plural(st.bought, 'Kauf', 'Käufe'), st.auctions ? `davon ${st.auctions} ersteigert` : 'alle selbst ausverhandelt'], [plural(st.sold, 'Verkauf', 'Verkäufe'), st.bestFlip > 0 ? `bester Gewinn ${eurShort(st.bestFlip)}` : 'du behältst gern'], [plural(st.works, 'Sanierung', 'Sanierungen'), `${plural(st.built, 'Neubau', 'Neubauten')} fertiggestellt`], [`Platz ${rank}`, rank === 1 ? 'vor der gesamten Konkurrenz' : 'in der Rangliste der Stadt']];
     root.classList.add('story', 'story-win');
     app.audio.play('win');
     root.append(picture('city', 'goldenbook'), heading('Eintrag ins Goldene Buch'),
-      h('div.body', h('blockquote.story-entry', h('p', `Am heutigen Tag, im ${dateLabel(month)}, trägt sich ${state.player.companyName} in das Goldene Buch der Stadt Marienbruck ein.`), h('p', `Begonnen hat es im Jänner ${yearOf(0)} mit ${eur(Math.round(start.cash * DIFFICULTY[state.difficulty].cash))} am Konto${start.starter === 1 ? ' und Omas Garçonnière' : start.starter ? ' und drei Wohnungen auf Pump' : ''}. ${month < 12 ? 'Kein Jahr' : month < 24 ? 'Ein Jahr' : `${Math.floor(month / 12)} Jahre`} später sind es ${eur(sel.netWorth(state))}.`)),
+      h('div.body', h('blockquote.story-entry', h('p', `Am heutigen Tag, im ${dateLabel(month)}, trägt sich ${state.player.companyName} in das Goldene Buch der Stadt Marienbruck ein.`), h('p', `Begonnen hat es im ${dateLabel(state.begun)} mit ${eur(Math.round(start.cash * DIFFICULTY[state.difficulty].cash))} am Konto${start.starter === 1 ? ' und Omas Garçonnière' : start.starter ? ' und drei Wohnungen auf Pump' : ''}. ${played < 12 ? 'Kein Jahr' : played < 24 ? 'Ein Jahr' : `${Math.floor(played / 12)} Jahre`} später sind es ${eur(sel.netWorth(state))}.`)),
         h('dl.story-facts', facts.map(([a, b]) => h('div', h('dt', b), h('dd', a))))),
       h('footer', button('Zum Hauptmenü', () => { close(null); app.toMenu(); }, { kind: 'quiet' }), button('Weiterspielen ohne Ende', () => close(null))));
     return onEnter(app, root, () => close(null));
@@ -334,7 +334,7 @@ const intro = {
 
 // ── Anmeldung ───────────────────────────────────────────────────────────────
 
-const untouched = (s) => s.month === 0 && !s.player.stats.bought && !s.player.stats.works && !s.player.stats.leases && !sel.playerProperties(s).some((p) => p.works || p.advertised);
+const untouched = (s) => !sel.played(s) && !s.player.stats.bought && !s.player.stats.works && !s.player.stats.leases && !sel.playerProperties(s).some((p) => p.works || p.advertised);
 
 export function registerStoryScenes(app) {
   for (const [name, def] of Object.entries({ event, applicants, levelup, year, intro, gameover, victory })) registerScene(name, def);

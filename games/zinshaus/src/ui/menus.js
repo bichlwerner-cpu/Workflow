@@ -186,7 +186,7 @@ export function registerMenus(app) {
       const top = body.scrollTop; body.replaceChildren(); PAGES[tab][1](body, app, draw); body.scrollTop = top;
       side.replaceChildren(h('button.primary', { type: 'button', onclick: () => close(null) }, 'Weiterspielen'),
         ...['saves', 'settings', 'help'].map((key) => h('button', { type: 'button', 'aria-current': tab === key ? 'page' : null, onclick: () => { tab = key; draw(); body.scrollTop = 0; side.querySelector('[aria-current]').focus(); } }, key === 'saves' ? 'Speichern und laden' : PAGES[key][0])),
-        h('button', { type: 'button', onclick: leave }, 'Zum Hauptmenü'), h('p.small', `Stadtnummer ${s.seed}`), h('p.small', `${DIFFICULTY[s.difficulty].name}, ${SCENARIOS[s.scenario].name}, gespielt: ${monthsLabel(s.month)}`));
+        h('button', { type: 'button', onclick: leave }, 'Zum Hauptmenü'), h('p.small', `Stadtnummer ${s.seed}`), h('p.small', `${DIFFICULTY[s.difficulty].name}, ${SCENARIOS[s.scenario].name}, gespielt: ${monthsLabel(app.sel.played(s))}`));
     };
     root.classList.add('pause'); root.append(side, body); draw();
   } });

@@ -69,7 +69,7 @@ export const HOUSE_EVENTS = [
     text: (s, c) => (c.fame ? `Der Wal ${where(P(s, c))} stammt von der Straßenkünstlerin Orka, seit gestern in drei Museen. Eine Sammlerin aus Zürich möchte die Mauer. Nicht das Haus, nur die Mauer.` : `Der Wal ${where(P(s, c))} blättert ab. Aus der Nähe sieht er jetzt aus wie eine Wasserleiche, und der Bezirk fragt, ob du etwas dagegen tun willst.`),
     choices: [
       { label: (s, c) => (c.fame ? 'Mauer abnehmen lassen und verkaufen' : 'Neu verputzen'), detail: (s, c) => (c.fame ? `bringt ${eur(c.bid)}, das Haus wird es dir übel nehmen` : eur(c.bid * 0.4)), need: (s, c) => (!c.fame && s.player.cash < c.bid * 0.4 ? 'Dafür fehlt dir das Geld' : null), run(s, c) { if (!c.fame) { pay(s, c.bid * 0.4, c.propertyId); cond(P(s, c), 4); P(s, c).visualFresh = 1; return 'Frischer Putz. Zwei Kinder legen Blumen hin.'; } gain(s, c.bid, c.propertyId); mood(P(s, c), -14); rep(s, -3); return 'Kurt verlässt die Stadt auf einem Tieflader. An der Haltestelle winken Menschen.'; } },
-      { label: (s, c) => (c.fame ? 'Der Wal gehört der Stadt' : 'Restaurieren lassen'), detail: (s, c) => (c.fame ? 'Ruf und Mieten steigen' : `${eur(c.bid * 0.55)}, gut für den Ruf`), need: (s, c) => (!c.fame && s.player.cash < c.bid * 0.55 ? 'Dafür fehlt dir das Geld' : null), run(s, c) { const p = P(s, c); mood(p, 10); if (!c.fame) { pay(s, c.bid * 0.55, c.propertyId); rep(s, 5); return 'Drei Kunststudierende hängen eine Woche am Seil. Kurt schwimmt wieder.'; } rep(s, 7); p.rent = +(p.rent * (p.regulated ? 1 : 1.03)).toFixed(2); addNews(s, ['Wal bleibt in Marienbruck', `${s.player.companyName} lehnt ein Angebot aus der Schweiz ab. Seither hält die Stadtführung dort zwanzig Minuten.`, 'up'], p.district); return 'Die Stadtführung bleibt jetzt vor deinem Haus stehen. Der Würstelstand gegenüber auch.'; } },
+      { label: (s, c) => (c.fame ? 'Der Wal gehört der Stadt' : 'Restaurieren lassen'), detail: (s, c) => (c.fame ? (P(s, c).regulated ? 'dein Ruf steigt' : 'Ruf und Mieten steigen') : `${eur(c.bid * 0.55)}, gut für den Ruf`), need: (s, c) => (!c.fame && s.player.cash < c.bid * 0.55 ? 'Dafür fehlt dir das Geld' : null), run(s, c) { const p = P(s, c); mood(p, 10); if (!c.fame) { pay(s, c.bid * 0.55, c.propertyId); rep(s, 5); return 'Drei Kunststudierende hängen eine Woche am Seil. Kurt schwimmt wieder.'; } rep(s, 7); p.rent = +(p.rent * (p.regulated ? 1 : 1.03)).toFixed(2); addNews(s, ['Wal bleibt in Marienbruck', `${s.player.companyName} lehnt ein Angebot aus der Schweiz ab. Seither hält die Stadtführung dort zwanzig Minuten.`, 'up'], p.district); return 'Die Stadtführung bleibt jetzt vor deinem Haus stehen. Der Würstelstand gegenüber auch.'; } },
       { label: 'Nichts tun', run(s, c) { if (!c.fame) mood(P(s, c), -6); return c.fame ? 'Die Sammlerin kauft stattdessen eine Garage in Graz.' : 'Kurt wird langsam grau. Wie alle hier.'; } },
     ],
   },
@@ -94,7 +94,7 @@ export const HOUSE_EVENTS = [
     ],
   },
   {
-    id: 'crack-house', title: 'Ein Riss mit Datum', category: 'house', weight: 2, cooldown: 36,
+    id: 'crack-house', title: 'Ein Riss mit Datum', category: 'house', weight: 2, cooldown: 36, silence: 1,
     when(s) { const p = one(s, (x) => x.floors > 1 && x.condition < 80 && !x.works); return p && { propertyId: p.id, cost: small(s, 1600 + Math.min(p.area, 2000)), fix: bill(s, p, 5000, 14) }; },
     text: (s, c) => `${Where(P(s, c))} zieht sich ein Riss durch den Putz. Jemand hat mit Bleistift „1987“ danebengeschrieben und ein Stück weiter oben „heuer“.`,
     choices: [
@@ -128,7 +128,7 @@ export const HOUSE_EVENTS = [
     text: (s, c) => `Vesna Marić war am Dach von ${P(s, c).address}. Der Fang zieht nicht, die Thermen drücken zurück. Sie bringt angeblich Glück, aber ihr Mängelbericht hat drei Seiten.`,
     choices: [
       { label: 'Fang sanieren', detail: (s, c) => eur(c.cost), need: canPay(), run(s, c) { pay(s, c.cost, c.propertyId); mood(P(s, c), 4); return 'Neuer Edelstahlzug. Vesna Marić lässt sich an der Schulter berühren, für das Glück, aber nur einmal.'; } },
-      { label: 'Stattdessen raus aus Gas', detail: () => 'Heizungstausch wird einmal 30 % billiger', run(s, c) { s.flags.materials = { kind: 'heating', uses: 1, off: 0.3 }; mood(P(s, c), -2); return 'Sie kennt eine Firma, die im Aktionszeitraum ist. Den nächsten Heizungstausch bekommst du günstiger.'; } },
+      { label: 'Stattdessen raus aus Gas', detail: () => 'Heizungstausch wird einmal 30 % billiger', need: (s) => (s.flags.materials ? 'Du hast noch anderes Material auf Lager' : null), run(s, c) { s.flags.materials = { kind: 'heating', uses: 1, off: 0.3 }; mood(P(s, c), -2); return 'Sie kennt eine Firma, die im Aktionszeitraum ist. Den nächsten Heizungstausch bekommst du günstiger.'; } },
       { label: 'Bericht ablegen', detail: () => odds(0.7), run(s, c) { if (luck(s, 0.7)) return 'Der Ordner ist dick geworden. Passiert ist nichts.'; pay(s, c.cost * 2.2, c.propertyId); mood(P(s, c), -16); rep(s, -6); return `CO-Alarm um drei in der Früh. Alle wohlauf, zwei Nächte im Hotel, Fang neu: ${eur(c.cost * 2.2)}. Und ein Foto im Boten.`; } },
     ],
   },
@@ -164,7 +164,7 @@ export const HOUSE_EVENTS = [
     ],
   },
   {
-    id: 'scaffold-poster', title: 'Dreihundert Quadratmeter Limonade', category: 'house', weight: 2, cooldown: 30,
+    id: 'scaffold-poster', title: 'Dreihundert Quadratmeter Limonade', category: 'house', weight: 2, cooldown: 30, silence: 'lapse',
     when(s) { const p = one(s, (x) => whole(x) && x.works && ['facade', 'insulation', 'full', 'attic'].includes(x.works.kind)); return p && { propertyId: p.id, sum: bill(s, p, 3500, 5) }; },
     text: (s, c) => `Ein Werbevermarkter will dein Baugerüst ${where(P(s, c))} mieten: ein Plakat über die ganze Fassade. Darauf eine Limonade, dahinter deine Mieter ohne Tageslicht.`,
     choices: [
@@ -221,11 +221,11 @@ export const HOUSE_EVENTS = [
     ],
   },
   {
-    id: 'christmas-bonus', title: 'Umschläge oder Kekse', category: 'season', weight: 3, cooldown: 11,
-    when(s) { const n = Object.keys(s.player.team).length; return isMonth(s, 10, 11) && n ? { cost: small(s, 700) * n } : null; },
+    id: 'christmas-bonus', title: 'Umschläge oder Kekse', category: 'season', weight: 5, cooldown: 11,
+    when(s) { const n = Object.keys(s.player.team).length; return isMonth(s, 11) && n ? { cost: small(s, 700) * n } : null; },
     text: (s) => `Dezember im Büro. ${s.player.team.manager ? 'Ivana Petrović hat eine Liste mit Rückständen und eine mit Weihnachtswünschen vorbereitet. Die zweite liegt oben.' : 'Auf deinem Tisch steht ein Teller, auf dem Teller liegt ein Zettel: „Kollektivvertrag, Sonderzahlungen“.'}`,
     choices: [
-      { label: 'Bonus für alle', detail: (s, c) => eur(c.cost), need: canPay(), run(s, c) { pay(s, c.cost); rep(s, 2); for (const t of Object.values(s.player.team)) t.raise = Math.max(-0.05, (t.raise ?? 0) - 0.02); return 'Im Jänner verlangt niemand mehr Gehalt. Du hast am Ende sogar gespart.'; } },
+      { label: 'Bonus für alle', detail: (s, c) => eur(c.cost), need: canPay(), run(s, c) { pay(s, c.cost); rep(s, 2); for (const t of Object.values(s.player.team)) { const r = t.raise ?? 0; t.raise = Math.min(r, Math.max(-0.05, r - 0.02)); } return 'Im Jänner verlangt niemand mehr Gehalt. Du hast am Ende sogar gespart.'; } },
       { label: 'Selbst gebackene Vanillekipferl', detail: () => odds(0.6), run(s) { if (luck(s, 0.6)) { rep(s, 1); return 'Sie sind tatsächlich gut. Jemand fragt nach dem Rezept, du sagst „Oma“.'; } for (const t of Object.values(s.player.team)) t.raise = (t.raise ?? 0) + 0.02; return 'Sie sind tatsächlich hart. Im Jänner wird über Gehälter gesprochen.'; } },
     ],
   },
@@ -263,7 +263,7 @@ export const HOUSE_EVENTS = [
     when(s) { if (!isMonth(s, 5, 6, 7, 8, 9)) return null; const free = props(s, (x) => isHome(x) && !x.works && x.occupied < x.units); const p = free.length && pick(s, free); return p ? { propertyId: p.id, units: p.units > 1 ? Math.min(3, p.units - p.occupied) : 1, help: small(s, 480) } : null; },
     text: (s, c) => `Flussabwärts steht ein Dorf im Wasser. Die Katastrophenhilfe sucht für drei Monate leere Wohnungen und hat gehört, dass ${where(P(s, c))} etwas frei ist.`,
     choices: [
-      { label: 'Schlüssel übergeben, gratis', detail: () => 'drei Monate ohne Miete, Ruf steigt deutlich', run(s, c) { pay(s, c.help * c.units, c.propertyId); rep(s, 9); mood(P(s, c), 6); return 'Im Stiegenhaus stehen Gummistiefel in allen Größen. Beim Auszug sind die Wohnungen sauberer als vorher.'; } },
+      { label: 'Schlüssel übergeben, gratis', detail: (s, c) => `${eur(c.help * c.units)} für Strom und Heizung, dein Ruf steigt deutlich`, run(s, c) { pay(s, c.help * c.units, c.propertyId); rep(s, 9); mood(P(s, c), 6); return 'Im Stiegenhaus stehen Gummistiefel in allen Größen. Beim Auszug sind die Wohnungen sauberer als vorher.'; } },
       { label: 'Gegen Kostenersatz', detail: (s, c) => `bringt ${eur(c.help * c.units)}`, run(s, c) { gain(s, c.help * c.units, c.propertyId); rep(s, 3); return 'Das Land überweist pünktlich. Ein Kind malt dir einen Hubschrauber.'; } },
       { label: 'Leider schon vergeben', detail: () => 'das fällt auf, wenn jemand hinschaut', run(s) { if (luck(s, 0.4)) { rep(s, -5); return 'Jemand hat hingeschaut. Der Bote druckt ein Foto von dunklen Fenstern.'; } return 'Niemand fragt nach. Du schon, manchmal.'; } },
     ],
